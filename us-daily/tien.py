@@ -12,6 +12,7 @@ import asyncio
 import importlib.util
 import math
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -81,7 +82,51 @@ def _load(name: str):
     return module
 
 
-def _marks(words):
+def _norm(token: str) -> str:
+    return re.sub(r"[^a-z0-9$%]", "", token.lower())
+
+
+def _sentence_marks(words, spoken: str):
+    """Mỗi câu một cảnh. Edge-TTS không trả dấu chấm trong từng từ."""
+    pieces = [part.strip() for part in re.split(r"(?<=[.!?])\s+", " ".join(spoken.split())) if part.strip()]
+    names = (
+        "open", "pile", "folder", "city", "boxes", "statement",
+        "both", "week", "ghost", "advice",
+    )
+    flat = [_norm(token) for _start, _end, token in words]
+    cursor = 0
+    found = []
+    for index, piece in enumerate(pieces):
+        tokens = [_norm(tok) for tok in re.findall(r"[A-Za-z0-9$%']+", piece)]
+        tokens = [tok for tok in tokens if tok]
+        needle = tokens[:3]
+        at = cursor
+        if needle:
+            while at < len(flat):
+                if flat[at : at + len(needle)] == needle:
+                    break
+                at += 1
+            if at >= len(flat):
+                at = cursor
+        low = piece.lower()
+        if "not personal" in low:
+            name = "advice"
+        elif low.startswith("this week"):
+            name = "week"
+        elif low.startswith("here is the number"):
+            name = "open"
+        else:
+            name = names[index % len(names)]
+        start, _end, token = words[min(at, len(words) - 1)]
+        if not found or found[-1][0] != start or found[-1][1] != name:
+            found.append((start, name, token))
+        cursor = min(len(words) - 1, at + max(1, len(needle)))
+    if not found and words:
+        found.append((words[0][0], "open", words[0][2]))
+    return found
+
+
+def _marks(words, spoken: str = ""):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
@@ -89,6 +134,8 @@ def _marks(words):
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
+    elif spoken.strip():
+        return _sentence_marks(words, spoken)
     else:
         board = (
             ("open", ("here is the number",)),
@@ -618,6 +665,17 @@ def _fonts(draw_mod) -> dict:
     }
 
 
+def _badge(draw, fonts, number: str) -> None:
+    font = fonts["grow"](48)
+    box = font.getbbox(number)
+    width = box[2] - box[0]
+    height = box[3] - box[1]
+    right, top = 1230, 46
+    left = max(640, right - width - 36)
+    draw.rounded_rectangle((left, top, right, top + height + 28), radius=12, fill=(186, 48, 36))
+    _text(draw, (left + 18, top + 8), number, font, (255, 255, 255))
+
+
 def _frame(words, marks, fonts, number: str, second: float):
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -626,12 +684,13 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
 
 
-def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
-    marks = _marks(words)
+def _render(draw_mod, words, audio: Path, dest: Path, number: str, spoken: str = "") -> None:
+    marks = _marks(words, spoken)
     log = dest.with_suffix(".canh.txt")
     lines = [f"{start:6.1f}s {name} (từ «{token}»)" for start, name, token in marks]
     log.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -687,7 +746,7 @@ def main() -> int:
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
     dest = folder / "tai-chinh-1.mp4"
-    _render(draw_mod, words, audio, dest, item["number"])
+    _render(draw_mod, words, audio, dest, item["number"], item["spoken"])
     print(dest)
     return 0
 

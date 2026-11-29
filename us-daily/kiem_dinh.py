@@ -30,8 +30,10 @@ RIVALS = {
     "tien": ("@EconomicsExplained", "@moneyguyshow", "@GrahamStephan"),
 }
 RULES = {
-    "short-tin": {"shape": (1080, 1920), "min": 15, "max": 59},
-    "short-tien": {"shape": (1080, 1920), "min": 15, "max": 59},
+    "short-tin": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29, "short": True},
+    "short-tien": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29, "short": True},
+    "tin": {"shape": (1280, 720), "min": 30, "max": 420, "fps": 23, "short": False},
+    "tien": {"shape": (1280, 720), "min": 30, "max": 420, "fps": 23, "short": False},
 }
 OUTLETS = ("PBS", "NPR", "New York Times")
 LUFS_RANGE = (-20.0, -9.0)
@@ -182,7 +184,14 @@ def rivals(folder: Path) -> dict[str, dict]:
 
 
 def _slot(item: dict) -> str:
-    return "short-tien" if Path(item["file"]).name.startswith("short-tien") else "short-tin"
+    name = Path(item["file"]).name
+    if name.startswith("short-tien"):
+        return "short-tien"
+    if name.startswith("short-tin"):
+        return "short-tin"
+    if name.startswith("tai-chinh") or name.startswith("tien"):
+        return "tien"
+    return "tin"
 
 
 def check(folder: Path) -> tuple[bool, str]:
@@ -195,6 +204,7 @@ def check(folder: Path) -> tuple[bool, str]:
     lines = ["KIỂM ĐỊNH TRƯỚC KHI ĐĂNG"]
     blocking = 0
     seen = set()
+    cut_pack = any(_slot(item) in {"tin", "tien"} for item in items)
     for item in items:
         slot = _slot(item)
         seen.add(slot)
@@ -213,8 +223,8 @@ def check(folder: Path) -> tuple[bool, str]:
                 bad.append(f"khung {info['size']}, cần {rule['shape'][0]}x{rule['shape'][1]}")
             if length < rule["min"] or length > rule["max"]:
                 bad.append(f"dài {length:.0f}s, cần {rule['min']}–{rule['max']}s")
-            if not info["fps"] or info["fps"] < 29:
-                bad.append(f"{info['fps']} fps, cần ít nhất 29")
+            if not info["fps"] or info["fps"] < rule.get("fps", 29):
+                bad.append(f"{info['fps']} fps, cần ít nhất {rule.get('fps', 29)}")
             loud = None
             if not info["audio"]:
                 bad.append("không có tiếng")
@@ -224,10 +234,11 @@ def check(folder: Path) -> tuple[bool, str]:
                     bad.append(f"độ to {loud} LUFS, cần {LUFS_RANGE[0]:.0f} đến {LUFS_RANGE[1]:.0f}")
             if length and _dark_frames(path, length) >= 2:
                 bad.append("hình đen ở nhiều đoạn")
-            layout_bad, layout_warn = _layout_problems(path)
-            bad += layout_bad
-            warn += layout_warn
-            mark = bench.get("tin" if slot == "short-tin" else "tien") or {}
+            if rule.get("short") and not cut_pack:
+                layout_bad, layout_warn = _layout_problems(path)
+                bad += layout_bad
+                warn += layout_warn
+            mark = bench.get("tin" if "tin" in slot else "tien") or {} if rule.get("short") else {}
             if mark.get("duration_median"):
                 low, high = mark["duration_low"], mark["duration_high"]
                 if length > high + 10 or length < low - 10:
@@ -240,17 +251,19 @@ def check(folder: Path) -> tuple[bool, str]:
                 )
         if not title or len(title) > 100:
             bad.append(f"tiêu đề {len(title)} ký tự, cần 1–100")
-        if slot == "short-tien":
+        if slot in {"short-tien", "tien"}:
             if not re.search(r"\d", title):
                 bad.append("tiêu đề bài tiền không có chữ số")
             if "not personal financial advice" not in description.lower():
                 bad.append("mô tả thiếu câu not personal financial advice")
-        if slot == "short-tin" and not any(name in description for name in OUTLETS):
-            bad.append("mô tả Short tin không nêu PBS, NPR hay New York Times")
-        if "#Shorts" not in title + description:
+        if slot in {"short-tin", "tin"} and not any(name in description for name in OUTLETS):
+            bad.append("mô tả tin không nêu PBS, NPR hay New York Times")
+        if rule.get("short") and "#Shorts" not in title + description:
             bad.append("Short thiếu #Shorts")
+        if item.get("madeForKids") is True:
+            bad.append("video bị đánh dấu dành cho trẻ em")
         script = path.with_suffix(".txt")
-        if script.exists():
+        if script.exists() and not cut_pack:
             spoken = script.read_text(encoding="utf-8").lower()
             if slot == "short-tin" and not any(
                 spoken.startswith(prefix) for prefix in ("start with this", "the story u.s. outlets", "today's top u.s. story")
@@ -272,7 +285,7 @@ def check(folder: Path) -> tuple[bool, str]:
                     bad.append("Short tiền thiếu câu hook mở đầu")
                 if "this week" not in spoken:
                     bad.append("Short tiền thiếu việc làm trong tuần")
-        rival = board.get("tin" if slot == "short-tin" else "tien")
+        rival = board.get("tin" if "tin" in slot else "tien") if rule.get("short") else None
         if rival:
             plain = len(title.replace(" #Shorts", ""))
             if plain < rival["low"] or plain > rival["high"]:
@@ -286,7 +299,8 @@ def check(folder: Path) -> tuple[bool, str]:
         lines.append(f"- {path.name} [{status}] {title}")
         lines += [f"    lỗi: {text}" for text in bad]
         lines += [f"    so đối thủ: {text}" for text in warn]
-    for slot in RULES:
+    needed = ("tin", "short-tin", "tien", "short-tien") if cut_pack else ("short-tin", "short-tien")
+    for slot in needed:
         if slot not in seen:
             lines.append(f"- thiếu video {slot} [CHẶN]")
             blocking += 1
