@@ -278,9 +278,16 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
     return chosen
 
 
+def _pixelish(url: str) -> bool:
+    low = url.lower()
+    if any(word in low for word in ("pixel", "1x1", "spacer", "tracking", "beacon", "analytics")):
+        return True
+    return re.search(r"[?&](?:w|width|h|height)=([1-9]|[1-9][0-9])(?:&|$)", low) is not None
+
+
 def _save_image(url: str, dest: Path) -> bool:
     url = _http_url(url)
-    if not url:
+    if not url or _pixelish(url):
         return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
     try:
@@ -296,6 +303,17 @@ def _save_image(url: str, dest: Path) -> bool:
         or data.startswith(b"RIFF")
         or data.startswith(b"GIF")
     ):
+        return False
+    try:
+        from io import BytesIO
+
+        from PIL import Image
+
+        with Image.open(BytesIO(data)) as image:
+            width, height = image.size
+    except Exception:
+        return False
+    if width < 240 or height < 160:
         return False
     dest.write_bytes(data)
     small = dest.with_suffix(".jpg")
