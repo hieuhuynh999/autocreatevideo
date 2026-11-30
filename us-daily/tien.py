@@ -81,7 +81,35 @@ def _load(name: str):
     return module
 
 
-def _marks(words):
+def _marks_by_sentence(words, sentence_starts: list[float]):
+    """Mỗi câu một cảnh. Không dùng hình thẻ $1.000 cho bài không nói về thẻ."""
+    safe = ("pile", "boxes", "ghost", "city", "folder", "statement", "autopay", "both")
+    found = []
+    for index, start in enumerate(sentence_starts):
+        end = sentence_starts[index + 1] if index + 1 < len(sentence_starts) else 10**9
+        spoken = " ".join(
+            token for word_start, _word_end, token in words if start - 0.05 <= word_start < end
+        ).lower()
+        if index == 0:
+            name = "open"
+        elif "this week" in spoken:
+            name = "week"
+        elif "not personal" in spoken or "not a promise" in spoken or "not a projection" in spoken:
+            name = "advice"
+        elif "fifty" in spoken or "50 dollars" in spoken:
+            name = "fifty"
+        else:
+            name = safe[(index - 1) % len(safe)]
+        token = words[0][2] if words else ""
+        for word_start, _word_end, word in words:
+            if word_start + 0.05 >= start:
+                token = word
+                break
+        found.append((start, name, token))
+    return found or [(words[0][0], "open", words[0][2])]
+
+
+def _marks(words, sentence_starts=None):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
@@ -89,6 +117,8 @@ def _marks(words):
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
+    elif sentence_starts:
+        return _marks_by_sentence(words, sentence_starts)
     else:
         board = (
             ("open", ("here is the number",)),
@@ -618,6 +648,12 @@ def _fonts(draw_mod) -> dict:
     }
 
 
+def _badge(draw, fonts, number: str) -> None:
+    font = fonts["small"] if len(number) > 14 else fonts["mid"]
+    draw.rounded_rectangle((820, 16, 1260, 108), radius=14, fill=(255, 248, 230), outline=INK, width=4)
+    _text(draw, (844, 36), number, font, (186, 48, 36))
+
+
 def _frame(words, marks, fonts, number: str, second: float):
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -627,11 +663,12 @@ def _frame(words, marks, fonts, number: str, second: float):
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
+    _badge(draw, fonts, number)
     return image
 
 
-def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
-    marks = _marks(words)
+def _render(draw_mod, words, audio: Path, dest: Path, number: str, sentence_starts=None) -> None:
+    marks = _marks(words, sentence_starts)
     log = dest.with_suffix(".canh.txt")
     lines = [f"{start:6.1f}s {name} (từ «{token}»)" for start, name, token in marks]
     log.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -667,6 +704,46 @@ def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
         raise RuntimeError(f"ffmpeg {dest.name} {code}")
 
 
+async def _speak_lines(run, lines: list[str], dest: Path):
+    """Đọc từng câu để Edge-TTS không nuốt cả bài, và để mỗi câu một cảnh."""
+    ffmpeg = run._ffmpeg()
+    work = dest.parent / "loi-tien"
+    if work.exists():
+        import shutil
+
+        shutil.rmtree(work)
+    work.mkdir()
+    words = []
+    starts = []
+    pieces = []
+    offset = 0.0
+    for index, line in enumerate(lines):
+        piece = work / f"{index:02d}.mp3"
+        part = await run._speak_timed(line, piece)
+        duration = run._media_duration(ffmpeg, piece)
+        starts.append(offset)
+        for start, end, token in part:
+            words.append((start + offset, end + offset, token))
+        pieces.append(piece)
+        offset += duration
+    listing = work / "list.txt"
+    listing.write_text("".join(f"file '{piece.as_posix()}'\n" for piece in pieces), encoding="utf-8")
+    proc = subprocess.run(
+        [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dest)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0 or not dest.exists():
+        proc = subprocess.run(
+            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c:a", "libmp3lame", "-q:a", "4", str(dest)],
+            capture_output=True,
+            text=True,
+        )
+    if proc.returncode != 0 or not dest.exists():
+        raise RuntimeError(proc.stderr[-400:])
+    return words, starts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", default=os.environ.get("US_DAILY_DAY", ""))
@@ -685,9 +762,10 @@ def main() -> int:
     text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
-    words = asyncio.run(run._speak_timed(item["spoken"], audio))
+    lines = [line.strip() for line in item["spoken"].splitlines() if line.strip()]
+    words, starts = asyncio.run(_speak_lines(run, lines, audio))
     dest = folder / "tai-chinh-1.mp4"
-    _render(draw_mod, words, audio, dest, item["number"])
+    _render(draw_mod, words, audio, dest, item["number"], starts)
     print(dest)
     return 0
 
