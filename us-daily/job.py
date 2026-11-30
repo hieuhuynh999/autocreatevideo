@@ -1,8 +1,8 @@
-"""Dựng hai Short dọc (tin Mỹ và tiền bạc), kiểm định, rồi hẹn giờ công khai.
+"""Dựng bốn video trong ngày rồi hẹn giờ công khai nếu đã có token.
 
-Máy nhà chạy lúc 18:00 giờ Việt Nam, tức 6:00 sáng New York vào mùa đông.
-Hai Short được hẹn: 8:00 và 16:00 giờ miền Đông.
-Cờ --dang mới gọi YouTube. Không có cờ thì chỉ dựng file.
+Bản tin ngang 8:00, Short tin 12:00, bài tiền 16:00, Short tiền 20:00
+giờ America/New_York. Cờ --dang gọi len_lich.py. Không mở Chrome,
+không gõ mật khẩu Google, không in token.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _tags(text: str, kind: str) -> str:
     words = text.lower()
     if kind == "finance":
         picked = ["#PersonalFinance", "#MoneyTips"]
-        if any(item in words for item in ("card", "debt", "apr", "percent")):
+        if any(item in words for item in ("credit card", "card balance", "apr")):
             picked.append("#CreditCard")
         if "grocery" in words:
             picked.append("#Groceries")
@@ -71,7 +71,7 @@ def _tags(text: str, kind: str) -> str:
             picked.append("#Budget")
         if any(item in words for item in ("emergency", "saving")):
             picked.append("#Savings")
-        if any(item in words for item in ("fund", "invest")):
+        if "invest" in words or "index fund" in words:
             picked.append("#Investing")
         picked.append("#USFinance")
     else:
@@ -165,6 +165,187 @@ def _report(folder: Path, when: datetime, ok: bool, detail: str) -> None:
         print(f"Chua gui mail: {exc.__class__.__name__}")
 
 
+def _ffmpeg() -> str:
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _loudness(path: Path) -> float | None:
+    proc = subprocess.run(
+        [_ffmpeg(), "-i", str(path), "-af", "ebur128", "-vn", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    found = re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", proc.stderr)
+    return float(found[-1]) if found else None
+
+
+def _tune_loudness(path: Path) -> None:
+    """Đưa tiếng vào khoảng -20 đến -9 LUFS. Không in gì ngoài tên file và độ lệch."""
+    if not path.exists():
+        return
+    loud = _loudness(path)
+    print(f"{path.name}: {loud} LUFS")
+    if loud is None or -20.0 <= loud <= -9.0:
+        return
+    gain = max(-12.0, min(12.0, -16.0 - loud))
+    dest = path.with_name(path.stem + "-loud.mp4")
+    proc = subprocess.run(
+        [
+            _ffmpeg(), "-y", "-i", str(path),
+            "-af", f"volume={gain:.2f}dB",
+            "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2",
+            "-movflags", "+faststart",
+            str(dest),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode == 0 and dest.exists():
+        dest.replace(path)
+        print(f"Đã chỉnh {path.name} {gain:+.1f} dB")
+    else:
+        dest.unlink(missing_ok=True)
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "us-daily" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write_pack(folder: Path, when: datetime) -> None:
+    lich = _load("lich")
+    run = _load("run")
+    times = lich.public_times(when)
+    stories = []
+    tin_path = folder / "tin.json"
+    if tin_path.exists():
+        stories = json.loads(tin_path.read_text(encoding="utf-8"))
+    money = run.finance_one(when)
+    lead = stories[0]["title"] if stories else "U.S. briefing"
+    news_title = _title(lead, when, 100)
+    news_short_title = _title(lead, when, 88) + " #Shorts"
+    money_title = _title(money["title"], when, 100)
+    money_short_title = _title(money["title"], when, 88) + " #Shorts"
+    news_tags = _tags(" ".join(item["title"] for item in stories), "news")
+    money_tags = _tags(f"{money.get('hook', '')} {money['title']} {money['spoken']}", "finance")
+    news_lines = [
+        lead,
+        "",
+        "One U.S. briefing made from articles that had a picture in the PBS NewsHour, New York Times, and NPR feeds.",
+        "",
+    ]
+    for index, story in enumerate(stories, start=1):
+        news_lines.append(f"{index}. {story['outlet']}: {story['title']}")
+        news_lines.append(story["link"])
+        for other in story.get("others") or []:
+            news_lines.append(f"Also: {other['outlet']}: {other['title']}")
+            news_lines.append(other["link"])
+    news_lines += [
+        "",
+        "Pictures and headlines belong to the newsrooms named in the video.",
+        "Not advice about your vote or your money.",
+        "",
+        news_tags,
+    ]
+    news_description = "\n".join(news_lines)
+    short_news_description = news_description + "\n\n#Shorts\nThe opening of the briefing, about the first 35 seconds."
+    money_lines = [
+        money["title"],
+        "",
+        money.get("hook") or money["spoken"].split("\n", 1)[0],
+        "",
+        f"Source: {money['source']}",
+        "",
+        "This is not personal financial advice.",
+        "",
+        money_tags,
+    ]
+    money_description = "\n".join(money_lines)
+    short_money_description = money_description + "\n\n#Shorts\nThe opening of the money video, about the first 35 seconds."
+    files = {
+        "tin": folder / "vi-du-tin.mp4",
+        "short-tin": folder / "short-tin.mp4",
+        "tien": folder / "tai-chinh-1.mp4",
+        "short-tien": folder / "short-tien.mp4",
+    }
+    meta = {
+        "tin": (news_title, news_description, "25"),
+        "short-tin": (news_short_title, short_news_description, "25"),
+        "tien": (money_title, money_description, "27"),
+        "short-tien": (money_short_title, short_money_description, "27"),
+    }
+    items = []
+    for key in ("tin", "short-tin", "tien", "short-tien"):
+        title, description, category = meta[key]
+        items.append(
+            {
+                "file": str(files[key]),
+                "title": title,
+                "description": description,
+                "publish_at": times[key].isoformat(),
+                "category": category,
+                "madeForKids": False,
+            }
+        )
+    (folder / "lich.json").write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    labels = {
+        "tin": "BẢN TIN",
+        "short-tin": "SHORT TIN",
+        "tien": "BÀI TIỀN",
+        "short-tien": "SHORT TIỀN",
+    }
+    blocks = [
+        f"Ngày New York: {when.strftime('%Y-%m-%d')}",
+        "Bốn video. Giờ công khai America/New_York: bản tin 8:00, Short tin 12:00, bài tiền 16:00, Short tiền 20:00.",
+        "Thứ tự: bản tin, Short tin, bài tiền, Short tiền.",
+        "Kênh: UCE056WfiFMV6k4N5irnIDnA",
+        "Không dành cho trẻ em.",
+        f"Bài tiền: {money['title']} ({money.get('number', '')}).",
+        "",
+    ]
+    for item in items:
+        key = next(name for name, path in files.items() if str(path) == item["file"])
+        blocks += [
+            f"===== {labels[key]} =====",
+            f"File: {Path(item['file']).name}",
+            f"Giờ công khai: {times[key].strftime('%Y-%m-%d %H:%M %Z')}",
+            "Không dành cho trẻ em.",
+            item["title"],
+            "",
+            item["description"],
+            "",
+        ]
+    (folder / "youtube.txt").write_text("\n".join(blocks), encoding="utf-8")
+
+
+def _artifacts(folder: Path, day: str) -> Path:
+    dest_root = Path("/opt/cursor/artifacts")
+    dest_root.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "vi-du-tin.mp4": f"tin-{day}.mp4",
+        "short-tin.mp4": f"short-tin-{day}.mp4",
+        "tai-chinh-1.mp4": f"tien-{day}.mp4",
+        "short-tien.mp4": f"short-tien-{day}.mp4",
+    }
+    for source_name, dest_name in mapping.items():
+        source = folder / source_name
+        if source.exists():
+            shutil.copy2(source, dest_root / dest_name)
+            print(f"Artifact {dest_name}")
+    text = folder / "youtube.txt"
+    if text.exists():
+        shutil.copy2(text, dest_root / f"youtube-{day}.txt")
+        print(f"Artifact youtube-{day}.txt")
+    return dest_root
+
+
 def _run(script: str, day: str) -> int:
     env = dict(**{key: value for key, value in __import__("os").environ.items()})
     env["PYTHONUTF8"] = "1"
@@ -190,71 +371,61 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     log = OUT / "lich.log"
     started = datetime.now(VN).strftime("%Y-%m-%d %H:%M")
-    done = folder / "da-dang.txt"
-    posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
-    if {"short-tin.mp4", "short-tien.mp4"} <= posted_before:
-        print(f"Ngày {day} đã đăng đủ 2 Short. Không dựng lại.")
-        return 0
-    spec = importlib.util.spec_from_file_location("kiem_dinh", ROOT / "us-daily" / "kiem_dinh.py")
-    checker = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(checker)
+    names = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
+    missing = [name for name in names if not _secret(name)]
+    horizontal = ("vi-du-tin.mp4", "tai-chinh-1.mp4")
+    pack = ("vi-du-tin.mp4", "short-tin.mp4", "tai-chinh-1.mp4", "short-tien.mp4")
     passed = False
-    verdict = ""
-    code = 1
-    # Kiểm định không đạt thì dựng lại, tối đa 3 vòng, rồi mới từ bỏ.
-    for attempt in range(3):
-        if not args.titles_only or attempt > 0:
-            if attempt > 0:
-                print(f"Kiểm định chưa đạt (lần {attempt}). Dựng lại Short...")
-                time.sleep(20 * attempt)
-            code = _run("lam_short.py", day)
-            with log.open("a", encoding="utf-8") as handle:
-                handle.write(f"{started} short={code} try={attempt + 1} day={day}\n")
-        if not (folder / "lich.json").exists() or not json.loads((folder / "lich.json").read_text(encoding="utf-8")):
-            print(f"Chua co Short trong {folder}")
-            verdict = "Không dựng được Short tin lẫn Short tiền."
+    verdict = "Chưa dựng video."
+    for attempt in range(2):
+        if attempt:
+            print(f"Dựng lại lần {attempt + 1} vì kiểm định chưa đạt.")
+            time.sleep(15)
+        have_horizontal = all((folder / name).exists() and (folder / name).stat().st_size > 400_000 for name in horizontal)
+        if have_horizontal and attempt == 0:
+            print("Đã có bản tin và bài tiền. Không đọc lại giọng.")
+            news_code = money_code = 0
+        else:
+            news_code = _run("run.py", day)
+            money_code = _run("tien.py", day)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(f"{started} news={news_code} money={money_code} try={attempt + 1} day={day}\n")
+        if any(not (folder / name).exists() for name in horizontal):
+            verdict = "Chưa có đủ bản tin ngang và bài tiền."
+            print(verdict)
             continue
-        if not args.dang:
-            print("Chưa mở YouTube Studio. Thêm --dang để đăng bằng Chrome trên máy này.")
-            return 0
+        for name in horizontal:
+            _tune_loudness(folder / name)
+        cutter = _load("cat_short")
+        cutter.cut(folder / "vi-du-tin.mp4", folder / "short-tin.mp4", 35)
+        cutter.cut(folder / "tai-chinh-1.mp4", folder / "short-tien.mp4", 35)
+        for name in ("short-tin.mp4", "short-tien.mp4"):
+            _tune_loudness(folder / name)
+        _write_pack(folder, when)
+        checker = _load("kiem_dinh")
         try:
             passed, verdict = checker.check(folder)
         except Exception as exc:
-            passed, verdict = False, f"KIỂM ĐỊNH bị lỗi: {exc.__class__.__name__}. Không đăng để an toàn."
+            passed, verdict = False, f"KIỂM ĐỊNH bị lỗi: {exc.__class__.__name__}."
         print(verdict)
-        if passed:
+        if passed and all((folder / name).exists() for name in pack):
             break
-    if not passed:
-        _report(folder, when, False, verdict + "\n\nĐã dựng lại tối đa 3 lần vẫn không đạt. Chưa mở Studio.")
-        return 1
-    spec = importlib.util.spec_from_file_location("dang_studio", ROOT / "us-daily" / "dang_studio.py")
-    uploader = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(uploader)
-    failure = None
-    for attempt in range(3):
-        try:
-            code = uploader.upload_day(folder)
-            failure = None
-            break
-        except Exception as exc:
-            failure = exc
-            reason = str(exc).splitlines()[0][:200] if str(exc) else exc.__class__.__name__
-            print(f"Lượt đăng {attempt + 1} lỗi: {reason}")
-            if "giới hạn tải video lên hằng ngày" in str(exc).lower() or "daily upload limit" in str(exc).lower():
-                break
-            time.sleep(120)
-    if failure is not None:
-        exc = failure
-        reason = str(exc).splitlines()[0][:300] if str(exc) else exc.__class__.__name__
-        _report(folder, when, False, f"Lỗi khi bấm trong Studio: {reason}\nẢnh màn hình lúc lỗi đính kèm nếu có.\n\n{verdict}")
-        _clean_posted(folder)
-        return 1
-    posted = (folder / "da-dang.txt").read_text(encoding="utf-8").splitlines() if (folder / "da-dang.txt").exists() else []
-    ok = code == 0 and {"short-tin.mp4", "short-tien.mp4"} <= set(posted)
-    detail = "Đủ 2 Short: tin 8:00 và tiền 16:00 giờ miền Đông." if ok else f"Chỉ đăng được {len(posted)} trên 2 Short."
-    _report(folder, when, ok, detail + "\n\n" + verdict)
-    _clean_posted(folder)
-    return code
+    _artifacts(folder, day)
+    print(f"Giờ New York lúc xong phần dựng: {datetime.now(NY).strftime('%Y-%m-%d %H:%M %Z')}")
+    if not args.dang:
+        print("Chưa hẹn giờ. Không mở Chrome.")
+        return 0 if passed else 1
+    if missing:
+        print(
+            "Thiếu "
+            + ", ".join(missing)
+            + ". Đã để bốn video và phần chữ trong artifacts. Không gõ mật khẩu. Không hẹn giờ kênh UCE056WfiFMV6k4N5irnIDnA."
+        )
+        return 0 if all((folder / name).exists() for name in pack) else 1
+    schedule = _load("len_lich")
+    code = schedule.schedule(folder)
+    print(f"Kênh UCE056WfiFMV6k4N5irnIDnA, không dành cho trẻ em. Mã hẹn giờ: {code}")
+    return code if passed else 1
 
 
 def _clean_posted(folder: Path) -> None:

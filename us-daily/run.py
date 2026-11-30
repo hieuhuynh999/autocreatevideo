@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import html
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -58,6 +59,7 @@ class Story:
     image: str
     order: int
     feed: int
+    images: tuple[str, ...] = ()
 
 
 def _text(node: ET.Element | None) -> str:
@@ -82,38 +84,56 @@ def _http_url(url: str) -> str:
     return ""
 
 
-def _image_url(item: ET.Element) -> str:
-    best = ""
-    best_width = -1
+def _pixelish(url: str) -> bool:
+    low = url.lower()
+    marks = (
+        "1x1", "pixel", "tracking", "spacer", "beacon", "analytics",
+        "scorecardresearch", "facebook.com/tr", "doubleclick", "pixel.gif",
+    )
+    return any(mark in low for mark in marks)
+
+
+def _image_urls(item: ET.Element) -> list[str]:
+    ranked: list[tuple[int, int, str]] = []
+    order = 0
+
+    def add(url: str, width: int) -> None:
+        nonlocal order
+        cleaned = _http_url(url)
+        if not cleaned or _pixelish(cleaned):
+            return
+        ranked.append((width, -order, cleaned))
+        order += 1
+
     for node in item.findall("{http://search.yahoo.com/mrss/}content"):
-        url = _http_url(node.get("url") or "")
-        if not url:
-            continue
         try:
             width = int(node.get("width") or 0)
         except ValueError:
             width = 0
-        if width >= best_width:
-            best, best_width = url, width
-    if best:
-        return best
+        add(node.get("url") or "", width)
     thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
     if thumb is not None:
-        found_thumb = _http_url(thumb.get("url") or "")
-        if found_thumb:
-            return found_thumb
+        try:
+            width = int(thumb.get("width") or 0)
+        except ValueError:
+            width = 0
+        add(thumb.get("url") or "", width)
     enclosed = item.find("enclosure")
     if enclosed is not None and "image" in (enclosed.get("type") or ""):
-        found_file = _http_url(enclosed.get("url") or "")
-        if found_file:
-            return found_file
+        add(enclosed.get("url") or "", 0)
     encoded = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
     raw = encoded.text if encoded is not None and encoded.text else ""
     for candidate in re.findall(r"""src=['"]([^'"]+)""", raw):
-        found_src = _http_url(candidate)
-        if found_src:
-            return found_src
-    return ""
+        add(candidate, 0)
+    ranked.sort(reverse=True)
+    seen: set[str] = set()
+    urls: list[str] = []
+    for _width, _order, url in ranked:
+        if url in seen:
+            continue
+        seen.add(url)
+        urls.append(url)
+    return urls
 
 
 def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
@@ -132,9 +152,9 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
             link = link_node.get("href", "") if link_node is not None else ""
         summary = _text(item.find("description")) or _text(item.find("{http://www.w3.org/2005/Atom}summary"))
         author = _text(item.find("{http://purl.org/dc/elements/1.1/}creator")) or _text(item.find("author"))
-        image = _image_url(item)
-        if title and link and image:
-            stories.append(Story(outlet, title, link, summary[:520], author, image, index, feed))
+        images = _image_urls(item)
+        if title and link and images:
+            stories.append(Story(outlet, title, link, summary[:520], author, images[0], index, feed, tuple(images)))
     return stories
 
 
@@ -278,9 +298,24 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
     return chosen
 
 
+def _raster_size(path: Path) -> tuple[int, int]:
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            return image.size
+    except Exception:
+        pass
+    proc = subprocess.run([_ffmpeg(), "-i", str(path)], capture_output=True, text=True)
+    match = re.search(r"(\d{2,5})x(\d{2,5})", proc.stderr)
+    if not match:
+        return 0, 0
+    return int(match.group(1)), int(match.group(2))
+
+
 def _save_image(url: str, dest: Path) -> bool:
     url = _http_url(url)
-    if not url:
+    if not url or _pixelish(url):
         return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
     try:
@@ -298,6 +333,10 @@ def _save_image(url: str, dest: Path) -> bool:
     ):
         return False
     dest.write_bytes(data)
+    width, height = _raster_size(dest)
+    if width < 240 or height < 160:
+        dest.unlink(missing_ok=True)
+        return False
     small = dest.with_suffix(".jpg")
     proc = subprocess.run(
         [_ffmpeg(), "-y", "-i", str(dest), "-vf", "scale=1680:-2", "-q:v", "3", str(small)],
@@ -363,7 +402,12 @@ def news_script(when: datetime, groups: list[list[Story]], folder: Path) -> tupl
     ready: list[dict] = []
     for lead, others in chosen:
         dest = pictures / f"{len(ready):02d}.img"
-        if not _save_image(lead.image, dest):
+        saved = False
+        for url in lead.images or (lead.image,):
+            if _save_image(url, dest):
+                saved = True
+                break
+        if not saved:
             continue
         different = [item for item in others if _family(item.outlet) != _family(lead.outlet)]
         outlets = [_family(lead.outlet)]
@@ -928,6 +972,23 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     groups, errors = _load_news()
     news, used = news_script(when, groups, folder)
+    (folder / "tin.json").write_text(
+        json.dumps(
+            [
+                {
+                    "outlet": item["outlet"],
+                    "title": item["title"],
+                    "link": item["link"],
+                    "confirmed": item["confirmed"],
+                    "others": item["others"],
+                }
+                for item in used
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     finance = [finance_one(when)]
     shot_news = "Mỗi đoạn dùng ảnh mà tòa soạn đã gắn với đúng bài đó. Không vẽ cảnh thay thế."
     shot_money = "A kitchen table in morning light, one notebook, one pen, a coffee cup, slow push-in, no readable text, no face."

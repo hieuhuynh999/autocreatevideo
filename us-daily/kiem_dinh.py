@@ -1,14 +1,10 @@
-"""Kiểm định hai Short trước khi mở Studio, và so với Short của kênh đối thủ.
+"""Kiểm định bốn video trước khi hẹn giờ.
 
-Lỗi chặn (không đăng): thiếu file, khác 1080x1920, dưới 29 fps, ngoài 15–59
-giây, không có tiếng, độ to ngoài -20 đến -9 LUFS, hình đen, chữ nằm ngoài
-vùng an toàn của điện thoại, chữ chạy nhỏ hơn cỡ tối thiểu, chữ bị rút gọn,
-tiêu đề quá 100 ký tự, bài tiền không có số hoặc thiếu câu "not personal
-financial advice", Short tin không nêu tên báo, thiếu #Shorts.
-
-So với đối thủ (chỉ cảnh báo, ghi vào mail): độ dài tiêu đề và tỉ lệ tiêu đề
-có chữ số từ RSS công khai; độ dài video và độ to so với Short đối thủ đã đo
-trong doi_thu_short.json (chạy lại do_doi_thu.py để cập nhật).
+Bản tin và bài tiền là 1280x720. Hai Short là 1080x1920, cắt khoảng 35 giây,
+ít nhất 29 fps. Lỗi chặn: thiếu file, sai khung, sai độ dài, thiếu tiếng,
+độ to ngoài -20 đến -9 LUFS, hình đen, tiêu đề quá 100 ký tự, bài tiền không
+có số hoặc thiếu câu "not personal financial advice", bản tin không nêu tên
+báo, Short thiếu #Shorts. Bố cục chữ điện thoại chỉ chặn khi có file đo.
 """
 
 from __future__ import annotations
@@ -30,8 +26,10 @@ RIVALS = {
     "tien": ("@EconomicsExplained", "@moneyguyshow", "@GrahamStephan"),
 }
 RULES = {
-    "short-tin": {"shape": (1080, 1920), "min": 15, "max": 59},
-    "short-tien": {"shape": (1080, 1920), "min": 15, "max": 59},
+    "tin": {"shape": (1280, 720), "min": 40, "max": 300, "fps": 23, "shorts": False},
+    "short-tin": {"shape": (1080, 1920), "min": 30, "max": 40, "fps": 29, "shorts": True},
+    "tien": {"shape": (1280, 720), "min": 40, "max": 180, "fps": 23, "shorts": False},
+    "short-tien": {"shape": (1080, 1920), "min": 30, "max": 40, "fps": 29, "shorts": True},
 }
 OUTLETS = ("PBS", "NPR", "New York Times")
 LUFS_RANGE = (-20.0, -9.0)
@@ -182,7 +180,14 @@ def rivals(folder: Path) -> dict[str, dict]:
 
 
 def _slot(item: dict) -> str:
-    return "short-tien" if Path(item["file"]).name.startswith("short-tien") else "short-tin"
+    name = Path(item["file"]).name
+    if "short-tien" in name:
+        return "short-tien"
+    if "short-tin" in name:
+        return "short-tin"
+    if "tai-chinh" in name or name.startswith("tien"):
+        return "tien"
+    return "tin"
 
 
 def check(folder: Path) -> tuple[bool, str]:
@@ -213,8 +218,9 @@ def check(folder: Path) -> tuple[bool, str]:
                 bad.append(f"khung {info['size']}, cần {rule['shape'][0]}x{rule['shape'][1]}")
             if length < rule["min"] or length > rule["max"]:
                 bad.append(f"dài {length:.0f}s, cần {rule['min']}–{rule['max']}s")
-            if not info["fps"] or info["fps"] < 29:
-                bad.append(f"{info['fps']} fps, cần ít nhất 29")
+            min_fps = rule.get("fps", 29)
+            if not info["fps"] or info["fps"] < min_fps:
+                bad.append(f"{info['fps']} fps, cần ít nhất {min_fps:.0f}")
             loud = None
             if not info["audio"]:
                 bad.append("không có tiếng")
@@ -224,30 +230,32 @@ def check(folder: Path) -> tuple[bool, str]:
                     bad.append(f"độ to {loud} LUFS, cần {LUFS_RANGE[0]:.0f} đến {LUFS_RANGE[1]:.0f}")
             if length and _dark_frames(path, length) >= 2:
                 bad.append("hình đen ở nhiều đoạn")
-            layout_bad, layout_warn = _layout_problems(path)
-            bad += layout_bad
-            warn += layout_warn
-            mark = bench.get("tin" if slot == "short-tin" else "tien") or {}
-            if mark.get("duration_median"):
-                low, high = mark["duration_low"], mark["duration_high"]
-                if length > high + 10 or length < low - 10:
-                    warn.append(f"dài {length:.0f}s, Short đối thủ {low:.0f}–{high:.0f}s (trung vị {mark['duration_median']:.0f}s)")
-                else:
-                    warn.append(f"dài {length:.0f}s, trong khoảng Short đối thủ {low:.0f}–{high:.0f}s")
-            if loud is not None and mark.get("lufs_median") is not None:
-                warn.append(
-                    f"độ to {loud:.1f} LUFS, đối thủ trung vị {mark['lufs_median']:.1f}; YouTube phát mọi video ở khoảng -14, video to hơn sẽ bị hạ xuống"
-                )
+            if rule.get("shorts") and path.with_suffix(".layout.json").exists():
+                layout_bad, layout_warn = _layout_problems(path)
+                bad += layout_bad
+                warn += layout_warn
+            if rule.get("shorts"):
+                mark = bench.get("tin" if slot == "short-tin" else "tien") or {}
+                if mark.get("duration_median"):
+                    low, high = mark["duration_low"], mark["duration_high"]
+                    if length > high + 10 or length < low - 10:
+                        warn.append(f"dài {length:.0f}s, Short đối thủ {low:.0f}–{high:.0f}s (trung vị {mark['duration_median']:.0f}s)")
+                    else:
+                        warn.append(f"dài {length:.0f}s, trong khoảng Short đối thủ {low:.0f}–{high:.0f}s")
+                if loud is not None and mark.get("lufs_median") is not None:
+                    warn.append(
+                        f"độ to {loud:.1f} LUFS, đối thủ trung vị {mark['lufs_median']:.1f}; YouTube phát mọi video ở khoảng -14, video to hơn sẽ bị hạ xuống"
+                    )
         if not title or len(title) > 100:
             bad.append(f"tiêu đề {len(title)} ký tự, cần 1–100")
-        if slot == "short-tien":
+        if slot in ("tien", "short-tien"):
             if not re.search(r"\d", title):
                 bad.append("tiêu đề bài tiền không có chữ số")
             if "not personal financial advice" not in description.lower():
                 bad.append("mô tả thiếu câu not personal financial advice")
-        if slot == "short-tin" and not any(name in description for name in OUTLETS):
-            bad.append("mô tả Short tin không nêu PBS, NPR hay New York Times")
-        if "#Shorts" not in title + description:
+        if slot in ("tin", "short-tin") and not any(name in description for name in OUTLETS):
+            bad.append("mô tả bản tin không nêu PBS, NPR hay New York Times")
+        if rule.get("shorts") and "#Shorts" not in title + description:
             bad.append("Short thiếu #Shorts")
         script = path.with_suffix(".txt")
         if script.exists():
@@ -272,7 +280,7 @@ def check(folder: Path) -> tuple[bool, str]:
                     bad.append("Short tiền thiếu câu hook mở đầu")
                 if "this week" not in spoken:
                     bad.append("Short tiền thiếu việc làm trong tuần")
-        rival = board.get("tin" if slot == "short-tin" else "tien")
+        rival = board.get("tien" if "tien" in slot else "tin")
         if rival:
             plain = len(title.replace(" #Shorts", ""))
             if plain < rival["low"] or plain > rival["high"]:
