@@ -12,6 +12,8 @@ from __future__ import annotations
 import asyncio
 import html
 import importlib.util
+import io
+import json
 import os
 import re
 import subprocess
@@ -58,6 +60,7 @@ class Story:
     image: str
     order: int
     feed: int
+    images: tuple[str, ...] = ()
 
 
 def _text(node: ET.Element | None) -> str:
@@ -82,38 +85,38 @@ def _http_url(url: str) -> str:
     return ""
 
 
-def _image_url(item: ET.Element) -> str:
-    best = ""
-    best_width = -1
+def _image_urls(item: ET.Element) -> list[str]:
+    ranked: list[tuple[int, str]] = []
+
+    def add(url: str, width: int = 0) -> None:
+        cleaned = _http_url(url)
+        if not cleaned or any(cleaned == have for _size, have in ranked):
+            return
+        ranked.append((width, cleaned))
+
     for node in item.findall("{http://search.yahoo.com/mrss/}content"):
-        url = _http_url(node.get("url") or "")
-        if not url:
-            continue
         try:
             width = int(node.get("width") or 0)
         except ValueError:
             width = 0
-        if width >= best_width:
-            best, best_width = url, width
-    if best:
-        return best
+        add(node.get("url") or "", width)
     thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
     if thumb is not None:
-        found_thumb = _http_url(thumb.get("url") or "")
-        if found_thumb:
-            return found_thumb
+        add(thumb.get("url") or "")
     enclosed = item.find("enclosure")
     if enclosed is not None and "image" in (enclosed.get("type") or ""):
-        found_file = _http_url(enclosed.get("url") or "")
-        if found_file:
-            return found_file
+        add(enclosed.get("url") or "")
     encoded = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
     raw = encoded.text if encoded is not None and encoded.text else ""
     for candidate in re.findall(r"""src=['"]([^'"]+)""", raw):
-        found_src = _http_url(candidate)
-        if found_src:
-            return found_src
-    return ""
+        add(candidate)
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    return [url for _width, url in ranked if not _pixel_url(url)]
+
+
+def _image_url(item: ET.Element) -> str:
+    found = _image_urls(item)
+    return found[0] if found else ""
 
 
 def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
@@ -132,9 +135,9 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
             link = link_node.get("href", "") if link_node is not None else ""
         summary = _text(item.find("description")) or _text(item.find("{http://www.w3.org/2005/Atom}summary"))
         author = _text(item.find("{http://purl.org/dc/elements/1.1/}creator")) or _text(item.find("author"))
-        image = _image_url(item)
-        if title and link and image:
-            stories.append(Story(outlet, title, link, summary[:520], author, image, index, feed))
+        images = tuple(_image_urls(item))
+        if title and link and images:
+            stories.append(Story(outlet, title, link, summary[:520], author, images[0], index, feed, images))
     return stories
 
 
@@ -278,9 +281,14 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
     return chosen
 
 
+def _pixel_url(url: str) -> bool:
+    lower = url.lower()
+    return any(token in lower for token in ("/pixel", "pixel.gif", "pixel.png", "1x1", "spacer", "beacon", "tracking", "analytics"))
+
+
 def _save_image(url: str, dest: Path) -> bool:
     url = _http_url(url)
-    if not url:
+    if not url or _pixel_url(url):
         return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
     try:
@@ -297,6 +305,17 @@ def _save_image(url: str, dest: Path) -> bool:
         or data.startswith(b"GIF")
     ):
         return False
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+    except Exception:
+        return False
+    if width < 240 or height < 160:
+        print(f"Bỏ ảnh nhỏ {width}x{height}")
+        return False
+    print(f"Ảnh bài {width}x{height}")
     dest.write_bytes(data)
     small = dest.with_suffix(".jpg")
     proc = subprocess.run(
@@ -363,7 +382,12 @@ def news_script(when: datetime, groups: list[list[Story]], folder: Path) -> tupl
     ready: list[dict] = []
     for lead, others in chosen:
         dest = pictures / f"{len(ready):02d}.img"
-        if not _save_image(lead.image, dest):
+        saved = False
+        for candidate in lead.images or (lead.image,):
+            if _save_image(candidate, dest):
+                saved = True
+                break
+        if not saved:
             continue
         different = [item for item in others if _family(item.outlet) != _family(lead.outlet)]
         outlets = [_family(lead.outlet)]
@@ -928,6 +952,17 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     groups, errors = _load_news()
     news, used = news_script(when, groups, folder)
+    (folder / "tin.json").write_text(
+        json.dumps(
+            [
+                {"outlet": item["outlet"], "title": item["title"], "link": item["link"], "image": item["image"]}
+                for item in used
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     finance = [finance_one(when)]
     shot_news = "Mỗi đoạn dùng ảnh mà tòa soạn đã gắn với đúng bài đó. Không vẽ cảnh thay thế."
     shot_money = "A kitchen table in morning light, one notebook, one pen, a coffee cup, slow push-in, no readable text, no face."

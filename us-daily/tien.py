@@ -126,6 +126,29 @@ def _marks(words):
     return found
 
 
+def _line_scene(line: str, index: int) -> str:
+    sample = line.lower()
+    if index == 0 or "here is the number" in sample:
+        return "open"
+    if "this week" in sample:
+        return "week"
+    if "not personal" in sample:
+        return "advice"
+    if "16.67" in sample or "sixteen dollars" in sample:
+        return "interest"
+    if "divide" in sample or "month rate" in sample:
+        return "split"
+    if "minimum" in sample:
+        return "minimum"
+    if "statement" in sample or "truth in lending" in sample or "source for the rule" in sample:
+        return "statement"
+    if any(token in sample for token in ("fails", "14 percent", "8.33", "percent card")):
+        return "rates"
+    if "one example" in sample:
+        return "example"
+    return "open"
+
+
 def _scene_at(marks, second: float) -> int:
     chosen = 0
     for index, (start, _name, _token) in enumerate(marks):
@@ -618,6 +641,22 @@ def _fonts(draw_mod) -> dict:
     }
 
 
+def _badge(draw, fonts, number: str) -> None:
+    text = number.strip()
+    if not text:
+        return
+    size = 42
+    font = fonts["grow"](size)
+    while size > 22 and font.getlength(text) > 280:
+        size -= 2
+        font = fonts["grow"](size)
+    width = int(font.getlength(text)) + 36
+    x1, y0 = 1256, 22
+    x0 = max(24, x1 - width)
+    draw.rounded_rectangle((x0, y0, x1, y0 + size + 28), radius=12, fill=(186, 48, 36))
+    draw.text((x0 + 18, y0 + 10), text, font=font, fill=(255, 255, 255))
+
+
 def _frame(words, marks, fonts, number: str, second: float):
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -627,11 +666,13 @@ def _frame(words, marks, fonts, number: str, second: float):
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
+    _badge(draw, fonts, number)
     return image
 
 
-def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
-    marks = _marks(words)
+def _render(draw_mod, words, audio: Path, dest: Path, number: str, marks=None) -> None:
+    if not marks:
+        marks = _marks(words)
     log = dest.with_suffix(".canh.txt")
     lines = [f"{start:6.1f}s {name} (từ «{token}»)" for start, name, token in marks]
     log.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -667,6 +708,47 @@ def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
         raise RuntimeError(f"ffmpeg {dest.name} {code}")
 
 
+def _speak_lines(run, draw_mod, lines: list[str], folder: Path, dest: Path):
+    """Mỗi câu một file giọng, rồi ghép. Cảnh đổi đúng đầu câu."""
+    words = []
+    marks = []
+    pieces: list[Path] = []
+    offset = 0.0
+    work = folder / "loi"
+    work.mkdir(parents=True, exist_ok=True)
+
+    async def once() -> None:
+        nonlocal offset
+        for index, line in enumerate(lines):
+            part = work / f"{index:02d}.mp3"
+            timed = await run._speak_timed(line, part)
+            duration = draw_mod._duration(part)
+            marks.append((offset, _line_scene(line, index), timed[0][2]))
+            for start, end, token in timed:
+                words.append((start + offset, end + offset, token))
+            pieces.append(part)
+            offset += duration
+
+    asyncio.run(once())
+    listing = work / "list.txt"
+    listing.write_text("".join(f"file '{piece.as_posix()}'\n" for piece in pieces), encoding="utf-8")
+    ffmpeg = draw_mod._ffmpeg_bin()
+    proc = subprocess.run(
+        [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dest)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0 or not dest.exists():
+        proc = subprocess.run(
+            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c:a", "libmp3lame", "-q:a", "4", str(dest)],
+            capture_output=True,
+            text=True,
+        )
+    if proc.returncode != 0 or not dest.exists():
+        raise RuntimeError(proc.stderr[-400:])
+    return words, marks
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", default=os.environ.get("US_DAILY_DAY", ""))
@@ -685,9 +767,10 @@ def main() -> int:
     text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
-    words = asyncio.run(run._speak_timed(item["spoken"], audio))
+    lines = [line.strip() for line in item["spoken"].splitlines() if line.strip()]
+    words, marks = _speak_lines(run, draw_mod, lines, folder, audio)
     dest = folder / "tai-chinh-1.mp4"
-    _render(draw_mod, words, audio, dest, item["number"])
+    _render(draw_mod, words, audio, dest, item["number"], marks)
     print(dest)
     return 0
 
