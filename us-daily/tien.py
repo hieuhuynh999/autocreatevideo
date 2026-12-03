@@ -81,45 +81,77 @@ def _load(name: str):
     return module
 
 
-def _marks(words):
-    """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
-    full = " ".join(token for _start, _end, token in words)
-    sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
-        board = CARD_BOARD
-    elif "twenty-four thousand" in sample or "index fund" in sample:
-        board = FUND_BOARD
-    else:
-        board = (
-            ("open", ("here is the number",)),
-            ("week", ("this week",)),
-            ("advice", ("not personal financial advice",)),
-        )
+_CYCLE = (
+    "open", "rent", "boxes", "city", "onehouse", "pile",
+    "statement", "folder", "week", "advice",
+)
+
+
+def _sentence_spans(words):
+    """Tách câu theo dấu câu, hoặc theo khoảng lặng trước chữ hoa."""
+    if not words:
+        return []
+    if any(token[-1:] in ".!?" or token[:1] in ".!?" for _start, _end, token in words):
+        spans = []
+        begin = 0
+        for index, (_start, _end, token) in enumerate(words):
+            if token[:1] in ".!?" or token[-1:] in ".!?" or index == len(words) - 1:
+                if index >= begin:
+                    spans.append((begin, index))
+                begin = index + 1
+        return spans
     spans = []
-    cursor = 0
-    for index, (_start, _end, token) in enumerate(words):
-        spans.append((cursor, index))
-        cursor += len(token) + 1
-    search_from = 0
+    begin = 0
+    for index in range(1, len(words)):
+        start, _end, token = words[index]
+        gap = start - words[index - 1][1]
+        capital = token[:1].isupper() and not (len(token) > 1 and token.isupper())
+        if gap >= 0.30 and capital:
+            spans.append((begin, index - 1))
+            begin = index
+    spans.append((begin, len(words) - 1))
+    return spans
+
+
+def _name_choices(text: str, index: int) -> list[str]:
+    low = text.lower()
+    rules = (
+        ("advice", ("not personal", "not a promise", "not a projection")),
+        ("autopay", ("autopay", "on a calendar", "day after payday")),
+        ("week", ("this week",)),
+        ("penalty", ("penalty rate", "do not skip", "missed minimum")),
+        ("ghost", ("the example fails", "the poster fails", "fails when")),
+        ("hundred", ("108", "one hundred eight", "add 100", "add one hundred", "comes off")),
+        ("extra", ("extra 100", "extra payment", "the extra")),
+        ("minimum", ("minimum payment", "the minimum")),
+        ("interest", ("of interest", "month of interest")),
+        ("card", ("credit card", "card balance", "card charges", "apr")),
+        ("formula", ("divided by twelve", "divide by twelve")),
+        ("statement", ("statement", "truth in lending", "the source for")),
+        ("open", ("here is the number",)),
+        ("rent", ("rent",)),
+        ("city", ("housing", "mortgage", "down payment")),
+        ("boxes", ("paycheck", "needs", "wants")),
+        ("pile", ("your own money", "deposits")),
+    )
+    found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+    return found or [_CYCLE[index % len(_CYCLE)]]
+
+
+def _marks(words):
+    """Mỗi câu một cảnh. Câu sát nhau không dùng lại cùng một hình."""
     found = []
-    for name, phrases in board:
-        best_at = None
-        best_phrase = ""
-        for phrase in phrases:
-            at = sample.find(phrase, search_from)
-            if at >= 0 and (best_at is None or at < best_at):
-                best_at = at
-                best_phrase = phrase
-        if best_at is None:
-            continue
-        search_from = best_at + len(best_phrase)
-        word_index = 0
-        for char_at, index in spans:
-            if char_at <= best_at:
-                word_index = index
-            else:
-                break
-        start, _end, token = words[word_index]
+    previous = ""
+    for index, (begin, end) in enumerate(_sentence_spans(words)):
+        text = " ".join(token for _start, _stop, token in words[begin:end + 1])
+        choices = _name_choices(text, index)
+        name = next((item for item in choices if item != previous), "")
+        if not name:
+            name = _CYCLE[(index + 3) % len(_CYCLE)]
+            if name == previous:
+                name = _CYCLE[(index + 5) % len(_CYCLE)]
+        previous = name
+        start, _stop, token = words[begin]
         found.append((start, name, token))
     if not found and words:
         found.append((words[0][0], "open", words[0][2]))
@@ -582,6 +614,13 @@ def _act(draw, fonts, name: str, unit: float, second: float, index: int, number:
             if unit > 0.3 + item * 0.3:
                 draw.line((x + 30, 210, x + 70, 260), fill=(36, 140, 72), width=8)
                 draw.line((x + 70, 260, x + 150, 150), fill=(36, 140, 72), width=8)
+    elif name == "rent":
+        sway = int(6 * math.sin(second * 2))
+        draw.polygon([(500 + sway, 230), (640 + sway, 110), (780 + sway, 230)], fill=(214, 120, 110), outline=INK)
+        draw.rectangle((530 + sway, 230, 750 + sway, 460), fill=(255, 248, 230), outline=INK, width=4)
+        draw.rectangle((610 + sway, 320, 680 + sway, 460), fill=(120, 78, 50), outline=INK, width=3)
+        draw.rectangle((560 + sway, 260, 620 + sway, 320), fill=(168, 214, 236), outline=INK, width=3)
+        _text(draw, (470, 70), number, fonts["mid"], (186, 48, 36))
     elif name == "week":
         for day in range(7):
             x = 360 + day * 110
@@ -618,6 +657,18 @@ def _fonts(draw_mod) -> dict:
     }
 
 
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(420, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1168, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
+
+
 def _frame(words, marks, fonts, number: str, second: float):
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -626,6 +677,7 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
 
