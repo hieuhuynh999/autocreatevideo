@@ -82,35 +82,56 @@ def _http_url(url: str) -> str:
     return ""
 
 
+def _pixel_url(url: str) -> bool:
+    low = url.lower()
+    return any(
+        token in low
+        for token in ("pixel", "npr-rss-pixel", "tracking", "spacer", "1x1", "beacon", "analytics")
+    )
+
+
+def _sized(node: ET.Element, name: str) -> int:
+    try:
+        return int(node.get(name) or 0)
+    except ValueError:
+        return 0
+
+
+def _keep_image(url: str, width: int = 0, height: int = 0) -> str:
+    url = _http_url(url)
+    if not url or _pixel_url(url):
+        return ""
+    if (0 < width < 240) or (0 < height < 160):
+        return ""
+    return url
+
+
 def _image_url(item: ET.Element) -> str:
     best = ""
     best_width = -1
     for node in item.findall("{http://search.yahoo.com/mrss/}content"):
-        url = _http_url(node.get("url") or "")
+        url = _keep_image(node.get("url") or "", _sized(node, "width"), _sized(node, "height"))
         if not url:
             continue
-        try:
-            width = int(node.get("width") or 0)
-        except ValueError:
-            width = 0
+        width = _sized(node, "width")
         if width >= best_width:
             best, best_width = url, width
     if best:
         return best
     thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
     if thumb is not None:
-        found_thumb = _http_url(thumb.get("url") or "")
+        found_thumb = _keep_image(thumb.get("url") or "", _sized(thumb, "width"), _sized(thumb, "height"))
         if found_thumb:
             return found_thumb
     enclosed = item.find("enclosure")
     if enclosed is not None and "image" in (enclosed.get("type") or ""):
-        found_file = _http_url(enclosed.get("url") or "")
+        found_file = _keep_image(enclosed.get("url") or "")
         if found_file:
             return found_file
     encoded = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
     raw = encoded.text if encoded is not None and encoded.text else ""
     for candidate in re.findall(r"""src=['"]([^'"]+)""", raw):
-        found_src = _http_url(candidate)
+        found_src = _keep_image(candidate)
         if found_src:
             return found_src
     return ""
@@ -122,7 +143,7 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
     items = root.findall(".//item")
     if not items:
         items = root.findall(".//{http://www.w3.org/2005/Atom}entry")
-    for index, item in enumerate(items[:12]):
+    for index, item in enumerate(items[:18]):
         title = _text(item.find("title")) or _text(item.find("{http://www.w3.org/2005/Atom}title"))
         if title.lower().startswith("news wrap"):
             continue
@@ -278,8 +299,16 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
     return chosen
 
 
+def _picture_size(path: Path) -> tuple[int, int]:
+    proc = subprocess.run([_ffmpeg(), "-i", str(path)], capture_output=True, text=True)
+    match = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", proc.stderr)
+    if not match:
+        return 0, 0
+    return int(match.group(1)), int(match.group(2))
+
+
 def _save_image(url: str, dest: Path) -> bool:
-    url = _http_url(url)
+    url = _keep_image(url)
     if not url:
         return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
@@ -295,9 +324,14 @@ def _save_image(url: str, dest: Path) -> bool:
         or data.startswith(b"\x89PNG")
         or data.startswith(b"RIFF")
         or data.startswith(b"GIF")
+        or data.startswith(b"\x00\x00\x00")
     ):
         return False
     dest.write_bytes(data)
+    width, height = _picture_size(dest)
+    if width < 240 or height < 160:
+        dest.unlink(missing_ok=True)
+        return False
     small = dest.with_suffix(".jpg")
     proc = subprocess.run(
         [_ffmpeg(), "-y", "-i", str(dest), "-vf", "scale=1680:-2", "-q:v", "3", str(small)],
@@ -730,33 +764,112 @@ def _media_duration(ffmpeg: str, path: Path) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
-async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+def _speak_pieces(text: str) -> list[str]:
+    parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        trial = part if not current else f"{current} {part}"
+        if current and len(trial) > 240:
+            chunks.append(current)
+            current = part
+        else:
+            current = trial
+    if current:
+        chunks.append(current)
+    return chunks or [text.strip()]
+
+
+async def _stream_once(text: str) -> tuple[bytes, list[tuple[float, float, str]]]:
     import edge_tts
 
+    voice = edge_tts.Communicate(
+        text,
+        "en-US-AndrewNeural",
+        rate="-4%",
+        boundary="WordBoundary",
+        connect_timeout=10,
+        receive_timeout=20,
+    )
+    audio = bytearray()
+    words: list[tuple[float, float, str]] = []
+    async for chunk in voice.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+        elif chunk["type"] == "WordBoundary":
+            start = chunk["offset"] / 10_000_000
+            end = start + chunk["duration"] / 10_000_000
+            token = str(chunk["text"]).strip()
+            if token:
+                words.append((start, end, token))
+    if not audio or not words:
+        raise RuntimeError("no audio")
+    return bytes(audio), words
+
+
+def _join_audio(parts: list[bytes], dest: Path) -> None:
+    if len(parts) == 1:
+        dest.write_bytes(parts[0])
+        return
+    paths: list[Path] = []
+    for index, data in enumerate(parts):
+        path = dest.with_name(f"{dest.stem}.part{index}.mp3")
+        path.write_bytes(data)
+        paths.append(path)
+    listing = dest.with_name(f"{dest.stem}.list.txt")
+    listing.write_text("".join(f"file '{path.as_posix()}'\n" for path in paths), encoding="utf-8")
+    proc = subprocess.run(
+        [_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dest)],
+        capture_output=True,
+        text=True,
+    )
+    for path in paths:
+        path.unlink(missing_ok=True)
+    listing.unlink(missing_ok=True)
+    if proc.returncode != 0 or not dest.exists():
+        raise RuntimeError(proc.stderr[-300:])
+
+
+async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
     last_error: Exception | None = None
-    for attempt in range(7):
-        voice = edge_tts.Communicate(text, "en-US-AndrewNeural", rate="-4%", boundary="WordBoundary")
-        audio = bytearray()
-        words: list[tuple[float, float, str]] = []
-        try:
-            async for chunk in voice.stream():
-                if chunk["type"] == "audio":
-                    audio.extend(chunk["data"])
-                elif chunk["type"] == "WordBoundary":
-                    start = chunk["offset"] / 10_000_000
-                    end = start + chunk["duration"] / 10_000_000
-                    token = str(chunk["text"]).strip()
-                    if token:
-                        words.append((start, end, token))
-        except Exception as exc:
-            last_error = exc
-            await asyncio.sleep(10 * (attempt + 1))
+    plans = ([text.strip()], _speak_pieces(text))
+    seen: list[list[str]] = []
+    for plan in plans:
+        if plan in seen:
             continue
-        if audio and words:
-            dest.write_bytes(bytes(audio))
-            return words
-        last_error = RuntimeError("no audio")
-        await asyncio.sleep(10 * (attempt + 1))
+        seen.append(plan)
+        audio_parts: list[bytes] = []
+        words: list[tuple[float, float, str]] = []
+        offset = 0.0
+        failed = False
+        tries = 2 if len(plan) == 1 and len(_speak_pieces(text)) > 1 else 3
+        for piece in plan:
+            got: tuple[bytes, list[tuple[float, float, str]]] | None = None
+            for attempt in range(tries):
+                try:
+                    got = await asyncio.wait_for(_stream_once(piece), timeout=30)
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    await asyncio.sleep(2 * (attempt + 1))
+            if got is None:
+                failed = True
+                break
+            data, piece_words = got
+            audio_parts.append(data)
+            for start, end, token in piece_words:
+                words.append((start + offset, end + offset, token))
+            probe = dest.with_name(f"{dest.stem}.probe.mp3")
+            probe.write_bytes(data)
+            try:
+                offset += _media_duration(_ffmpeg(), probe)
+            except RuntimeError:
+                offset = words[-1][1] + 0.05 if words else offset
+            probe.unlink(missing_ok=True)
+        if failed or not words:
+            continue
+        _join_audio(audio_parts, dest)
+        return words
     raise RuntimeError("không nhận được giọng đọc") from last_error
 
 
@@ -892,7 +1005,9 @@ def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
     async def voices() -> dict[str, list[tuple[float, float, str]]]:
         timed: dict[str, list[tuple[float, float, str]]] = {}
         for name, text, _item, _index in cards:
+            print(f"Giọng {name} ({len(text)} chữ cái)", flush=True)
             timed[name] = await _speak_timed(text, work / f"{name}.mp3")
+            print(f"Xong giọng {name}", flush=True)
         return timed
 
     timed = asyncio.run(voices())
