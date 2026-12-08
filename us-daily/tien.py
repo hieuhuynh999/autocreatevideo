@@ -81,45 +81,282 @@ def _load(name: str):
     return module
 
 
-def _marks(words):
-    """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
-    full = " ".join(token for _start, _end, token in words)
-    sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
-        board = CARD_BOARD
-    elif "twenty-four thousand" in sample or "index fund" in sample:
-        board = FUND_BOARD
-    else:
-        board = (
-            ("open", ("here is the number",)),
-            ("week", ("this week",)),
-            ("advice", ("not personal financial advice",)),
-        )
+_CYCLE = (
+    "open", "rent", "boxes", "city", "onehouse", "pile",
+    "statement", "folder", "week", "advice",
+)
+_GROCERY_CYCLE = (
+    "receipts", "divide", "tally", "bag", "index", "nation",
+    "slip", "sort", "lines", "week", "open", "advice",
+)
+_GROCERY_BANNED = {
+    "card", "replay", "minimum", "hundred", "trap", "interest", "rent",
+    "city", "onehouse", "penalty", "extra", "month1", "month2", "rates",
+}
+_MORTGAGE_CYCLE = (
+    "open", "house", "threshold", "shield", "estimate",
+    "contract", "plain", "statement", "week", "advice",
+)
+_MORTGAGE_BANNED = {
+    "card", "replay", "minimum", "hundred", "trap", "interest", "rent",
+    "penalty", "extra", "month1", "month2", "rates", "formula",
+    "receipts", "divide", "tally", "bag", "index", "slip", "sort", "lines",
+    "onehouse", "boxes", "pile", "fifty", "city",
+}
+_EMERGENCY_CYCLE = (
+    "open", "plain", "bills", "triple", "jar", "sixmo",
+    "wants", "statement", "smaller", "week", "advice",
+)
+_EMERGENCY_BANNED = {
+    "card", "replay", "minimum", "hundred", "trap", "interest", "multiply",
+    "penalty", "extra", "month1", "month2", "rates", "formula",
+    "receipts", "divide", "tally", "bag", "index", "slip", "sort", "lines",
+    "threshold", "shield", "estimate", "contract", "house",
+    "onehouse", "boxes", "pile", "fifty", "city", "rent",
+}
+_SPLIT_CYCLE = (
+    "slices", "takehome", "needs", "wants30", "save20",
+    "book", "rentbreak", "labels", "advice",
+)
+_SPLIT_BANNED = {
+    "card", "replay", "minimum", "hundred", "trap", "interest", "multiply",
+    "penalty", "extra", "month1", "month2", "rates", "formula",
+    "receipts", "divide", "tally", "bag", "index", "slip", "sort", "lines",
+    "threshold", "shield", "estimate", "contract", "house",
+    "onehouse", "boxes", "pile", "fifty", "city", "rent",
+    "bills", "triple", "jar", "sixmo", "wants", "smaller", "open",
+}
+# Bài thẻ 1.000 đô: số $200/năm nếu dư nợ không giảm. Không cảnh nhà, quỹ, hay chợ.
+_CARD_CYCLE = (
+    "card", "split", "interest", "minimum", "trap", "multiply",
+    "compound", "statement", "replay", "month1", "month2",
+    "hundred", "drop", "plot", "rates", "formula", "penalty",
+    "extra", "both", "week", "recap", "cut", "autopay", "advice",
+)
+_CARD_BANNED = {
+    "rent", "boxes", "city", "onehouse", "pile", "folder", "ghost", "plain",
+    "receipts", "divide", "tally", "bag", "index", "nation", "slip", "sort", "lines", "note",
+    "threshold", "shield", "estimate", "contract", "house",
+    "bills", "triple", "jar", "sixmo", "wants", "smaller",
+    "slices", "takehome", "needs", "wants30", "save20", "book", "rentbreak", "labels",
+    "fifty", "risk",
+}
+
+
+_ABBREV = {"u.s", "u.k", "mr", "mrs", "ms", "dr", "sen", "rep", "gen", "jr", "sr"}
+
+
+def _ends_sentence(token: str) -> bool:
+    raw = token.strip()
+    if not raw or raw[-1:] not in ".!?":
+        return False
+    stem = raw.rstrip(".!?").lower()
+    if stem in _ABBREV or stem.endswith(".s"):
+        return False
+    return True
+
+
+def _sentence_spans(words):
+    """Tách câu theo dấu câu thật, và theo khoảng lặng trước chữ hoa.
+
+    Chữ viết tắt như U.S. không được nuốt cả bài thành một câu.
+    """
+    if not words:
+        return []
     spans = []
-    cursor = 0
-    for index, (_start, _end, token) in enumerate(words):
-        spans.append((cursor, index))
-        cursor += len(token) + 1
-    search_from = 0
+    begin = 0
+    last = len(words) - 1
+    for index in range(len(words)):
+        end_here = _ends_sentence(words[index][2]) or index == last
+        if not end_here and index < last:
+            start, _end, nxt = words[index + 1]
+            gap = start - words[index][1]
+            capital = nxt[:1].isupper() and not (len(nxt) > 1 and nxt.isupper())
+            if gap >= 0.28 and capital:
+                end_here = True
+        if end_here and index >= begin:
+            spans.append((begin, index))
+            begin = index + 1
+    return spans
+
+
+def _spoken_text(words) -> str:
+    raw = " ".join(token for _start, _end, token in words).lower()
+    flat = raw.replace(" ,", ",").replace(", ", ",")
+    flat = " ".join(flat.replace(",", " ").split())
+    return flat
+
+
+def _cycle_for(words) -> tuple[str, ...]:
+    full = _spoken_text(words)
+    # Bài thẻ gốc nói "card balance" và "the trap". Không lấy cảnh nhà dù lời có chữ rent.
+    if "card balance" in full and ("the trap" in full or "never falls" in full):
+        return _CARD_CYCLE
+    # Bài lương 4.000 đô có chữ emergency fund trong lát 20%. Không dùng cảnh quỹ 9.000 đô.
+    if "needs are half" in full and "50 30 20" in full:
+        return _SPLIT_CYCLE
+    emergency = "emergency" in full or ("necessary bills" in full and "three months" in full)
+    if emergency and "down payment" not in full and "mortgage insurance" not in full:
+        return _EMERGENCY_CYCLE
+    mortgage = "mortgage" in full or "down payment" in full
+    grocery = any(word in full for word in ("receipt", "supermarket", "grocery"))
+    if mortgage and "credit card" not in full and "card balance" not in full:
+        return _MORTGAGE_CYCLE
+    if grocery and not mortgage and "credit card" not in full:
+        return _GROCERY_CYCLE
+    return _CYCLE
+
+
+def _name_choices(text: str, index: int, cycle: tuple[str, ...]) -> list[str]:
+    low = text.lower()
+    if cycle is _SPLIT_CYCLE:
+        low = " ".join(low.replace(" ,", " ").replace(",", " ").split())
+        rules = (
+            ("slices", ("here is the number", "50 30 20")),
+            ("advice", ("not personal",)),
+            ("labels", ("this week", "three words", "do not change banks", "which slice", "over the line")),
+            ("rentbreak", ("rent alone", "1 800", "shrink wants", "poster still fits")),
+            ("book", ("elizabeth warren", "not the tax code", "household writing", "framework")),
+            ("save20", ("twenty percent", "emergency fund")),
+            ("wants30", ("thirty percent", "eating out", "subscriptions")),
+            ("needs", ("needs are half", "basic food", "half of")),
+            ("takehome", ("after taxes", "offer letter", "reaches the bank")),
+        )
+        found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+        found = [name for name in found if name not in _SPLIT_BANNED]
+        return found or [_SPLIT_CYCLE[index % len(_SPLIT_CYCLE)]]
+    if cycle is _CARD_CYCLE:
+        low = " ".join(low.replace(",", " ").split())
+        rules = (
+            ("advice", ("not personal", "not a promise")),
+            ("autopay", ("autopay", "on a calendar")),
+            ("cut", ("cut the balance", "more than the minimum", "missing rent")),
+            ("recap", ("the way we just did", "write the interest")),
+            ("week", ("this week",)),
+            ("both", ("every card", "stay in place")),
+            ("extra", ("the extra payment",)),
+            ("penalty", ("penalty rate", "do not skip", "missed minimum", "second card")),
+            ("formula", ("the formula stays", "times your apr", "in the margin")),
+            ("rates", ("fourteen percent", "twenty-nine", "different stories", "not twenty percent")),
+            ("plot", ("whole plot", "extra hundred", "same apr")),
+            ("drop", ("eight hundreds", "high eight", "nine hundreds")),
+            ("hundred", ("one hundred eight", "add one hundred", "one hundred dollars", "108", "change one behavior")),
+            ("month2", ("month two", "barely moves", "the speed is slow", "direction is right")),
+            ("month1", ("month one", "nine hundred ninety", "992", "thirty-three cents")),
+            ("replay", ("second way", "same card")),
+            ("statement", ("own statement", "something else", "do not use twenty percent")),
+            ("compound", ("compounds every month", "costs more")),
+            ("multiply", ("simple yearly", "one thousand times", "two hundred dollar")),
+            ("trap", ("the trap", "still near")),
+            ("minimum", ("required minimum", "reduces what you owe", "of that payment is interest")),
+            ("interest", ("first month of interest", "16.67", "month of interest", "cents is interest")),
+            ("split", ("divide by twelve", "month rate", "1.67", "yearly rate")),
+            ("card", ("card balance", "never falls")),
+            ("open", ("here is the number",)),
+        )
+        found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+        found = [name for name in found if name not in _CARD_BANNED]
+        return found or [_CARD_CYCLE[index % len(_CARD_CYCLE)]]
+    if cycle is _EMERGENCY_CYCLE:
+        rules = (
+            ("advice", ("not personal", "not your rent")),
+            ("week", ("this week", "five lines", "fifty dollars")),
+            ("smaller", ("rule fails", "whole paycheck", "first target", "one thousand", "too far")),
+            ("wants", ("restaurant", "vacation", "new phone", "those are wants", "mixing them")),
+            ("sixmo", ("six months", "seasonal", "missed paycheck", "times 6")),
+            ("jar", ("savings account", "without selling", "separate savings", "cash should sit")),
+            ("triple", ("multiply by three", "times 3", "three months of those", "that product")),
+            ("bills", ("necessary bills", "utilities", "insurance", "groceries", "food at home", "rent", "mortgage", "minimum", "one normal month")),
+            ("statement", ("consumer financial", "protection bureau", "not a statute", "planning rule", "only this example")),
+            ("plain", ("this video is for", "one savings target", "in this example")),
+            ("open", ("here is the number",)),
+        )
+        found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+        found = [name for name in found if name not in _EMERGENCY_BANNED]
+        return found or [_EMERGENCY_CYCLE[index % len(_EMERGENCY_CYCLE)]]
+    if cycle is _MORTGAGE_CYCLE:
+        rules = (
+            ("advice", ("not personal", "not a promise", "not a projection")),
+            ("week", ("this week",)),
+            ("open", ("here is the number",)),
+            ("plain", ("one example", "household in the united", "not your lease")),
+            ("estimate", ("loan estimate", "mortgage-insurance", "that line")),
+            ("contract", ("the contract", "recompute", "price is not")),
+            ("shield", ("protects the lender", "mortgage insurance", "the insurance", "closing costs")),
+            ("threshold", ("20 percent", "sixty thousand", "under that")),
+            ("house", ("dollar home", "the home", "home price")),
+            ("statement", ("the source for", "consumer financial", "protection bureau")),
+            ("ghost", ("fails when", "the example fails", "disappears")),
+        )
+        found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+        found = [name for name in found if name not in _MORTGAGE_BANNED]
+        return found or [_MORTGAGE_CYCLE[index % len(_MORTGAGE_CYCLE)]]
+    rules = (
+        ("advice", ("not personal", "not a promise", "not a projection")),
+        ("week", ("this week",)),
+        ("plain", ("one example", "household in the united")),
+        ("lines", ("food line", "pull the food", "food lines")),
+        ("sort", ("clothes", "medicine")),
+        ("bag", ("restaurant",)),
+        ("note", ("briefing", "that note", "compare it")),
+        ("nation", ("price measure", "the country")),
+        ("receipts", ("receipt", "supermarket", "grocery")),
+        ("index", ("inflation", "bureau of labor", "labor statistics", "national index")),
+        ("slip", ("bill you can", "the bill")),
+        ("tally", ("four-week", "four week", "example week", "one hundred fifty", "six hundred", "150", "600")),
+        ("divide", ("divide by four", "divided by four", "quotient")),
+        ("open", ("here is the number",)),
+        ("autopay", ("autopay", "on a calendar", "day after payday")),
+        ("penalty", ("penalty rate", "do not skip", "missed minimum")),
+        ("ghost", ("the example fails", "the poster fails", "fails when")),
+        ("hundred", ("108", "one hundred eight", "add 100", "add one hundred", "comes off")),
+        ("extra", ("extra 100", "extra payment", "the extra")),
+        ("minimum", ("minimum payment", "the minimum")),
+        ("interest", ("of interest", "month of interest")),
+        ("card", ("credit card", "card balance", "card charges", "apr")),
+        ("formula", ("divided by twelve", "divide by twelve")),
+        ("statement", ("statement", "truth in lending", "the source for")),
+        ("rent", ("rent",)),
+        ("city", ("housing", "mortgage", "down payment")),
+        ("boxes", ("paycheck", "needs", "wants")),
+        ("pile", ("your own money", "deposits")),
+    )
+    found = [name for name, phrases in rules if any(phrase in low for phrase in phrases)]
+    if cycle is _GROCERY_CYCLE:
+        found = [name for name in found if name not in _GROCERY_BANNED]
+    return found or [cycle[index % len(cycle)]]
+
+
+def _marks(words):
+    """Mỗi câu một cảnh. Câu sát nhau không dùng lại cùng một hình."""
+    cycle = _cycle_for(words)
     found = []
-    for name, phrases in board:
-        best_at = None
-        best_phrase = ""
-        for phrase in phrases:
-            at = sample.find(phrase, search_from)
-            if at >= 0 and (best_at is None or at < best_at):
-                best_at = at
-                best_phrase = phrase
-        if best_at is None:
-            continue
-        search_from = best_at + len(best_phrase)
-        word_index = 0
-        for char_at, index in spans:
-            if char_at <= best_at:
-                word_index = index
-            else:
-                break
-        start, _end, token = words[word_index]
+    previous = ""
+    for index, (begin, end) in enumerate(_sentence_spans(words)):
+        text = " ".join(token for _start, _stop, token in words[begin:end + 1])
+        choices = _name_choices(text, index, cycle)
+        if cycle is _GROCERY_CYCLE:
+            banned = _GROCERY_BANNED
+        elif cycle is _MORTGAGE_CYCLE:
+            banned = _MORTGAGE_BANNED
+        elif cycle is _EMERGENCY_CYCLE:
+            banned = _EMERGENCY_BANNED
+        elif cycle is _SPLIT_CYCLE:
+            banned = _SPLIT_BANNED
+        elif cycle is _CARD_CYCLE:
+            banned = _CARD_BANNED
+        else:
+            banned = set()
+        allowed = [item for item in choices if item not in banned]
+        different = next((item for item in allowed if item != previous), "")
+        # Giữ cảnh đúng câu. Chỉ đổi khi câu còn một cảnh khác cũng khớp.
+        name = different or (allowed[0] if allowed else "")
+        if not name:
+            name = cycle[index % len(cycle)]
+            if name == previous:
+                name = cycle[(index + 1) % len(cycle)]
+        previous = name
+        start, _stop, token = words[begin]
         found.append((start, name, token))
     if not found and words:
         found.append((words[0][0], "open", words[0][2]))
@@ -404,6 +641,24 @@ def _pen_tip(name: str, unit: float, second: float):
     if name == "both":
         item = 0 if unit < 0.55 else 1
         return (500 + item * 280, 210)
+    if name == "slices":
+        return (420 + min(2, int(unit * 3)) * 280, 220)
+    if name == "takehome":
+        return (860, 250)
+    if name == "needs":
+        return (420, 180 + min(4, int(unit * 5)) * 70)
+    if name == "wants30":
+        return (420, 180 + min(2, int(unit * 3)) * 110)
+    if name == "save20":
+        return (640, 280)
+    if name == "book":
+        return (480, 220)
+    if name == "rentbreak":
+        return (860, 240)
+    if name == "labels":
+        return (420 + min(2, int(unit * 3)) * 280, 250)
+    if name == "advice":
+        return (700, 280)
     if name == "week":
         return (405 + int(unit * 6) * 110, 170)
     if name == "autopay":
@@ -582,6 +837,255 @@ def _act(draw, fonts, name: str, unit: float, second: float, index: int, number:
             if unit > 0.3 + item * 0.3:
                 draw.line((x + 30, 210, x + 70, 260), fill=(36, 140, 72), width=8)
                 draw.line((x + 70, 260, x + 150, 150), fill=(36, 140, 72), width=8)
+    elif name == "receipts":
+        for item in range(4):
+            x = 280 + item * 180
+            y = 150 + int(10 * math.sin(second * 2 + item))
+            draw.rounded_rectangle((x, y, x + 150, y + 300), radius=8, fill=(255, 252, 240), outline=INK, width=4)
+            for row in range(6):
+                draw.rectangle((x + 18, y + 28 + row * 32, x + 128, y + 42 + row * 32), fill=(214, 206, 188))
+            _text(draw, (x + 58, y + 230), str(item + 1), fonts["mid"], INK)
+        _text(draw, (280, 78), "4 receipts", fonts["small"], (186, 48, 36))
+    elif name == "divide":
+        for item in range(4):
+            x = 240 + item * 130
+            arrived = min(1.0, max(0.0, unit * 1.4 - item * 0.15))
+            draw.rounded_rectangle((x, 180, x + 110, 180 + int(220 * arrived)), radius=8, fill=(255, 248, 230), outline=INK, width=4)
+        draw.line((780, 160, 860, 420), fill=INK, width=8)
+        draw.rounded_rectangle((900, 200, 1120, 420), radius=12, fill=GOLD, outline=INK, width=4)
+        _text(draw, (940, 270), "week", fonts["mid"], INK)
+    elif name == "tally":
+        _text(draw, (300, 160), "150", fonts["number"], INK)
+        _text(draw, (560, 180), "x 4", fonts["mid"], (186, 48, 36))
+        _text(draw, (760, 160), "600", fonts["number"], (36, 92, 176))
+        _text(draw, (300, 300), "an example month", fonts["small"], INK)
+    elif name == "bag":
+        draw.polygon([(520, 180), (760, 180), (820, 460), (460, 460)], fill=(232, 176, 92), outline=INK)
+        draw.arc((560, 120, 720, 240), 200, 340, fill=INK, width=8)
+        draw.line((500, 200, 780, 420), fill=(186, 48, 36), width=10)
+        draw.line((780, 200, 500, 420), fill=(186, 48, 36), width=10)
+        _text(draw, (430, 80), "not restaurants", fonts["small"], (186, 48, 36))
+    elif name == "index":
+        draw.rounded_rectangle((280, 160, 620, 460), radius=12, fill=(220, 228, 236), outline=INK, width=4)
+        _text(draw, (310, 200), "U.S. index", fonts["small"], INK)
+        _text(draw, (310, 280), "the country", fonts["mid"], NAVY)
+        draw.rounded_rectangle((700, 160, 1080, 460), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        for row in range(4):
+            draw.rectangle((740, 220 + row * 48, 1020, 246 + row * 48), fill=(214, 206, 188))
+        _text(draw, (740, 170), "your receipts", fonts["small"], (186, 48, 36))
+    elif name == "plain":
+        draw.rounded_rectangle((420, 150, 980, 470), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (470, 210), "one example", fonts["mid"], INK)
+        _text(draw, (470, 290), "a U.S. household", fonts["small"], NAVY)
+        draw.line((470, 380, 470 + int(400 * unit), 380), fill=(186, 48, 36), width=6)
+    elif name == "nation":
+        draw.rounded_rectangle((340, 160, 980, 460), radius=16, fill=(220, 228, 236), outline=INK, width=4)
+        _text(draw, (400, 210), "the country", fonts["mid"], NAVY)
+        _text(draw, (400, 300), "not your bill", fonts["small"], INK)
+    elif name == "slip":
+        draw.rounded_rectangle((470, 120, 820, 520), radius=10, fill=(255, 252, 240), outline=INK, width=5)
+        for row in range(7):
+            draw.rectangle((510, 170 + row * 40, 780, 188 + row * 40), fill=(214, 206, 188))
+        _text(draw, (500, 70), "the bill you can change", fonts["small"], (186, 48, 36))
+    elif name == "note":
+        draw.rounded_rectangle((430, 140, 900, 500), radius=14, fill=(255, 248, 210), outline=INK, width=5)
+        draw.rectangle((430, 140, 900, 200), fill=(242, 184, 32), outline=INK, width=4)
+        _text(draw, (470, 155), "your note", fonts["small"], INK)
+        for row in range(4):
+            draw.rectangle((480, 240 + row * 50, 840, 262 + row * 50), fill=(90, 90, 96))
+    elif name == "lines":
+        for row, label in enumerate(("milk", "bread", "apples")):
+            y = 160 + row * 110
+            draw.rounded_rectangle((360, y, 980, y + 80), radius=10, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (400, y + 20), label, fonts["small"], INK)
+            if unit > 0.25 + row * 0.2:
+                draw.line((860, y + 20, 900, y + 48), fill=(36, 140, 72), width=8)
+                draw.line((900, y + 48, 960, y + 16), fill=(36, 140, 72), width=8)
+    elif name == "sort":
+        labels = (("clothes", (180, 180, 180)), ("medicine", (196, 92, 92)), ("food", (48, 150, 86)))
+        for item, (label, fill) in enumerate(labels):
+            x = 260 + item * 320
+            draw.rounded_rectangle((x, 180, x + 260, 420), radius=12, fill=(255, 255, 255), outline=INK, width=4)
+            draw.rectangle((x + 24, 220, x + 236, 280), fill=fill)
+            _text(draw, (x + 40, 320), label, fonts["small"], INK)
+        _text(draw, (260, 90), "keep the food lines", fonts["small"], (36, 120, 70))
+    elif name == "rent":
+        sway = int(6 * math.sin(second * 2))
+        draw.polygon([(500 + sway, 230), (640 + sway, 110), (780 + sway, 230)], fill=(214, 120, 110), outline=INK)
+        draw.rectangle((530 + sway, 230, 750 + sway, 460), fill=(255, 248, 230), outline=INK, width=4)
+        draw.rectangle((610 + sway, 320, 680 + sway, 460), fill=(120, 78, 50), outline=INK, width=3)
+        draw.rectangle((560 + sway, 260, 620 + sway, 320), fill=(168, 214, 236), outline=INK, width=3)
+        _text(draw, (470, 70), number, fonts["mid"], (186, 48, 36))
+    elif name == "house":
+        sway = int(6 * math.sin(second * 2))
+        draw.polygon([(500 + sway, 230), (640 + sway, 110), (780 + sway, 230)], fill=(214, 120, 110), outline=INK)
+        draw.rectangle((530 + sway, 230, 750 + sway, 460), fill=(255, 248, 230), outline=INK, width=4)
+        draw.rectangle((610 + sway, 320, 680 + sway, 460), fill=(120, 78, 50), outline=INK, width=3)
+        draw.rectangle((560 + sway, 260, 620 + sway, 320), fill=(168, 214, 236), outline=INK, width=3)
+        _text(draw, (430, 70), "the home", fonts["small"], INK)
+    elif name == "threshold":
+        draw.line((280, 250, 1080, 250), fill=INK, width=6)
+        mark = 280 + int(640 * min(1.0, unit))
+        draw.line((mark, 210, mark, 320), fill=(186, 48, 36), width=8)
+        _text(draw, (mark - 30, 140), "20%", fonts["mid"], (186, 48, 36))
+        draw.rounded_rectangle((360, 340, 760, 470), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (400, 370), "under this line", fonts["small"], INK)
+        _text(draw, (820, 360), "insurance", fonts["small"], (36, 92, 176))
+    elif name == "shield":
+        draw.polygon(
+            [(640, 90), (900, 180), (860, 360), (640, 500), (420, 360), (380, 180)],
+            fill=(186, 214, 236),
+            outline=INK,
+        )
+        draw.polygon(
+            [(640, 150), (800, 210), (770, 330), (640, 430), (510, 330), (480, 210)],
+            fill=(255, 248, 230),
+            outline=INK,
+        )
+        _text(draw, (540, 250), "lender", fonts["mid"], NAVY)
+        _text(draw, (430, 70), "not the home price", fonts["small"], (186, 48, 36))
+    elif name == "estimate":
+        draw.rounded_rectangle((380, 80, 980, 540), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        draw.rectangle((380, 80, 980, 160), fill=(36, 92, 176), outline=INK, width=4)
+        _text(draw, (430, 100), "loan estimate", fonts["small"], (255, 255, 255))
+        for row in range(4):
+            y = 200 + row * 70
+            fill = (255, 214, 214) if row == int(unit * 3) else (230, 224, 210)
+            draw.rounded_rectangle((430, y, 920, y + 48), radius=8, fill=fill, outline=INK, width=3)
+        _text(draw, (460, 206 + int(unit * 3) * 70), "mortgage insurance", fonts["small"], INK)
+    elif name == "contract":
+        draw.rounded_rectangle((340, 100, 980, 520), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        _text(draw, (400, 150), "contract price", fonts["small"], INK)
+        _text(draw, (400, 230), "x 0.20", fonts["mid"], NAVY)
+        width = int(420 * unit)
+        draw.line((400, 360, 400 + width, 360), fill=(186, 48, 36), width=8)
+        _text(draw, (400, 390), "recompute 20%", fonts["small"], (186, 48, 36))
+    elif name == "bills":
+        labels = ("rent", "food", "utilities", "insurance", "minimum")
+        for row, label in enumerate(labels):
+            y = 90 + row * 78
+            draw.rounded_rectangle((360, y, 980, y + 64), radius=10, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (400, y + 14), label, fonts["small"], INK)
+            if unit > 0.12 + row * 0.14:
+                draw.line((860, y + 16, 900, y + 42), fill=(36, 140, 72), width=7)
+                draw.line((900, y + 42, 960, y + 14), fill=(36, 140, 72), width=7)
+    elif name == "triple":
+        for item, label in enumerate(("3,000", "x 3", "9,000")):
+            arrived = min(1.0, max(0.0, (unit - item * 0.18) / 0.28))
+            if arrived <= 0:
+                continue
+            x = 220 + item * 330
+            fill = (255, 236, 210) if item == 2 else (255, 248, 230)
+            draw.rounded_rectangle((x, 190, x + 280, 360), radius=14, fill=fill, outline=INK, width=4)
+            _text(draw, (x + 36, 230), label, fonts["mid"], (186, 48, 36) if item == 2 else INK)
+    elif name == "jar":
+        draw.rounded_rectangle((520, 190, 800, 500), radius=28, fill=(186, 214, 236), outline=INK, width=5)
+        draw.rectangle((580, 150, 740, 200), fill=(220, 230, 236), outline=INK, width=4)
+        for item in range(3 + int(5 * unit)):
+            _coin(draw, 580 + (item % 3) * 60, 420 - (item // 3) * 52, 18)
+        _text(draw, (430, 78), "savings account", fonts["small"], NAVY)
+    elif name == "sixmo":
+        draw.rounded_rectangle((260, 170, 600, 470), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (300, 210), "3 months", fonts["small"], INK)
+        _text(draw, (300, 290), "9,000", fonts["mid"], INK)
+        draw.rounded_rectangle((700, 170, 1080, 470), radius=12, fill=(255, 236, 210), outline=INK, width=4)
+        _text(draw, (740, 210), "6 months", fonts["small"], (186, 48, 36))
+        _text(draw, (740, 290), "18,000", fonts["mid"], (186, 48, 36))
+        _text(draw, (260, 90), "seasonal work", fonts["small"], NAVY)
+    elif name == "wants":
+        for item, label in enumerate(("restaurants", "vacations", "new phone")):
+            y = 150 + item * 120
+            draw.rounded_rectangle((380, y, 1000, y + 90), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (420, y + 26), label, fonts["small"], INK)
+            if unit > 0.18 + item * 0.2:
+                draw.line((420, y + 50, 920, y + 50), fill=(186, 48, 36), width=8)
+        _text(draw, (380, 78), "leave these out", fonts["small"], (186, 48, 36))
+    elif name == "smaller":
+        draw.rounded_rectangle((280, 200, 620, 470), radius=12, outline=(160, 160, 170), width=4)
+        _text(draw, (320, 250), "9,000", fonts["mid"], (160, 160, 170))
+        _text(draw, (320, 340), "too far", fonts["small"], (160, 160, 170))
+        draw.rounded_rectangle((720, 240, 1100, 470), radius=12, fill=GOLD, outline=INK, width=4)
+        _text(draw, (760, 300), "start", fonts["small"], INK)
+        _text(draw, (760, 360), "smaller", fonts["mid"], INK)
+    elif name == "slices":
+        parts = (("50%", "$2,000", 280, (36, 92, 176)), ("30%", "$1,200", 180, (242, 184, 32)), ("20%", "$800", 120, (48, 150, 86)))
+        for item, (share, label, height, fill) in enumerate(parts):
+            arrived = min(1.0, max(0.0, (unit - item * 0.12) / 0.4))
+            x = 300 + item * 280
+            shown = max(8, int(height * arrived))
+            draw.rounded_rectangle((x, 460 - shown, x + 180, 460), radius=12, fill=fill, outline=INK, width=4)
+            _text(draw, (x + 24, 470), share, fonts["small"], INK)
+            _text(draw, (x + 16, 510), label, fonts["small"], INK)
+        _text(draw, (300, 78), "one paycheck", fonts["small"], (186, 48, 36))
+    elif name == "takehome":
+        draw.rounded_rectangle((240, 160, 620, 460), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (280, 200), "offer letter", fonts["small"], INK)
+        _text(draw, (280, 270), "gross pay", fonts["mid"], (160, 160, 170))
+        draw.line((270, 190, 590, 430), fill=(186, 48, 36), width=10)
+        draw.rounded_rectangle((700, 160, 1120, 460), radius=12, fill=(220, 236, 220), outline=INK, width=4)
+        _text(draw, (740, 200), "bank", fonts["small"], NAVY)
+        _text(draw, (740, 270), "take-home", fonts["mid"], (36, 92, 176))
+        _text(draw, (740, 340), "$4,000", fonts["mid"], (186, 48, 36))
+    elif name == "needs":
+        labels = ("housing", "basic food", "utilities", "insurance", "minimums")
+        for row, label in enumerate(labels):
+            y = 110 + row * 78
+            draw.rounded_rectangle((280, y, 860, y + 64), radius=10, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (310, y + 14), label, fonts["small"], INK)
+        draw.rounded_rectangle((920, 160, 1180, 470), radius=14, fill=(36, 92, 176), outline=INK, width=4)
+        _text(draw, (960, 210), "half", fonts["small"], (255, 255, 255))
+        _text(draw, (950, 280), "$2,000", fonts["mid"], (255, 255, 255))
+    elif name == "wants30":
+        labels = ("eating out", "subscriptions", "trips")
+        for row, label in enumerate(labels):
+            y = 140 + row * 110
+            draw.rounded_rectangle((280, y, 860, y + 86), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (320, y + 24), label, fonts["small"], INK)
+        draw.rounded_rectangle((920, 180, 1180, 420), radius=14, fill=GOLD, outline=INK, width=4)
+        _text(draw, (960, 220), "30%", fonts["small"], INK)
+        _text(draw, (950, 290), "$1,200", fonts["mid"], INK)
+    elif name == "save20":
+        draw.rounded_rectangle((470, 200, 790, 500), radius=28, fill=(186, 214, 236), outline=INK, width=5)
+        draw.rectangle((540, 150, 720, 210), fill=(220, 230, 236), outline=INK, width=4)
+        for item in range(4 + int(4 * unit)):
+            _coin(draw, 530 + (item % 3) * 70, 430 - (item // 3) * 54, 18)
+        _text(draw, (860, 220), "20%", fonts["small"], (48, 150, 86))
+        _text(draw, (860, 280), "$800", fonts["mid"], (48, 150, 86))
+        _text(draw, (300, 78), "savings and extra debt", fonts["small"], NAVY)
+    elif name == "book":
+        draw.polygon([(340, 140), (700, 140), (760, 180), (760, 500), (340, 500)], fill=(36, 92, 176), outline=INK)
+        draw.polygon([(360, 170), (680, 170), (720, 200), (720, 470), (360, 470)], fill=(255, 248, 230), outline=INK)
+        _text(draw, (400, 230), "household", fonts["small"], INK)
+        _text(draw, (400, 290), "guide", fonts["mid"], NAVY)
+        draw.rounded_rectangle((820, 200, 1160, 420), radius=12, fill=(255, 236, 236), outline=INK, width=4)
+        _text(draw, (860, 250), "tax code", fonts["small"], (186, 48, 36))
+        draw.line((850, 230, 1130, 400), fill=(186, 48, 36), width=8)
+    elif name == "rentbreak":
+        sway = int(6 * math.sin(second * 2))
+        draw.polygon([(360 + sway, 250), (500 + sway, 130), (640 + sway, 250)], fill=(214, 120, 110), outline=INK)
+        draw.rectangle((390 + sway, 250, 610 + sway, 470), fill=(255, 248, 230), outline=INK, width=4)
+        draw.rectangle((470 + sway, 340, 540 + sway, 470), fill=(120, 78, 50), outline=INK, width=3)
+        draw.rounded_rectangle((720, 140, 1160, 280), radius=12, fill=(255, 236, 236), outline=INK, width=4)
+        _text(draw, (760, 170), "rent $1,800", fonts["mid"], (186, 48, 36))
+        draw.rounded_rectangle((720, 320, 1160, 480), radius=12, fill=(255, 248, 210), outline=INK, width=4)
+        _text(draw, (760, 350), "left $200", fonts["mid"], NAVY)
+        _text(draw, (720, 78), "needs slice", fonts["small"], INK)
+    elif name == "labels":
+        stamps = (("NEED", (36, 92, 176)), ("WANT", (242, 184, 32)), ("SAVE", (48, 150, 86)))
+        for item, (label, fill) in enumerate(stamps):
+            arrived = min(1.0, max(0.0, (unit - item * 0.2) / 0.35))
+            if arrived <= 0:
+                continue
+            x = 260 + item * 320
+            y = 180 + int((1 - arrived) * 40)
+            draw.rounded_rectangle((x, y, x + 260, y + 160), radius=14, fill=fill, outline=INK, width=4)
+            _text(draw, (x + 40, y + 50), label, fonts["mid"], (255, 255, 255) if item != 1 else INK)
+        _text(draw, (260, 80), "last month's lines", fonts["small"], INK)
+    elif name == "advice":
+        draw.rounded_rectangle((340, 160, 980, 480), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (400, 220), "an example", fonts["mid"], INK)
+        _text(draw, (400, 300), "not advice", fonts["mid"], (186, 48, 36))
+        draw.line((400, 400, 400 + int(420 * unit), 400), fill=(120, 50, 40), width=6)
     elif name == "week":
         for day in range(7):
             x = 360 + day * 110
@@ -618,6 +1122,18 @@ def _fonts(draw_mod) -> dict:
     }
 
 
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
+
+
 def _frame(words, marks, fonts, number: str, second: float):
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -626,6 +1142,7 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
 
@@ -683,6 +1200,7 @@ def main() -> int:
     item = run.finance_one(when)
     print(item["title"], item["words"])
     text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = f"NUMBER\n{item['number']}\n\n" + text
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
