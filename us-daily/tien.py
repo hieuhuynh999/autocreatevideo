@@ -626,8 +626,21 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
+
+
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
 
 
 def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
@@ -682,7 +695,7 @@ def main() -> int:
     shot = "Each sentence gets its own moving picture of the thing just said."
     item = run.finance_one(when)
     print(item["title"], item["words"])
-    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot, item["number"])
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
