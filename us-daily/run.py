@@ -82,35 +82,56 @@ def _http_url(url: str) -> str:
     return ""
 
 
+def _pixel_url(url: str) -> bool:
+    low = url.lower()
+    return any(
+        token in low
+        for token in ("pixel", "npr-rss-pixel", "tracking", "spacer", "1x1", "beacon", "analytics")
+    )
+
+
+def _sized(node: ET.Element, name: str) -> int:
+    try:
+        return int(node.get(name) or 0)
+    except ValueError:
+        return 0
+
+
+def _keep_image(url: str, width: int = 0, height: int = 0) -> str:
+    url = _http_url(url)
+    if not url or _pixel_url(url):
+        return ""
+    if (0 < width < 240) or (0 < height < 160):
+        return ""
+    return url
+
+
 def _image_url(item: ET.Element) -> str:
     best = ""
     best_width = -1
     for node in item.findall("{http://search.yahoo.com/mrss/}content"):
-        url = _http_url(node.get("url") or "")
+        url = _keep_image(node.get("url") or "", _sized(node, "width"), _sized(node, "height"))
         if not url:
             continue
-        try:
-            width = int(node.get("width") or 0)
-        except ValueError:
-            width = 0
+        width = _sized(node, "width")
         if width >= best_width:
             best, best_width = url, width
     if best:
         return best
     thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
     if thumb is not None:
-        found_thumb = _http_url(thumb.get("url") or "")
+        found_thumb = _keep_image(thumb.get("url") or "", _sized(thumb, "width"), _sized(thumb, "height"))
         if found_thumb:
             return found_thumb
     enclosed = item.find("enclosure")
     if enclosed is not None and "image" in (enclosed.get("type") or ""):
-        found_file = _http_url(enclosed.get("url") or "")
+        found_file = _keep_image(enclosed.get("url") or "")
         if found_file:
             return found_file
     encoded = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
     raw = encoded.text if encoded is not None and encoded.text else ""
     for candidate in re.findall(r"""src=['"]([^'"]+)""", raw):
-        found_src = _http_url(candidate)
+        found_src = _keep_image(candidate)
         if found_src:
             return found_src
     return ""
@@ -278,8 +299,16 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
     return chosen
 
 
+def _picture_size(path: Path) -> tuple[int, int]:
+    proc = subprocess.run([_ffmpeg(), "-i", str(path)], capture_output=True, text=True)
+    match = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", proc.stderr)
+    if not match:
+        return 0, 0
+    return int(match.group(1)), int(match.group(2))
+
+
 def _save_image(url: str, dest: Path) -> bool:
-    url = _http_url(url)
+    url = _keep_image(url)
     if not url:
         return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
@@ -295,9 +324,14 @@ def _save_image(url: str, dest: Path) -> bool:
         or data.startswith(b"\x89PNG")
         or data.startswith(b"RIFF")
         or data.startswith(b"GIF")
+        or data.startswith(b"\x00\x00\x00")
     ):
         return False
     dest.write_bytes(data)
+    width, height = _picture_size(dest)
+    if width < 240 or height < 160:
+        dest.unlink(missing_ok=True)
+        return False
     small = dest.with_suffix(".jpg")
     proc = subprocess.run(
         [_ffmpeg(), "-y", "-i", str(dest), "-vf", "scale=1680:-2", "-q:v", "3", str(small)],
@@ -356,41 +390,65 @@ def _issue_words(lead: Story, others: list[Story], index: int, total: int) -> st
     return " ".join(lines)
 
 
+def _keep_story(lead: Story, others: list[Story], ready: list[dict], pictures: Path) -> bool:
+    dest = pictures / f"{len(ready):02d}.img"
+    if not lead.image or not _save_image(lead.image, dest):
+        return False
+    different = [item for item in others if _family(item.outlet) != _family(lead.outlet)]
+    outlets = [_family(lead.outlet)]
+    for item in different:
+        name = _family(item.outlet)
+        if name not in outlets:
+            outlets.append(name)
+    ready.append(
+        {
+            "confirmed": len(outlets) >= 2,
+            "outlets": outlets,
+            "title": lead.title,
+            "link": lead.link,
+            "image": str(dest),
+            "outlet": _family(lead.outlet),
+            "author": lead.author,
+            "spoken": "",
+            "others": [
+                {"outlet": _family(item.outlet), "title": item.title, "link": item.link}
+                for item in different[:1]
+            ],
+            "_lead": lead,
+            "_others": different,
+        }
+    )
+    return True
+
+
 def news_script(when: datetime, groups: list[list[Story]], folder: Path) -> tuple[str, list[dict]]:
     pictures = folder / "anh"
     pictures.mkdir(parents=True, exist_ok=True)
-    chosen = _pick(groups)
     ready: list[dict] = []
-    for lead, others in chosen:
-        dest = pictures / f"{len(ready):02d}.img"
-        if not _save_image(lead.image, dest):
-            continue
-        different = [item for item in others if _family(item.outlet) != _family(lead.outlet)]
-        outlets = [_family(lead.outlet)]
-        for item in different:
-            name = _family(item.outlet)
-            if name not in outlets:
-                outlets.append(name)
-        ready.append(
-            {
-                "confirmed": len(outlets) >= 2,
-                "outlets": outlets,
-                "title": lead.title,
-                "link": lead.link,
-                "image": str(dest),
-                "outlet": _family(lead.outlet),
-                "author": lead.author,
-                "spoken": "",
-                "others": [
-                    {"outlet": _family(item.outlet), "title": item.title, "link": item.link}
-                    for item in different[:1]
-                ],
-                "_lead": lead,
-                "_others": different,
-            }
-        )
+    used: set[str] = set()
+    families = ("PBS NewsHour", "New York Times", "NPR")
+    for lead, others in _pick(groups):
+        if _keep_story(lead, others, ready, pictures):
+            used.add(lead.link)
         if len(ready) == ISSUES:
             break
+    have = {item["outlet"] for item in ready}
+    if len(ready) < 4 or not set(families) <= have:
+        for group in groups:
+            if len(ready) == ISSUES and set(families) <= {item["outlet"] for item in ready}:
+                break
+            lead = _lead(group)
+            if lead is None or lead.link in used:
+                continue
+            family = _family(lead.outlet)
+            missing = set(families) - {item["outlet"] for item in ready}
+            if missing and family not in missing and len(ready) >= 4:
+                continue
+            others = [item for item in group if item.link != lead.link]
+            if _keep_story(lead, others, ready, pictures):
+                used.add(lead.link)
+            if len(ready) == ISSUES and not (set(families) - {item["outlet"] for item in ready}):
+                break
     total = len(ready)
     for index, item in enumerate(ready, start=1):
         item["spoken"] = _issue_words(item.pop("_lead"), item.pop("_others"), index, total)
@@ -605,7 +663,7 @@ def _grocery(pay: int) -> dict:
     )
 
 
-def _package(kind: str, spoken: str, title: str, source_lines: list[str], shot: str) -> str:
+def _package(kind: str, spoken: str, title: str, source_lines: list[str], shot: str, number: str = "") -> str:
     if kind == "finance":
         marks = [
             "0:00 The number",
@@ -627,8 +685,10 @@ def _package(kind: str, spoken: str, title: str, source_lines: list[str], shot: 
         "",
         footer,
     ]
+    number_line = f"NUMBER\n{number}\n\n" if number else ""
     return (
         f"TITLE\n{title}\n\n"
+        f"{number_line}"
         f"OPENING SHOT, 8 seconds, no text\n{shot}\n\n"
         f"DESCRIPTION\n" + "\n".join(description) + "\n\n"
         f"SPOKEN SCRIPT\n{spoken}"
@@ -730,33 +790,105 @@ def _media_duration(ffmpeg: str, path: Path) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
-async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+def _speak_pieces(text: str) -> list[str]:
+    parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        trial = part if not current else f"{current} {part}"
+        if current and len(trial) > 240:
+            chunks.append(current)
+            current = part
+        else:
+            current = trial
+    if current:
+        chunks.append(current)
+    return chunks or [text.strip()]
+
+
+async def _stream_once(text: str) -> tuple[bytes, list[tuple[float, float, str]]]:
     import edge_tts
 
+    voice = edge_tts.Communicate(text, "en-US-AndrewNeural", rate="-4%", boundary="WordBoundary")
+    audio = bytearray()
+    words: list[tuple[float, float, str]] = []
+    async for chunk in voice.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+        elif chunk["type"] == "WordBoundary":
+            start = chunk["offset"] / 10_000_000
+            end = start + chunk["duration"] / 10_000_000
+            token = str(chunk["text"]).strip()
+            if token:
+                words.append((start, end, token))
+    if not audio or not words:
+        raise RuntimeError("no audio")
+    return bytes(audio), words
+
+
+def _join_audio(parts: list[bytes], dest: Path) -> None:
+    if len(parts) == 1:
+        dest.write_bytes(parts[0])
+        return
+    paths: list[Path] = []
+    for index, data in enumerate(parts):
+        path = dest.with_name(f"{dest.stem}.part{index}.mp3")
+        path.write_bytes(data)
+        paths.append(path)
+    listing = dest.with_name(f"{dest.stem}.list.txt")
+    listing.write_text("".join(f"file '{path.as_posix()}'\n" for path in paths), encoding="utf-8")
+    proc = subprocess.run(
+        [_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dest)],
+        capture_output=True,
+        text=True,
+    )
+    for path in paths:
+        path.unlink(missing_ok=True)
+    listing.unlink(missing_ok=True)
+    if proc.returncode != 0 or not dest.exists():
+        raise RuntimeError(proc.stderr[-300:])
+
+
+async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
     last_error: Exception | None = None
-    for attempt in range(7):
-        voice = edge_tts.Communicate(text, "en-US-AndrewNeural", rate="-4%", boundary="WordBoundary")
-        audio = bytearray()
-        words: list[tuple[float, float, str]] = []
-        try:
-            async for chunk in voice.stream():
-                if chunk["type"] == "audio":
-                    audio.extend(chunk["data"])
-                elif chunk["type"] == "WordBoundary":
-                    start = chunk["offset"] / 10_000_000
-                    end = start + chunk["duration"] / 10_000_000
-                    token = str(chunk["text"]).strip()
-                    if token:
-                        words.append((start, end, token))
-        except Exception as exc:
-            last_error = exc
-            await asyncio.sleep(10 * (attempt + 1))
+    plans = ([text.strip()], _speak_pieces(text))
+    seen: list[list[str]] = []
+    for plan in plans:
+        if plan in seen:
             continue
-        if audio and words:
-            dest.write_bytes(bytes(audio))
-            return words
-        last_error = RuntimeError("no audio")
-        await asyncio.sleep(10 * (attempt + 1))
+        seen.append(plan)
+        audio_parts: list[bytes] = []
+        words: list[tuple[float, float, str]] = []
+        offset = 0.0
+        failed = False
+        tries = 2 if len(plan) == 1 and len(_speak_pieces(text)) > 1 else 4
+        for piece in plan:
+            got: tuple[bytes, list[tuple[float, float, str]]] | None = None
+            for attempt in range(tries):
+                try:
+                    got = await asyncio.wait_for(_stream_once(piece), timeout=45)
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    await asyncio.sleep(15 * (attempt + 1))
+            if got is None:
+                failed = True
+                break
+            data, piece_words = got
+            audio_parts.append(data)
+            for start, end, token in piece_words:
+                words.append((start + offset, end + offset, token))
+            probe = dest.with_name(f"{dest.stem}.probe.mp3")
+            probe.write_bytes(data)
+            try:
+                offset += _media_duration(_ffmpeg(), probe)
+            except RuntimeError:
+                offset = words[-1][1] + 0.05 if words else offset
+            probe.unlink(missing_ok=True)
+        if failed or not words:
+            continue
+        _join_audio(audio_parts, dest)
+        return words
     raise RuntimeError("không nhận được giọng đọc") from last_error
 
 
@@ -946,7 +1078,14 @@ def main() -> int:
         except Exception as exc:
             video_note = f"Chưa ghép được video tin: {exc}"
     files = {
-        "finance-1.txt": _package("finance", finance[0]["spoken"], finance[0]["title"], [finance[0]["source"]], shot_money),
+        "finance-1.txt": _package(
+            "finance",
+            finance[0]["spoken"],
+            finance[0]["title"],
+            [finance[0]["source"]],
+            shot_money,
+            finance[0]["number"],
+        ),
         "news.txt": _package(
             "news",
             news,
