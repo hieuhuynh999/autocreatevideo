@@ -71,6 +71,22 @@ FUND_BOARD = (
     ("autopay", ("day after payday", "set the transfer")),
     ("advice", ("not personal", "not a projection")),
 )
+# Bài 100 đô thêm: thẻ khoảng 20% hay quỹ. Không dùng cảnh thẻ 1.000 đô.
+EXTRA_BOARD = (
+    ("open", ("here is the number",)),
+    ("job", ("one job",)),
+    ("leak", ("credit card", "more expensive leak")),
+    ("paymin", ("made the minimum",)),
+    ("fundbox", ("new fund",)),
+    ("buffer", ("tiny cash buffer", "flat tire")),
+    ("back", ("highest-interest",)),
+    ("avalanche", ("avalanche",)),
+    ("week", ("this week",)),
+    ("circle", ("highest apr",)),
+    ("fiftyextra", ("fifty dollars",)),
+    ("keepmin", ("do not skip",)),
+    ("advice", ("not personal financial advice",)),
+)
 
 
 def _load(name: str):
@@ -85,7 +101,9 @@ def _marks(words):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
+    if "one hundred extra" in sample or "avalanche" in sample:
+        board = EXTRA_BOARD
+    elif "card balance" in sample or "the trap" in sample:
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
@@ -145,13 +163,17 @@ def _live_line(words, second: float) -> str:
             break
     window = words[max(0, index - 6) : index + 5]
     bits: list[str] = []
-    for _start, _end, token in window:
-        if bits and token[:1].isupper() and (len(token) == 1 or not token.isupper()):
+    prev_end = None
+    for start, end, token in window:
+        gap = 0.0 if prev_end is None else start - prev_end
+        new_sentence = bits and gap > 0.35 and token[:1].isupper() and not token.isupper()
+        if new_sentence:
             bits.append(". " + token)
         elif bits:
             bits.append(" " + token)
         else:
             bits.append(token)
+        prev_end = end
     return "".join(bits)
 
 
@@ -410,6 +432,28 @@ def _pen_tip(name: str, unit: float, second: float):
         return (540 + 260 * unit, 290)
     if name == "cut":
         return (600, 500 - (300 - 160 * unit))
+    if name == "job":
+        return (640, 280)
+    if name == "leak":
+        return (930, 300)
+    if name == "paymin":
+        return (700 + 160 * unit, 250)
+    if name == "fundbox":
+        return (820, 240)
+    if name == "buffer":
+        return (900, 300)
+    if name == "back":
+        return (700, 300)
+    if name == "avalanche":
+        return (880, 200)
+    if name == "circle":
+        return (660, 290)
+    if name == "fiftyextra":
+        return (620, 260)
+    if name == "keepmin":
+        return (450, 300)
+    if name == "advice":
+        return (700, 280)
     return (500 + 380 * unit, 330)
 
 
@@ -592,6 +636,64 @@ def _act(draw, fonts, name: str, unit: float, second: float, index: int, number:
         knob = 480 + int(260 * unit)
         draw.rounded_rectangle((460, 240, 860, 340), radius=40, fill=(48, 150, 86) if unit > 0.5 else (180, 180, 180), outline=INK, width=4)
         draw.ellipse((knob, 220, knob + 120, 360), fill=(255, 255, 255), outline=INK, width=4)
+    elif name == "job":
+        draw.rounded_rectangle((430, 150, 900, 430), radius=18, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (500, 180), "one job", fonts["mid"], INK)
+        _coin(draw, 560, 260, 36)
+        _text(draw, (520, 360), number, fonts["small"], INK)
+    elif name == "leak":
+        _card(draw, 260, 140, "about 20%", fonts["small"])
+        draw.ellipse((780, 170, 1080, 430), outline=(186, 48, 36), width=8)
+        _text(draw, (860, 270), "leak", fonts["mid"], (186, 48, 36))
+        _text(draw, (280, 380), "savings: a few %", fonts["small"], (36, 120, 70))
+    elif name == "paymin":
+        _column(draw, 300, 480, 100, 160, (36, 92, 176), "minimum", fonts["small"])
+        _coin(draw, 560 + int(200 * unit), 210, 36)
+        _text(draw, (540 + int(200 * unit), 160), number, fonts["small"], INK)
+        _card(draw, 860, 180, "card", fonts["small"])
+    elif name == "fundbox":
+        draw.rounded_rectangle((260, 170, 580, 430), radius=14, fill=(230, 230, 236), outline=INK, width=4)
+        _text(draw, (310, 260), "new fund", fonts["small"], INK)
+        _card(draw, 700, 150, "about 20%", fonts["small"])
+        if unit > 0.4:
+            _text(draw, (730, 400), "card wins", fonts["small"], (186, 48, 36))
+    elif name == "buffer":
+        _column(draw, 300, 460, 80, 150, GOLD, "buffer", fonts["small"])
+        draw.ellipse((760, 170, 1060, 430), outline=INK, width=12)
+        draw.ellipse((860, 250, 960, 350), fill=(255, 252, 246), outline=INK, width=6)
+        _text(draw, (820, 440), "flat tire", fonts["small"], INK)
+    elif name == "back":
+        _column(draw, 280, 460, 90, 130, GOLD, "cash", fonts["small"])
+        draw.line((460, 300, 700 + int(60 * unit), 300), fill=(186, 48, 36), width=10)
+        draw.polygon([(760, 270), (840, 300), (760, 330)], fill=(186, 48, 36))
+        _column(draw, 900, 480, 220, 150, (196, 52, 48), "highest", fonts["small"])
+    elif name == "avalanche":
+        for item, (height, label, fill) in enumerate(
+            ((90, "low", (180, 180, 190)), (160, "mid", (180, 180, 190)), (260, "high", (196, 52, 48)))
+        ):
+            _column(draw, 340 + item * 240, 480, height, 150, fill, label, fonts["small"])
+        _coin(draw, 860, 70 + int(110 * unit), 20)
+        _text(draw, (320, 90), "minimums stay paid", fonts["small"], NAVY)
+    elif name == "circle":
+        for item, label in enumerate(("12% APR", "20% APR", "8% APR")):
+            y = 130 + item * 120
+            draw.rounded_rectangle((400, y, 920, y + 90), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (460, y + 24), label, fonts["small"], INK)
+        if unit > 0.25:
+            draw.ellipse((380, 240, 960, 380), outline=(186, 48, 36), width=8)
+    elif name == "fiftyextra":
+        _coin(draw, 540, 180, 48)
+        _text(draw, (470, 320), "$50 extra", fonts["mid"], INK)
+        _text(draw, (400, 400), "still one payment", fonts["small"], NAVY)
+    elif name == "keepmin":
+        draw.rounded_rectangle((240, 160, 600, 440), radius=14, fill=(220, 242, 220), outline=INK, width=4)
+        _text(draw, (280, 210), "pay minimum", fonts["small"], (36, 120, 70))
+        draw.line((320, 300, 390, 370), fill=(36, 140, 72), width=10)
+        draw.line((390, 370, 520, 250), fill=(36, 140, 72), width=10)
+        draw.rounded_rectangle((700, 160, 1100, 440), radius=14, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (820, 210), "skip", fonts["mid"], (186, 48, 36))
+        draw.line((760, 200, 1040, 400), fill=(186, 48, 36), width=10)
+        draw.line((1040, 200, 760, 400), fill=(186, 48, 36), width=10)
     else:
         draw.rounded_rectangle((420, 160, 980, 360), radius=16, fill=(255, 248, 230), outline=INK, width=5)
         _text(draw, (470, 210), "an example", fonts["mid"], INK)
@@ -626,8 +728,21 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
+
+
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
 
 
 def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
@@ -682,7 +797,7 @@ def main() -> int:
     shot = "Each sentence gets its own moving picture of the thing just said."
     item = run.finance_one(when)
     print(item["title"], item["words"])
-    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot, item["number"])
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
