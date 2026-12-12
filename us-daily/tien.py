@@ -71,6 +71,55 @@ FUND_BOARD = (
     ("autopay", ("day after payday", "set the transfer")),
     ("advice", ("not personal", "not a projection")),
 )
+# Bài 100 đô thêm: thẻ khoảng 20% hay quỹ. Không dùng cảnh thẻ 1.000 đô.
+EXTRA_BOARD = (
+    ("open", ("here is the number",)),
+    ("job", ("one job",)),
+    ("leak", ("credit card", "more expensive leak")),
+    ("paymin", ("made the minimum",)),
+    ("fundbox", ("new fund",)),
+    ("buffer", ("tiny cash buffer", "flat tire")),
+    ("back", ("highest-interest",)),
+    ("avalanche", ("avalanche",)),
+    ("week", ("this week",)),
+    ("circle", ("highest apr",)),
+    ("fiftyextra", ("fifty dollars",)),
+    ("keepmin", ("do not skip",)),
+    ("advice", ("not personal financial advice",)),
+)
+# Bài chợ 150 đô/tuần: hóa đơn và túi đồ, không cảnh thẻ.
+GROCERY_BOARD = (
+    ("gopen", ("here is the number",)),
+    ("gmonth", ("four-week", "before restaurants")),
+    ("gshare", ("of the paycheck",)),
+    ("gcity", ("your city",)),
+    ("gown", ("own weekly",)),
+    ("gplate", ("restaurant meals",)),
+    ("greceipts", ("four receipts",)),
+    ("gdivide", ("divide by four",)),
+    ("gbls", ("labor statistics",)),
+    ("gnation", ("national index",)),
+    ("gchange", ("actually change",)),
+    ("gweek", ("this week",)),
+    ("gnote", ("on your phone",)),
+    ("gstranger", ("stranger",)),
+    ("gadvice", ("not personal financial advice",)),
+)
+GROCERY_NAMES = {name for name, _phrases in GROCERY_BOARD}
+
+# Trần 401(k) 2026: số $24,500 ở góc. Không cảnh thẻ, không cảnh chợ.
+K401_BOARD = (
+    ("kopen", ("here is the number",)),
+    ("kexample", ("one example",)),
+    ("kdefer", ("elects to defer",)),
+    ("kexclude", ("employer adds",)),
+    ("ksource", ("internal revenue service",)),
+    ("kspare", ("cannot spare",)),
+    ("kceiling", ("a ceiling",)),
+    ("kweek", ("this week",)),
+    ("kadvice", ("not personal financial advice",)),
+)
+K401_NAMES = {name for name, _phrases in K401_BOARD}
 
 
 def _load(name: str):
@@ -85,7 +134,13 @@ def _marks(words):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
+    if "employee limit" in sample or "elects to defer" in sample:
+        board = K401_BOARD
+    elif "groceries in a week" in sample:
+        board = GROCERY_BOARD
+    elif "one hundred extra" in sample or "avalanche" in sample:
+        board = EXTRA_BOARD
+    elif "card balance" in sample or "the trap" in sample:
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
@@ -145,13 +200,17 @@ def _live_line(words, second: float) -> str:
             break
     window = words[max(0, index - 6) : index + 5]
     bits: list[str] = []
-    for _start, _end, token in window:
-        if bits and token[:1].isupper() and (len(token) == 1 or not token.isupper()):
+    prev_end = None
+    for start, end, token in window:
+        gap = 0.0 if prev_end is None else start - prev_end
+        new_sentence = bits and gap > 0.35 and token[:1].isupper() and not token.isupper()
+        if new_sentence:
             bits.append(". " + token)
         elif bits:
             bits.append(" " + token)
         else:
             bits.append(token)
+        prev_end = end
     return "".join(bits)
 
 
@@ -410,13 +469,269 @@ def _pen_tip(name: str, unit: float, second: float):
         return (540 + 260 * unit, 290)
     if name == "cut":
         return (600, 500 - (300 - 160 * unit))
+    if name == "job":
+        return (640, 280)
+    if name == "leak":
+        return (930, 300)
+    if name == "paymin":
+        return (700 + 160 * unit, 250)
+    if name == "fundbox":
+        return (820, 240)
+    if name == "buffer":
+        return (900, 300)
+    if name == "back":
+        return (700, 300)
+    if name == "avalanche":
+        return (880, 200)
+    if name == "circle":
+        return (660, 290)
+    if name == "fiftyextra":
+        return (620, 260)
+    if name == "keepmin":
+        return (450, 300)
+    if name == "advice":
+        return (700, 280)
+    spot = _k401_tip(name, unit)
+    if spot is not None:
+        return spot
+    spot = _grocery_tip(name, unit)
+    if spot is not None:
+        return spot
     return (500 + 380 * unit, 330)
+
+
+def _slip(draw, x, y, font, label: str) -> None:
+    draw.rounded_rectangle((x, y, x + 140, y + 200), radius=6, fill=(255, 252, 242), outline=INK, width=4)
+    for row in range(4):
+        draw.rectangle((x + 16, y + 28 + row * 28, x + 124, y + 40 + row * 28), fill=(214, 206, 190))
+    _text(draw, (x + 16, y + 156), label, font, INK)
+
+
+def _sack(draw, x: float, y: float) -> None:
+    draw.polygon(
+        [(x, y + 36), (x + 36, y), (x + 150, y), (x + 186, y + 36), (x + 170, y + 210), (x + 16, y + 210)],
+        fill=(46, 140, 78),
+        outline=INK,
+    )
+    draw.arc((x + 55, y - 34, x + 130, y + 30), 200, 340, fill=INK, width=6)
+
+
+def _grocery_tip(name: str, unit: float):
+    if name == "gopen":
+        return (430, 250)
+    if name == "gmonth":
+        return (240 + int(unit * 3) * 200, 240)
+    if name == "gshare":
+        return (280 + 120 * unit, 270)
+    if name == "gcity":
+        return (420, 280)
+    if name == "gown":
+        return (620, 240)
+    if name == "gplate":
+        return (640, 300)
+    if name == "greceipts":
+        return (260 + int(unit * 3) * 220, 250)
+    if name == "gdivide":
+        return (860, 280)
+    if name == "gbls":
+        return (400, 300)
+    if name == "gnation":
+        return (780, 280)
+    if name == "gchange":
+        return (520, 300)
+    if name == "gweek":
+        return (300 + int(unit * 3) * 200, 240)
+    if name == "gnote":
+        return (640, 280)
+    if name == "gstranger":
+        return (860, 280)
+    if name == "gadvice":
+        return (700, 280)
+    return None
+
+
+def _grocery_act(draw, fonts, name: str, unit: float, second: float, number: str) -> None:
+    if name == "gopen":
+        _sack(draw, 240, 160)
+        _text(draw, (500, 180), number, fonts["number"], (186, 48, 36))
+        _text(draw, (500, 290), "one grocery week", fonts["small"], INK)
+    elif name == "gmonth":
+        for item in range(4):
+            x = 180 + item * 250
+            fill = GOLD if item <= int(unit * 3) else (255, 255, 255)
+            draw.rounded_rectangle((x, 170, x + 210, 360), radius=12, fill=fill, outline=INK, width=4)
+            _text(draw, (x + 28, 230), f"week {item + 1}", fonts["small"], INK)
+        _text(draw, (180, 400), "before restaurants", fonts["small"], NAVY)
+    elif name == "gshare":
+        draw.rounded_rectangle((200, 230, 1080, 340), radius=14, fill=(226, 226, 230), outline=INK, width=4)
+        slice_w = int(180 * unit) + 20
+        draw.rounded_rectangle((200, 230, 200 + slice_w, 340), radius=14, fill=(46, 140, 78), outline=INK, width=4)
+        _text(draw, (210, 160), "15% of the paycheck", fonts["small"], INK)
+        _text(draw, (210, 380), "groceries", fonts["small"], (36, 110, 64))
+    elif name == "gcity":
+        for item in range(7):
+            height = 80 + item * 28
+            draw.rectangle((220 + item * 120, 460 - height, 300 + item * 120, 460), fill=(120, 168, 196), outline=INK, width=3)
+        _text(draw, (360, 140), "not your city", fonts["mid"], INK)
+    elif name == "gown":
+        draw.rounded_rectangle((360, 140, 980, 470), radius=12, fill=(255, 248, 220), outline=INK, width=5)
+        draw.rectangle((360, 140, 980, 200), fill=(46, 140, 78))
+        _text(draw, (400, 240), "your own weekly number", fonts["small"], INK)
+        _text(draw, (400, 320), number, fonts["mid"], (186, 48, 36))
+    elif name == "gplate":
+        draw.ellipse((430, 150, 850, 500), fill=(255, 248, 230), outline=INK, width=6)
+        draw.line((500, 210, 780, 440), fill=(186, 48, 36), width=12)
+        draw.line((780, 210, 500, 440), fill=(186, 48, 36), width=12)
+        _text(draw, (250, 110), "restaurants stay out", fonts["small"], INK)
+    elif name == "greceipts":
+        for item in range(4):
+            _slip(draw, 180 + item * 250, 150, fonts["small"], f"#{item + 1}")
+    elif name == "gdivide":
+        for item in range(4):
+            _slip(draw, 120 + item * 160, 170, fonts["small"], "")
+        draw.line((760, 270, 900, 270), fill=INK, width=8)
+        draw.polygon([(900, 250), (960, 270), (900, 290)], fill=INK)
+        _text(draw, (980, 240), "÷ 4", fonts["mid"], INK)
+    elif name == "gbls":
+        draw.rounded_rectangle((180, 150, 640, 480), radius=12, fill=(255, 255, 255), outline=INK, width=4)
+        _text(draw, (210, 170), "national index", fonts["small"], NAVY)
+        points = [(230, 400), (320, 360), (410, 380), (500, 300), (580, 250)]
+        draw.line(points[: max(2, int(2 + unit * 3))], fill=(36, 92, 176), width=6)
+        _slip(draw, 820, 180, fonts["small"], "yours")
+    elif name == "gnation":
+        draw.rounded_rectangle((180, 180, 580, 460), radius=14, fill=(226, 236, 246), outline=INK, width=4)
+        _text(draw, (230, 280), "the country", fonts["small"], NAVY)
+        _slip(draw, 760, 180, fonts["small"], "your bill")
+    elif name == "gchange":
+        _slip(draw, 280, 160, fonts["small"], "food")
+        pen_x = 500 + int(280 * unit)
+        draw.line((pen_x, 180, pen_x + 30, 250), fill=(30, 30, 30), width=6)
+        draw.polygon([(pen_x + 24, 236), (pen_x + 60, 270), (pen_x + 8, 258)], fill=GOLD)
+        _text(draw, (620, 360), "you can change this", fonts["small"], INK)
+    elif name == "gweek":
+        for item in range(4):
+            x = 160 + item * 260
+            fill = GOLD if item == int(unit * 3) else (255, 252, 242)
+            draw.rounded_rectangle((x, 160, x + 220, 420), radius=10, fill=fill, outline=INK, width=4)
+            _text(draw, (x + 24, 250), "receipt", fonts["small"], INK)
+        _text(draw, (160, 460), "add the last four", fonts["small"], NAVY)
+    elif name == "gnote":
+        draw.rounded_rectangle((500, 110, 800, 530), radius=28, fill=(32, 32, 36), outline=INK, width=5)
+        draw.rounded_rectangle((524, 160, 776, 470), radius=8, fill=(255, 252, 242))
+        _text(draw, (548, 210), "your week", fonts["small"], INK)
+        _text(draw, (548, 280), number, fonts["mid"], (186, 48, 36))
+    elif name == "gstranger":
+        draw.rounded_rectangle((160, 170, 560, 430), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (220, 250), "a stranger", fonts["small"], (186, 48, 36))
+        draw.line((200, 200, 520, 400), fill=(186, 48, 36), width=8)
+        draw.rounded_rectangle((700, 170, 1120, 430), radius=12, fill=(220, 242, 220), outline=INK, width=4)
+        _text(draw, (780, 250), "your note", fonts["small"], (36, 120, 70))
+    else:
+        draw.rounded_rectangle((420, 160, 980, 360), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (470, 210), "an example", fonts["mid"], INK)
+        _text(draw, (470, 270), "not a promise", fonts["small"], (120, 50, 40))
+        draw.line((470, 320, 470 + int(420 * unit), 320), fill=(120, 50, 40), width=6)
+
+
+def _k401_tip(name: str, unit: float):
+    if name == "kopen":
+        return (360 + 80 * unit, 240)
+    if name == "kexample":
+        return (280 + int(unit * 2) * 280, 220)
+    if name == "kdefer":
+        return (420 + 360 * unit, 280)
+    if name == "kexclude":
+        return (360 + int(unit) * 420, 240)
+    if name == "ksource":
+        return (480 + 360 * unit, 200)
+    if name == "kspare":
+        return (420, 260)
+    if name == "kceiling":
+        return (640, 150 + 80 * unit)
+    if name == "kweek":
+        return (520 + 280 * unit, 240)
+    if name == "kadvice":
+        return (700, 280)
+    return None
+
+
+def _k401_act(draw, fonts, name: str, unit: float, second: float, number: str) -> None:
+    if name == "kopen":
+        _text(draw, (180, 150), number, fonts["number"], (186, 48, 36))
+        _text(draw, (560, 210), "2026 employee limit", fonts["small"], INK)
+        for month in range(12):
+            x = 160 + (month % 6) * 110
+            y = 340 + (month // 6) * 90
+            fill = GOLD if month == int(unit * 11) else (255, 255, 255)
+            draw.rounded_rectangle((x, y, x + 90, y + 70), radius=8, fill=fill, outline=INK, width=3)
+        _text(draw, (560, 500), "about 2,042 a month", fonts["small"], NAVY)
+    elif name == "kexample":
+        labels = ("lease", "statement", "tax bill")
+        for item, label in enumerate(labels):
+            x = 180 + item * 280
+            draw.rounded_rectangle((x, 150, x + 230, 420), radius=12, fill=(255, 252, 242), outline=INK, width=4)
+            _text(draw, (x + 24, 190), label, fonts["small"], INK)
+            if unit > 0.2 + item * 0.2:
+                draw.line((x + 30, 240, x + 190, 380), fill=(186, 48, 36), width=8)
+                draw.line((x + 190, 240, x + 30, 380), fill=(186, 48, 36), width=8)
+        _text(draw, (180, 460), "one household example", fonts["small"], NAVY)
+    elif name == "kdefer":
+        draw.rounded_rectangle((160, 180, 460, 400), radius=14, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (200, 250), "you defer", fonts["small"], INK)
+        draw.line((470, 290, 620 + int(40 * unit), 290), fill=NAVY, width=8)
+        draw.polygon([(660, 260), (740, 290), (660, 320)], fill=NAVY)
+        draw.rounded_rectangle((760, 160, 1100, 420), radius=12, fill=(232, 214, 160), outline=INK, width=4)
+        _text(draw, (820, 240), "the plan", fonts["small"], INK)
+        _text(draw, (800, 310), number, fonts["small"], (186, 48, 36))
+    elif name == "kexclude":
+        for item, label in enumerate(("employer $", "age 50+")):
+            x = 200 + item * 420
+            draw.rounded_rectangle((x, 160, x + 340, 400), radius=14, fill=(255, 236, 232), outline=INK, width=4)
+            _text(draw, (x + 40, 220), label, fonts["small"], INK)
+            draw.line((x + 40, 280, x + 280, 360), fill=(186, 48, 36), width=8)
+        _text(draw, (200, 440), "outside this employee cap", fonts["small"], NAVY)
+    elif name == "ksource":
+        draw.rounded_rectangle((280, 120, 980, 500), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        _text(draw, (360, 180), "IRS notice", fonts["mid"], NAVY)
+        _text(draw, (360, 260), "IR-2025-111", fonts["mid"], INK)
+        pen_x = 360 + int(400 * unit)
+        draw.line((pen_x, 340, pen_x + 50, 430), fill=(30, 30, 30), width=6)
+        draw.polygon([(pen_x + 40, 410), (pen_x + 80, 450), (pen_x + 24, 430)], fill=GOLD)
+    elif name == "kspare":
+        _column(draw, 280, 480, 90 + 20 * math.sin(second * 2), 160, (180, 180, 190), "paycheck", fonts["small"])
+        _column(draw, 620, 480, 280, 180, (186, 48, 36), "2,042", fonts["small"])
+        _text(draw, (240, 120), "cannot spare the monthly slice", fonts["small"], INK)
+    elif name == "kceiling":
+        y = 140
+        draw.rectangle((160, y, 1100, y + 28), fill=(24, 58, 122))
+        _text(draw, (180, y + 50), "a ceiling, not a bill", fonts["mid"], INK)
+        draw.rounded_rectangle((220, 280, 560, 500), radius=12, fill=(255, 252, 242), outline=INK, width=4)
+        _text(draw, (280, 340), "bill", fonts["small"], INK)
+        draw.line((250, 310, 530, 470), fill=(186, 48, 36), width=8)
+        _text(draw, (640, 340), number, fonts["mid"], (186, 48, 36))
+    elif name == "kweek":
+        draw.rounded_rectangle((160, 140, 700, 500), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        _text(draw, (210, 190), "last year's deferral", fonts["small"], INK)
+        _text(draw, (210, 270), number, fonts["mid"], (186, 48, 36))
+        pen_x = 220 + int(300 * unit)
+        draw.line((pen_x, 360, pen_x + 36, 440), fill=(30, 30, 30), width=6)
+        draw.rounded_rectangle((760, 180, 1140, 420), radius=12, fill=(255, 230, 220), outline=INK, width=4)
+        _text(draw, (800, 230), "rent late?", fonts["small"], (186, 48, 36))
+        _text(draw, (800, 300), "do not raise", fonts["small"], INK)
+    else:
+        draw.rounded_rectangle((300, 180, 1000, 420), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (360, 240), "an example", fonts["mid"], INK)
+        _text(draw, (360, 320), "not personal advice", fonts["small"], (120, 50, 40))
 
 
 def _act(draw, fonts, name: str, unit: float, second: float, index: int, number: str) -> None:
     _room(draw, index)
     unit = max(0.0, min(1.0, unit))
-    if name == "open":
+    if name in K401_NAMES:
+        _k401_act(draw, fonts, name, unit, second, number)
+    elif name in GROCERY_NAMES:
+        _grocery_act(draw, fonts, name, unit, second, number)
+    elif name == "open":
         size = 36 + int(56 * unit)
         font = fonts["grow"](size)
         _text(draw, (520, 150), number, font, (186, 48, 36))
@@ -592,6 +907,64 @@ def _act(draw, fonts, name: str, unit: float, second: float, index: int, number:
         knob = 480 + int(260 * unit)
         draw.rounded_rectangle((460, 240, 860, 340), radius=40, fill=(48, 150, 86) if unit > 0.5 else (180, 180, 180), outline=INK, width=4)
         draw.ellipse((knob, 220, knob + 120, 360), fill=(255, 255, 255), outline=INK, width=4)
+    elif name == "job":
+        draw.rounded_rectangle((430, 150, 900, 430), radius=18, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (500, 180), "one job", fonts["mid"], INK)
+        _coin(draw, 560, 260, 36)
+        _text(draw, (520, 360), number, fonts["small"], INK)
+    elif name == "leak":
+        _card(draw, 260, 140, "about 20%", fonts["small"])
+        draw.ellipse((780, 170, 1080, 430), outline=(186, 48, 36), width=8)
+        _text(draw, (860, 270), "leak", fonts["mid"], (186, 48, 36))
+        _text(draw, (280, 380), "savings: a few %", fonts["small"], (36, 120, 70))
+    elif name == "paymin":
+        _column(draw, 300, 480, 100, 160, (36, 92, 176), "minimum", fonts["small"])
+        _coin(draw, 560 + int(200 * unit), 210, 36)
+        _text(draw, (540 + int(200 * unit), 160), number, fonts["small"], INK)
+        _card(draw, 860, 180, "card", fonts["small"])
+    elif name == "fundbox":
+        draw.rounded_rectangle((260, 170, 580, 430), radius=14, fill=(230, 230, 236), outline=INK, width=4)
+        _text(draw, (310, 260), "new fund", fonts["small"], INK)
+        _card(draw, 700, 150, "about 20%", fonts["small"])
+        if unit > 0.4:
+            _text(draw, (730, 400), "card wins", fonts["small"], (186, 48, 36))
+    elif name == "buffer":
+        _column(draw, 300, 460, 80, 150, GOLD, "buffer", fonts["small"])
+        draw.ellipse((760, 170, 1060, 430), outline=INK, width=12)
+        draw.ellipse((860, 250, 960, 350), fill=(255, 252, 246), outline=INK, width=6)
+        _text(draw, (820, 440), "flat tire", fonts["small"], INK)
+    elif name == "back":
+        _column(draw, 280, 460, 90, 130, GOLD, "cash", fonts["small"])
+        draw.line((460, 300, 700 + int(60 * unit), 300), fill=(186, 48, 36), width=10)
+        draw.polygon([(760, 270), (840, 300), (760, 330)], fill=(186, 48, 36))
+        _column(draw, 900, 480, 220, 150, (196, 52, 48), "highest", fonts["small"])
+    elif name == "avalanche":
+        for item, (height, label, fill) in enumerate(
+            ((90, "low", (180, 180, 190)), (160, "mid", (180, 180, 190)), (260, "high", (196, 52, 48)))
+        ):
+            _column(draw, 340 + item * 240, 480, height, 150, fill, label, fonts["small"])
+        _coin(draw, 860, 70 + int(110 * unit), 20)
+        _text(draw, (320, 90), "minimums stay paid", fonts["small"], NAVY)
+    elif name == "circle":
+        for item, label in enumerate(("12% APR", "20% APR", "8% APR")):
+            y = 130 + item * 120
+            draw.rounded_rectangle((400, y, 920, y + 90), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+            _text(draw, (460, y + 24), label, fonts["small"], INK)
+        if unit > 0.25:
+            draw.ellipse((380, 240, 960, 380), outline=(186, 48, 36), width=8)
+    elif name == "fiftyextra":
+        _coin(draw, 540, 180, 48)
+        _text(draw, (470, 320), "$50 extra", fonts["mid"], INK)
+        _text(draw, (400, 400), "still one payment", fonts["small"], NAVY)
+    elif name == "keepmin":
+        draw.rounded_rectangle((240, 160, 600, 440), radius=14, fill=(220, 242, 220), outline=INK, width=4)
+        _text(draw, (280, 210), "pay minimum", fonts["small"], (36, 120, 70))
+        draw.line((320, 300, 390, 370), fill=(36, 140, 72), width=10)
+        draw.line((390, 370, 520, 250), fill=(36, 140, 72), width=10)
+        draw.rounded_rectangle((700, 160, 1100, 440), radius=14, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (820, 210), "skip", fonts["mid"], (186, 48, 36))
+        draw.line((760, 200, 1040, 400), fill=(186, 48, 36), width=10)
+        draw.line((1040, 200, 760, 400), fill=(186, 48, 36), width=10)
     else:
         draw.rounded_rectangle((420, 160, 980, 360), radius=16, fill=(255, 248, 230), outline=INK, width=5)
         _text(draw, (470, 210), "an example", fonts["mid"], INK)
@@ -626,8 +999,21 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
+
+
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
 
 
 def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
@@ -682,7 +1068,7 @@ def main() -> int:
     shot = "Each sentence gets its own moving picture of the thing just said."
     item = run.finance_one(when)
     print(item["title"], item["words"])
-    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot, item["number"])
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
