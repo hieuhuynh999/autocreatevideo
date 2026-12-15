@@ -71,6 +71,19 @@ FUND_BOARD = (
     ("autopay", ("day after payday", "set the transfer")),
     ("advice", ("not personal", "not a projection")),
 )
+# Tuổi 50: catch-up 8.000 đô cộng trần 24.500 thành 32.500. Số $8,000 ở góc suốt video.
+# Không cảnh thẻ 1.000 đô, không cảnh chợ, không cảnh nhà.
+CATCH_BOARD = (
+    ("copen", ("here is the number",)),
+    ("cexample", ("one example",)),
+    ("callow", ("the plan itself",)),
+    ("cband", ("ages 60",)),
+    ("csource", ("internal revenue service",)),
+    ("cfails", ("example fails",)),
+    ("cweek", ("this week",)),
+    ("cadvice", ("not personal financial advice",)),
+)
+CATCH_NAMES = {name for name, _phrases in CATCH_BOARD}
 
 
 def _load(name: str):
@@ -85,7 +98,9 @@ def _marks(words):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
+    if "age 50 or older can add" in sample:
+        board = CATCH_BOARD
+    elif "card balance" in sample or "the trap" in sample:
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
@@ -145,13 +160,17 @@ def _live_line(words, second: float) -> str:
             break
     window = words[max(0, index - 6) : index + 5]
     bits: list[str] = []
-    for _start, _end, token in window:
-        if bits and token[:1].isupper() and (len(token) == 1 or not token.isupper()):
+    prev_end = None
+    for start, end, token in window:
+        gap = 0.0 if prev_end is None else start - prev_end
+        new_sentence = bits and gap > 0.35 and token[:1].isupper() and not token.isupper()
+        if new_sentence:
             bits.append(". " + token)
         elif bits:
             bits.append(" " + token)
         else:
             bits.append(token)
+        prev_end = end
     return "".join(bits)
 
 
@@ -413,9 +432,91 @@ def _pen_tip(name: str, unit: float, second: float):
     return (500 + 380 * unit, 330)
 
 
+def _catch_tip(name: str, unit: float):
+    if name == "copen":
+        return (250, 300)
+    if name == "cexample":
+        return (280, 360)
+    if name == "callow":
+        return (340, 360)
+    if name == "cband":
+        return (170, 200)
+    if name == "csource":
+        return (340, 360)
+    if name == "cfails":
+        return (210, 360)
+    if name == "cweek":
+        return (640, 300)
+    if name == "cadvice":
+        return (700, 280)
+    return (640, 280)
+
+
+def _catch_act(draw, fonts, name: str, unit: float, second: float, number: str) -> bool:
+    """Cảnh catch-up tuổi 50. Trả về False nếu cảnh không thuộc bài này."""
+    if name not in CATCH_NAMES:
+        return False
+    if name == "copen":
+        _column(draw, 500, 470, 90 + 150 * unit, 200, NAVY, "$24,500", fonts["small"])
+        _column(draw, 780, 470, 40 + 80 * unit, 180, GOLD, number, fonts["small"])
+        _text(draw, (500, 150), "$32,500 employee total", fonts["small"], INK)
+    elif name == "cexample":
+        draw.rounded_rectangle((240, 150, 1040, 460), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (300, 200), "one household example", fonts["mid"], INK)
+        _text(draw, (300, 280), "not your statement", fonts["small"], (120, 50, 40))
+        draw.line((300, 340, 300 + int(420 * unit), 340), fill=(120, 50, 40), width=8)
+    elif name == "callow":
+        draw.rounded_rectangle((280, 140, 1000, 480), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        _text(draw, (340, 180), "plan must allow it", fonts["mid"], INK)
+        box = (360, 280, 460, 380)
+        draw.rounded_rectangle(box, radius=8, outline=INK, width=5, fill=(255, 255, 255))
+        if unit > 0.45:
+            draw.line((380, 330, 410, 365), fill=(36, 140, 72), width=8)
+            draw.line((410, 365, 450, 290), fill=(36, 140, 72), width=8)
+        _text(draw, (500, 310), "catch-up line", fonts["small"], NAVY)
+    elif name == "cband":
+        draw.rounded_rectangle((220, 160, 560, 420), radius=12, fill=GOLD, outline=INK, width=4)
+        _text(draw, (260, 190), "age 50", fonts["small"], INK)
+        _text(draw, (260, 300), number, fonts["mid"], (186, 48, 36))
+        draw.rounded_rectangle((560, 160, 1100, 420), radius=12, fill=(230, 230, 236), outline=INK, width=4)
+        _text(draw, (600, 200), "ages 60–63", fonts["small"], INK)
+        _text(draw, (600, 270), "$11,250", fonts["mid"], (80, 80, 100))
+        _text(draw, (600, 350), "a different video", fonts["small"], NAVY)
+    elif name == "csource":
+        draw.rounded_rectangle((300, 120, 980, 500), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        draw.rectangle((300, 120, 980, 190), fill=NAVY)
+        _text(draw, (360, 140), "IRS notice", fonts["small"], (255, 255, 255))
+        _text(draw, (360, 240), "IR-2025-111", fonts["mid"], INK)
+        for row in range(3):
+            draw.rectangle((360, 320 + row * 40, 360 + int(400 * min(1, unit + 0.2)), 340 + row * 40), fill=(214, 206, 190))
+    elif name == "cfails":
+        draw.rounded_rectangle((240, 150, 640, 460), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (280, 190), "under age 50", fonts["small"], (186, 48, 36))
+        _text(draw, (300, 280), number, fonts["mid"], (160, 160, 160))
+        draw.line((300, 310, 600, 340), fill=(186, 48, 36), width=8)
+        draw.rounded_rectangle((680, 150, 1140, 460), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (720, 200), "ceiling stays", fonts["small"], INK)
+        _text(draw, (720, 280), "$24,500", fonts["mid"], NAVY)
+    elif name == "cweek":
+        draw.rounded_rectangle((260, 140, 1020, 470), radius=12, fill=(255, 255, 255), outline=INK, width=5)
+        _text(draw, (320, 180), "December 31, 2026", fonts["mid"], INK)
+        ring = 8 + int(6 * abs(math.sin(second * 3)))
+        draw.ellipse((300 - ring, 270 - ring, 980 + ring, 430 + ring), outline=(186, 48, 36), width=6)
+        _text(draw, (360, 320), "check the catch-up line", fonts["small"], NAVY)
+    else:
+        draw.rounded_rectangle((300, 160, 1000, 420), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (360, 220), "an example", fonts["mid"], INK)
+        _text(draw, (360, 300), "not financial advice", fonts["small"], (120, 50, 40))
+    return True
+
+
 def _act(draw, fonts, name: str, unit: float, second: float, index: int, number: str) -> None:
     _room(draw, index)
     unit = max(0.0, min(1.0, unit))
+    if _catch_act(draw, fonts, name, unit, second, number):
+        tip_x, tip_y = _catch_tip(name, unit)
+        _host(draw, tip_x, tip_y, second)
+        return
     if name == "open":
         size = 36 + int(56 * unit)
         font = fonts["grow"](size)
@@ -626,8 +727,21 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
+
+
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
 
 
 def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
@@ -682,7 +796,7 @@ def main() -> int:
     shot = "Each sentence gets its own moving picture of the thing just said."
     item = run.finance_one(when)
     print(item["title"], item["words"])
-    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot, item["number"])
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
