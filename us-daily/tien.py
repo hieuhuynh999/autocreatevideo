@@ -71,6 +71,19 @@ FUND_BOARD = (
     ("autopay", ("day after payday", "set the transfer")),
     ("advice", ("not personal", "not a projection")),
 )
+# Tuổi 60–63: catch-up 11.250 đô thay cho 8.000, nằm trên trần 24.500. Số $11,250 ở góc suốt video.
+# Không cảnh thẻ 1.000 đô, không cảnh chợ, không cảnh nhà.
+BAND_BOARD = (
+    ("bopen", ("here is the number",)),
+    ("bexample", ("one example",)),
+    ("breplace", ("replaces the",)),
+    ("bextra", ("not an extra", "higher of the two")),
+    ("bsource", ("internal revenue service",)),
+    ("bfails", ("example fails",)),
+    ("bweek", ("this week",)),
+    ("badvice", ("not personal financial advice",)),
+)
+BAND_NAMES = {name for name, _phrases in BAND_BOARD}
 
 
 def _load(name: str):
@@ -85,7 +98,10 @@ def _marks(words):
     """Đổi cảnh đúng lúc câu nói chạm cụm từ, không chờ hết một đoạn 6 giây."""
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
-    if "card balance" in sample or "the trap" in sample:
+    compact = " ".join(sample.replace(",", " ").split())
+    if ("60 61 62" in compact and "catch-up" in compact) or ("11,250" in sample and "replaces" in sample):
+        board = BAND_BOARD
+    elif "card balance" in sample or "the trap" in sample:
         board = CARD_BOARD
     elif "twenty-four thousand" in sample or "index fund" in sample:
         board = FUND_BOARD
@@ -145,13 +161,17 @@ def _live_line(words, second: float) -> str:
             break
     window = words[max(0, index - 6) : index + 5]
     bits: list[str] = []
-    for _start, _end, token in window:
-        if bits and token[:1].isupper() and (len(token) == 1 or not token.isupper()):
+    prev_end = None
+    for start, end, token in window:
+        gap = 0.0 if prev_end is None else start - prev_end
+        new_sentence = bits and gap > 0.35 and token[:1].isupper() and not token.isupper()
+        if new_sentence:
             bits.append(". " + token)
         elif bits:
             bits.append(" " + token)
         else:
             bits.append(token)
+        prev_end = end
     return "".join(bits)
 
 
@@ -413,9 +433,91 @@ def _pen_tip(name: str, unit: float, second: float):
     return (500 + 380 * unit, 330)
 
 
+def _band_tip(name: str) -> tuple[float, float]:
+    spots = {
+        "bopen": (250, 320),
+        "bexample": (280, 360),
+        "breplace": (300, 340),
+        "bextra": (260, 340),
+        "bsource": (340, 360),
+        "bfails": (220, 360),
+        "bweek": (280, 360),
+        "badvice": (360, 300),
+    }
+    return spots.get(name, (320, 300))
+
+
+def _band_act(draw, fonts, name: str, unit: float, second: float, number: str) -> bool:
+    """Cảnh catch-up tuổi 60–63. Trả về False nếu cảnh không thuộc bài này."""
+    if name not in BAND_NAMES:
+        return False
+    if name == "bopen":
+        ages = ("60", "61", "62", "63")
+        for item, age in enumerate(ages):
+            x = 220 + item * 180
+            lift = int(18 * math.sin(second * 3 + item))
+            draw.rounded_rectangle((x, 150 + lift, x + 150, 280 + lift), radius=12, fill=GOLD, outline=INK, width=4)
+            _text(draw, (x + 36, 180 + lift), age, fonts["mid"], INK)
+        _text(draw, (240, 310), number, fonts["mid"], (186, 48, 36))
+        _text(draw, (560, 330), "instead of $8,000", fonts["small"], NAVY)
+    elif name == "bexample":
+        draw.rounded_rectangle((240, 150, 1040, 460), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (300, 200), "one household example", fonts["mid"], INK)
+        _text(draw, (300, 280), "not your statement", fonts["small"], (120, 50, 40))
+        draw.line((300, 340, 300 + int(420 * unit), 340), fill=(120, 50, 40), width=8)
+    elif name == "breplace":
+        draw.rounded_rectangle((220, 150, 560, 360), radius=12, fill=(230, 230, 236), outline=INK, width=4)
+        _text(draw, (260, 190), "$8,000", fonts["mid"], (140, 140, 140))
+        draw.line((250, 230, 520, 270), fill=(186, 48, 36), width=8)
+        _text(draw, (270, 290), "replaced", fonts["small"], (186, 48, 36))
+        draw.rounded_rectangle((620, 140, 1080, 380), radius=12, fill=GOLD, outline=INK, width=5)
+        _text(draw, (680, 180), number, fonts["mid"], (186, 48, 36))
+        _text(draw, (680, 280), "on top of $24,500", fonts["small"], NAVY)
+    elif name == "bextra":
+        draw.rounded_rectangle((200, 150, 620, 460), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (240, 190), "$8,000 + $11,250", fonts["small"], (186, 48, 36))
+        _text(draw, (280, 280), "not extra", fonts["mid"], (186, 48, 36))
+        draw.line((250, 250, 560, 360), fill=(186, 48, 36), width=8)
+        draw.rounded_rectangle((680, 150, 1140, 460), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (730, 190), "the higher one", fonts["small"], NAVY)
+        _text(draw, (760, 280), number, fonts["mid"], (186, 48, 36))
+    elif name == "bsource":
+        draw.rounded_rectangle((300, 120, 980, 500), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        draw.rectangle((300, 120, 980, 190), fill=NAVY)
+        _text(draw, (360, 140), "IRS notice", fonts["small"], (255, 255, 255))
+        _text(draw, (360, 240), "IR-2025-111", fonts["mid"], INK)
+        _text(draw, (360, 330), "SECURE 2.0", fonts["small"], NAVY)
+        for row in range(2):
+            draw.rectangle((360, 390 + row * 36, 360 + int(400 * min(1, unit + 0.2)), 410 + row * 36), fill=(214, 206, 190))
+    elif name == "bfails":
+        draw.rounded_rectangle((200, 150, 560, 420), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (250, 190), "age 59", fonts["mid"], (186, 48, 36))
+        draw.rounded_rectangle((620, 150, 980, 420), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (670, 190), "age 64", fonts["mid"], (186, 48, 36))
+        _text(draw, (280, 340), "back to $8,000", fonts["small"], NAVY)
+    elif name == "bweek":
+        ages = ("60", "61", "62", "63")
+        draw.rounded_rectangle((220, 140, 1080, 480), radius=12, fill=(255, 255, 255), outline=INK, width=5)
+        _text(draw, (280, 170), "plan notice", fonts["small"], INK)
+        for item, age in enumerate(ages):
+            x = 280 + item * 180
+            ring = 6 + int(4 * abs(math.sin(second * 3 + item)))
+            draw.ellipse((x - ring, 250 - ring, x + 120 + ring, 360 + ring), outline=(186, 48, 36), width=5)
+            _text(draw, (x + 28, 280), age, fonts["mid"], NAVY)
+    else:
+        draw.rounded_rectangle((300, 160, 1000, 420), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (360, 220), "an example", fonts["mid"], INK)
+        _text(draw, (360, 300), "not financial advice", fonts["small"], (120, 50, 40))
+    return True
+
+
 def _act(draw, fonts, name: str, unit: float, second: float, index: int, number: str) -> None:
     _room(draw, index)
     unit = max(0.0, min(1.0, unit))
+    if _band_act(draw, fonts, name, unit, second, number):
+        tip_x, tip_y = _band_tip(name)
+        _host(draw, tip_x, tip_y, second)
+        return
     if name == "open":
         size = 36 + int(56 * unit)
         font = fonts["grow"](size)
@@ -626,8 +728,21 @@ def _frame(words, marks, fonts, number: str, second: float):
     end = marks[index + 1][0] if index + 1 < len(marks) else words[-1][1]
     unit = (second - start) / max(0.35, end - start)
     _act(draw, fonts, name, unit, second, index, number)
+    _badge(draw, fonts, number)
     _caption(draw, fonts["caption"], _live_line(words, second))
     return image
+
+
+def _badge(draw, fonts, number: str) -> None:
+    """Số của đúng ngày nằm góc phải suốt video."""
+    if not number:
+        return
+    font = fonts["small"]
+    width = max(140, min(620, int(font.getlength(number)) + 36))
+    x1, y0, y1 = 1240, 48, 112
+    x0 = x1 - width
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=(186, 48, 36), outline=INK, width=3)
+    _text(draw, (x0 + 18, y0 + 18), number, font, (255, 255, 255))
 
 
 def _render(draw_mod, words, audio: Path, dest: Path, number: str) -> None:
@@ -682,7 +797,7 @@ def main() -> int:
     shot = "Each sentence gets its own moving picture of the thing just said."
     item = run.finance_one(when)
     print(item["title"], item["words"])
-    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot)
+    text = run._package("finance", item["spoken"], item["title"], [item["source"]], shot, item["number"])
     (folder / "finance-1.txt").write_text(text, encoding="utf-8")
     audio = folder / "tai-chinh-1.mp3"
     words = asyncio.run(run._speak_timed(item["spoken"], audio))
