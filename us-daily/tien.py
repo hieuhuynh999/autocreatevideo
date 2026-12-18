@@ -97,6 +97,19 @@ CAP_BOARD = (
     ("cadvice", ("not personal financial advice",)),
 )
 CAP_NAMES = {name for name, _phrases in CAP_BOARD}
+# SIMPLE IRA 2026: trần nhân viên 17.000 đô, không phải trần 401(k) 24.500. Số $17,000 ở góc suốt video.
+# Không cảnh thẻ 1.000 đô, không cảnh chợ, không cảnh nhà.
+SIMPLE_BOARD = (
+    ("sopen", ("here is the number",)),
+    ("sexample", ("one example",)),
+    ("scap", ("employee cap", "not the 24,500")),
+    ("sbase", ("separate irs", "base employee")),
+    ("ssource", ("source for the rule",)),
+    ("sfails", ("example fails", "wrong ceiling")),
+    ("sweek", ("this week", "plan title")),
+    ("sadvice", ("not personal financial advice",)),
+)
+SIMPLE_NAMES = {name for name, _phrases in SIMPLE_BOARD}
 
 
 def _load(name: str):
@@ -112,7 +125,9 @@ def _marks(words):
     full = " ".join(token for _start, _end, token in words)
     sample = full.lower()
     compact = " ".join(sample.replace(",", " ").split())
-    if "annual additions" in sample or ("72,000" in sample and "defined-contribution" in sample):
+    if "simple ira" in sample:
+        board = SIMPLE_BOARD
+    elif "annual additions" in sample or ("72,000" in sample and "defined-contribution" in sample):
         board = CAP_BOARD
     elif ("60 61 62" in compact and "catch-up" in compact) or ("11,250" in sample and "replaces" in sample):
         board = BAND_BOARD
@@ -448,6 +463,88 @@ def _pen_tip(name: str, unit: float, second: float):
     return (500 + 380 * unit, 330)
 
 
+def _simple_tip(name: str) -> tuple[float, float]:
+    spots = {
+        "sopen": (280, 360),
+        "sexample": (300, 380),
+        "scap": (260, 360),
+        "sbase": (240, 360),
+        "ssource": (340, 380),
+        "sfails": (260, 360),
+        "sweek": (300, 380),
+        "sadvice": (360, 320),
+    }
+    return spots.get(name, (320, 340))
+
+
+def _simple_act(draw, fonts, name: str, unit: float, second: float, number: str) -> bool:
+    """Cảnh trần SIMPLE IRA 17.000 đô. Trả về False nếu cảnh không thuộc bài này."""
+    if name not in SIMPLE_NAMES:
+        return False
+    if name == "sopen":
+        _text(draw, (220, 140), "SIMPLE IRA", fonts["mid"], NAVY)
+        _text(draw, (220, 200), number, fonts["number"], (186, 48, 36))
+        _text(draw, (220, 310), "employee limit", fonts["small"], INK)
+        for item in range(4):
+            _coin(draw, 720 + item * 70, 240 + int(12 * math.sin(second * 3 + item)), 18)
+    elif name == "sexample":
+        draw.rounded_rectangle((220, 150, 1040, 460), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (280, 200), "one household example", fonts["mid"], INK)
+        _text(draw, (280, 280), "not your statement", fonts["small"], (120, 50, 40))
+        _text(draw, (280, 340), "not your tax bill", fonts["small"], (120, 50, 40))
+        draw.line((280, 400, 280 + int(460 * unit), 400), fill=(120, 50, 40), width=8)
+    elif name == "scap":
+        _column(draw, 220, 500, 200, 180, (48, 150, 86), number, fonts["small"])
+        _text(draw, (210, 150), "SIMPLE IRA", fonts["small"], NAVY)
+        _column(draw, 640, 500, 120, 180, (180, 180, 186), "$24,500", fonts["small"])
+        _text(draw, (620, 150), "regular 401(k)", fonts["small"], (120, 50, 40))
+        draw.line((640, 250, 820, 360), fill=(186, 48, 36), width=8)
+        _text(draw, (620, 200), "not this cap", fonts["small"], (186, 48, 36))
+    elif name == "sbase":
+        draw.rounded_rectangle((200, 150, 620, 460), radius=12, fill=GOLD, outline=INK, width=5)
+        _text(draw, (240, 190), number, fonts["mid"], (186, 48, 36))
+        _text(draw, (240, 270), "base limit", fonts["small"], NAVY)
+        _text(draw, (240, 330), "this video", fonts["small"], INK)
+        draw.rounded_rectangle((700, 150, 1140, 460), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (740, 190), "age 50", fonts["mid"], (186, 48, 36))
+        _text(draw, (740, 270), "catch-up", fonts["small"], INK)
+        _text(draw, (740, 330), "separate figure", fonts["small"], NAVY)
+    elif name == "ssource":
+        draw.rounded_rectangle((280, 120, 1000, 500), radius=12, fill=(255, 252, 242), outline=INK, width=5)
+        draw.rectangle((280, 120, 1000, 200), fill=NAVY)
+        _text(draw, (360, 145), "IRS", fonts["small"], (255, 255, 255))
+        _text(draw, (360, 240), "SIMPLE IRA", fonts["mid"], INK)
+        _text(draw, (360, 320), "limit for 2026", fonts["small"], NAVY)
+        draw.rectangle((360, 400, 360 + int(420 * min(1, unit + 0.2)), 440), fill=(214, 206, 190))
+    elif name == "sfails":
+        draw.rounded_rectangle((180, 150, 620, 440), radius=12, fill=(255, 230, 230), outline=INK, width=4)
+        _text(draw, (220, 190), "regular 401(k)", fonts["small"], (186, 48, 36))
+        _text(draw, (220, 260), "wrong ceiling", fonts["mid"], (186, 48, 36))
+        draw.line((220, 340, 220 + int(280 * unit), 340), fill=(186, 48, 36), width=8)
+        draw.rounded_rectangle((680, 150, 1140, 440), radius=12, fill=(255, 248, 230), outline=INK, width=4)
+        _text(draw, (720, 200), "read the", fonts["small"], NAVY)
+        _text(draw, (720, 260), "401(k) limit", fonts["mid"], INK)
+    elif name == "sweek":
+        draw.rounded_rectangle((180, 140, 820, 500), radius=12, fill=(255, 255, 255), outline=INK, width=5)
+        _text(draw, (220, 170), "plan statement", fonts["small"], INK)
+        rows = ("plan title", "SIMPLE", "last year deferral")
+        for item, label in enumerate(rows):
+            y = 230 + item * 70
+            if unit > item * 0.25:
+                draw.rectangle((230, y, 230 + int(420 * min(1, unit + 0.15)), y + 40), fill=(214, 206, 190))
+                _text(draw, (240, y + 4), label, fonts["small"], INK)
+        if unit > 0.4:
+            draw.ellipse((210, 286, 520, 360), outline=(186, 48, 36), width=5)
+        draw.rounded_rectangle((860, 180, 1160, 400), radius=12, fill=GOLD, outline=INK, width=4)
+        _text(draw, (890, 210), "write", fonts["small"], INK)
+        _text(draw, (880, 270), number, fonts["mid"], (186, 48, 36))
+    else:
+        draw.rounded_rectangle((280, 160, 1020, 440), radius=16, fill=(255, 248, 230), outline=INK, width=5)
+        _text(draw, (340, 220), "an example", fonts["mid"], INK)
+        _text(draw, (340, 310), "not financial advice", fonts["small"], (120, 50, 40))
+    return True
+
+
 def _cap_tip(name: str) -> tuple[float, float]:
     spots = {
         "copen": (260, 360),
@@ -610,6 +707,10 @@ def _band_act(draw, fonts, name: str, unit: float, second: float, number: str) -
 def _act(draw, fonts, name: str, unit: float, second: float, index: int, number: str) -> None:
     _room(draw, index)
     unit = max(0.0, min(1.0, unit))
+    if _simple_act(draw, fonts, name, unit, second, number):
+        tip_x, tip_y = _simple_tip(name)
+        _host(draw, tip_x, tip_y, second)
+        return
     if _cap_act(draw, fonts, name, unit, second, number):
         tip_x, tip_y = _cap_tip(name)
         _host(draw, tip_x, tip_y, second)
