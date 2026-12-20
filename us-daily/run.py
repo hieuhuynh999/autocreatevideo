@@ -145,7 +145,8 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
         items = root.findall(".//{http://www.w3.org/2005/Atom}entry")
     for index, item in enumerate(items[:12]):
         title = _text(item.find("title")) or _text(item.find("{http://www.w3.org/2005/Atom}title"))
-        if title.lower().startswith("news wrap"):
+        low_title = title.lower()
+        if low_title.startswith("news wrap") or "newsletter" in low_title:
             continue
         link = _text(item.find("link"))
         if not link:
@@ -332,16 +333,18 @@ def _save_image(url: str, dest: Path) -> bool:
         dest.unlink(missing_ok=True)
         return False
     small = dest.with_suffix(".jpg")
+    # GIF động phải lấy một khung. ffmpeg 9 không nhận -loop trên ảnh GIF.
     proc = subprocess.run(
-        [_ffmpeg(), "-y", "-i", str(dest), "-vf", "scale=1680:-2", "-q:v", "3", str(small)],
+        [_ffmpeg(), "-y", "-i", str(dest), "-frames:v", "1", "-vf", "scale=1680:-2", "-q:v", "3", str(small)],
         capture_output=True,
         text=True,
     )
-    if proc.returncode == 0 and small.stat().st_size > 2000:
+    if proc.returncode == 0 and small.exists() and small.stat().st_size > 2000 and small.read_bytes()[:2] == b"\xff\xd8":
         small.replace(dest)
-    else:
-        small.unlink(missing_ok=True)
-    return True
+        return True
+    small.unlink(missing_ok=True)
+    dest.unlink(missing_ok=True)
+    return False
 
 
 def _ahead(title: str) -> str:
@@ -351,6 +354,8 @@ def _ahead(title: str) -> str:
     if len(words) > 8:
         words = words[:8]
     while len(words) > 3 and words[-1].lower().strip(".'") in weak:
+        words.pop()
+    while len(words) > 3 and words[-1].rstrip(".").upper() in {"U.S", "U.K", "U.N"}:
         words.pop()
     return " ".join(words)
 
