@@ -353,9 +353,10 @@ def _ahead(title: str) -> str:
     weak = {"the", "a", "an", "of", "to", "in", "on", "for", "after", "and", "as", "with", "between", "about", "into"}
     if len(words) > 8:
         words = words[:8]
-    while len(words) > 3 and words[-1].lower().strip(".'") in weak:
-        words.pop()
-    while len(words) > 3 and words[-1].rstrip(".").upper() in {"U.S", "U.K", "U.N"}:
+    while len(words) > 3 and (
+        words[-1].lower().strip(".'") in weak
+        or words[-1].rstrip(".").upper() in {"U.S", "U.K", "U.N"}
+    ):
         words.pop()
     return " ".join(words)
 
