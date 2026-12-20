@@ -350,7 +350,7 @@ def _save_image(url: str, dest: Path) -> bool:
 def _ahead(title: str) -> str:
     text = title.rstrip(".").split(",")[0]
     words = text.split()
-    weak = {"the", "a", "an", "of", "to", "in", "on", "for", "after", "and", "as", "with"}
+    weak = {"the", "a", "an", "of", "to", "in", "on", "for", "after", "and", "as", "with", "between", "about", "into"}
     if len(words) > 8:
         words = words[:8]
     while len(words) > 3 and words[-1].lower().strip(".'") in weak:
