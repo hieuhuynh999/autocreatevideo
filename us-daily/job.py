@@ -1,8 +1,7 @@
-"""Dựng hai Short dọc (tin Mỹ và tiền bạc), kiểm định, rồi hẹn giờ công khai.
+"""Dựng một Short tin Mỹ (một câu chuyện), Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
 
 Máy nhà chạy lúc 18:00 giờ Việt Nam, tức 6:00 sáng New York vào mùa đông.
-Hai Short được hẹn: 8:00 và 16:00 giờ miền Đông.
-Cờ --dang mới gọi YouTube. Không có cờ thì chỉ dựng file.
+Luôn kiểm định local trước. Cờ --dang mới mở Studio sau khi ĐẠT — đăng Công khai ngay, không lên lịch.
 """
 
 from __future__ import annotations
@@ -44,19 +43,18 @@ def _wait_for_new_york_morning() -> None:
 
 
 def _title(sentence: str, when: datetime, total: int = 100) -> str:
-    stamp = when.strftime("%b ") + str(when.day)
-    suffix = f" | {stamp}"
-    sentence = sentence.rstrip(".")
-    limit = total - len(suffix)
-    if len(sentence) > limit:
-        cut = sentence[:limit].rsplit(" ", 1)[0].rstrip(" ,:;-")
-        weak = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "as", "at", "by", "with", "under", "over", "after", "from", "into", "its", "their", "his", "her"}
-        words = cut.split()
-        while len(words) > 3 and words[-1].lower() in weak:
-            words.pop()
-        cut = " ".join(words).rstrip(" ,:;-")
-        sentence = cut or sentence[:limit]
-    return sentence + suffix
+    """Tiêu đề đủ câu, tối đa 100 ký tự. Không gắn ngày hay #Shorts."""
+    del when
+    sentence = " ".join(sentence.rstrip(".").split())
+    if len(sentence) <= total:
+        return sentence
+    cut = sentence[:total].rsplit(" ", 1)[0].rstrip(" ,:;-")
+    weak = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "as", "at", "by", "with", "under", "over", "after", "from", "into", "its", "their", "his", "her"}
+    words = cut.split()
+    while len(words) > 3 and words[-1].lower() in weak:
+        words.pop()
+    cut = " ".join(words).rstrip(" ,:;-")
+    return cut or sentence[:total]
 
 
 def _tags(text: str, kind: str) -> str:
@@ -147,7 +145,7 @@ def _report(folder: Path, when: datetime, ok: bool, detail: str) -> None:
         f"Ngày New York: {day}",
         f"Kết quả: {'ĐĂNG THÀNH CÔNG' if ok else 'ĐĂNG KHÔNG ĐƯỢC'}",
         "",
-        "Video đã hẹn giờ trên kênh AMERICAN DATA DAILY:",
+        "Video đã đăng công khai trên kênh AMERICAN DATA DAILY:",
         *([f"- {name}" for name in posted] or ["- chưa có video nào"]),
         "",
         detail,
@@ -192,8 +190,11 @@ def main() -> int:
     started = datetime.now(VN).strftime("%Y-%m-%d %H:%M")
     done = folder / "da-dang.txt"
     posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
-    if {"short-tin.mp4", "short-tien.mp4"} <= posted_before:
-        print(f"Ngày {day} đã đăng đủ 2 Short. Không dựng lại.")
+    needed = {"short-tin.mp4"}
+    if when.weekday() == 6:
+        needed.add("dai-tuan.mp4")
+    if needed <= posted_before:
+        print(f"Ngày {day} đã đăng đủ. Không dựng lại.")
         return 0
     spec = importlib.util.spec_from_file_location("kiem_dinh", ROOT / "us-daily" / "kiem_dinh.py")
     checker = importlib.util.module_from_spec(spec)
@@ -201,22 +202,22 @@ def main() -> int:
     passed = False
     verdict = ""
     code = 1
-    # Kiểm định không đạt thì dựng lại, tối đa 3 vòng, rồi mới từ bỏ.
+    # 1) dựng → 2) kiểm định local → chưa ĐẠT thì dựng lại (tối đa 3 vòng) → 3) mới mở Studio.
     for attempt in range(3):
         if not args.titles_only or attempt > 0:
             if attempt > 0:
                 print(f"Kiểm định chưa đạt (lần {attempt}). Dựng lại Short...")
                 time.sleep(20 * attempt)
             code = _run("lam_short.py", day)
+            if when.weekday() == 6:
+                long_code = _run("lam_dai.py", day)
+                code = code or long_code
             with log.open("a", encoding="utf-8") as handle:
                 handle.write(f"{started} short={code} try={attempt + 1} day={day}\n")
         if not (folder / "lich.json").exists() or not json.loads((folder / "lich.json").read_text(encoding="utf-8")):
-            print(f"Chua co Short trong {folder}")
-            verdict = "Không dựng được Short tin lẫn Short tiền."
+            print(f"Chua co video trong {folder}")
+            verdict = "Không dựng được Short tin."
             continue
-        if not args.dang:
-            print("Chưa mở YouTube Studio. Thêm --dang để đăng bằng Chrome trên máy này.")
-            return 0
         try:
             passed, verdict = checker.check(folder)
         except Exception as exc:
@@ -227,6 +228,9 @@ def main() -> int:
     if not passed:
         _report(folder, when, False, verdict + "\n\nĐã dựng lại tối đa 3 lần vẫn không đạt. Chưa mở Studio.")
         return 1
+    if not args.dang:
+        print("Kiểm định local ĐẠT. Chưa mở YouTube Studio. Thêm --dang để đăng.")
+        return 0
     spec = importlib.util.spec_from_file_location("dang_studio", ROOT / "us-daily" / "dang_studio.py")
     uploader = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(uploader)
@@ -246,12 +250,23 @@ def main() -> int:
     if failure is not None:
         exc = failure
         reason = str(exc).splitlines()[0][:300] if str(exc) else exc.__class__.__name__
-        _report(folder, when, False, f"Lỗi khi bấm trong Studio: {reason}\nẢnh màn hình lúc lỗi đính kèm nếu có.\n\n{verdict}")
+        _report(
+            folder,
+            when,
+            False,
+            "Kiểm định local ĐẠT, nhưng đăng YouTube thất bại (không phải lỗi kiểm định).\n"
+            f"Lỗi Studio: {reason}\nẢnh màn hình lúc lỗi đính kèm nếu có.\n\n{verdict}",
+        )
         _clean_posted(folder)
         return 1
     posted = (folder / "da-dang.txt").read_text(encoding="utf-8").splitlines() if (folder / "da-dang.txt").exists() else []
-    ok = code == 0 and {"short-tin.mp4", "short-tien.mp4"} <= set(posted)
-    detail = "Đủ 2 Short: tin 8:00 và tiền 16:00 giờ miền Đông." if ok else f"Chỉ đăng được {len(posted)} trên 2 Short."
+    if (folder / "dai-tuan.mp4").exists():
+        needed.add("dai-tuan.mp4")
+    ok = code == 0 and needed <= set(posted)
+    if "dai-tuan.mp4" in needed:
+        detail = "Đã đăng công khai Short tin và video dài tuần." if ok else f"Đăng được: {', '.join(posted) or 'chưa có'}."
+    else:
+        detail = "Đã đăng công khai ngay 1 Short tin." if ok else f"Chỉ đăng được {len(posted)} video."
     _report(folder, when, ok, detail + "\n\n" + verdict)
     _clean_posted(folder)
     return code
@@ -267,7 +282,10 @@ def _clean_posted(folder: Path) -> None:
         if path.exists():
             path.unlink()
             removed.append(name)
-    if {"short-tin.mp4", "short-tien.mp4"} <= posted:
+    needed = {"short-tin.mp4"}
+    if (folder / "dai-tuan.mp4").exists() or "dai-tuan.mp4" in posted:
+        needed.add("dai-tuan.mp4")
+    if needed <= posted:
         for leftover in [*folder.glob("*.mp4"), *folder.glob("*.mp3"), *folder.glob("*.wav"), *folder.glob("*.jpg")]:
             leftover.unlink()
             removed.append(leftover.name)

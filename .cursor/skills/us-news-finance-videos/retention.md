@@ -21,14 +21,13 @@ Adapted for this channel from public short-form craft:
 
 ## News Short structure
 
-1. **Rank stories first.** Score by: two outlets, hot words (election, war, Fed, storm…), digits in title, clarity. Put the highest score first. Never pick the first three RSS items by luck.
+1. **Rank stories first.** Score by: two outlets, hot words (election, war, Fed, storm…), digits in title, clarity. Use only the highest score. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers with no hot word.
 2. **Hook (spoken + on screen).** One line, ≤12 words on screen. Patterns allowed: "Start with this: {lead}." / "The story U.S. outlets are chasing: {lead}." / "Today's top U.S. story: {lead}."
 3. **Re-hook.** One sentence: why the lead story hits votes, markets, safety, or paychecks. No new invented facts.
-4. **Lead story.** Headline + one summary sentence + outlet. Label it lead.
-5. **Two supporting stories.** Shorter. Keep photos credited.
-6. **Close.** "That's today's U.S. briefing. Follow for tomorrow's top story." + not-advice line.
+4. **One story only.** Headline + summary + outlet. No second or third story in the same Short.
+5. **Close.** "That's today's top U.S. story. Follow for tomorrow." + not-advice line.
 
-Trim order when over 58s: drop briefs → drop lowest-ranked story → never drop hook/re-hook.
+Trim order when over 58s: shorten the brief → never drop hook/re-hook.
 
 ## Money Short structure
 
