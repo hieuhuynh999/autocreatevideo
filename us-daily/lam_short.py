@@ -1,6 +1,6 @@
-"""Dựng một Short dọc 1080x1920 mỗi ngày: một tin Mỹ nổi bật.
+"""Dựng hai Short dọc 1080x1920 mỗi ngày: tin Mỹ lúc 8:00 và tiền bạc lúc 16:00 giờ New York.
 
-Không cắt từ video dài. Short có lời riêng, dưới 58 giây. Short tiền theo lịch IRS đã dừng.
+Không cắt từ video dài. Mỗi Short có lời riêng, dưới 58 giây.
 
 Vùng chữ trên điện thoại:
 - 230 px trên cùng bị thanh tìm kiếm của YouTube che.
@@ -469,9 +469,8 @@ HOT_WORDS = (
     "economy", "inflation", "jobs", "layoff", "strike", "storm", "hurricane", "earthquake",
     "shooting", "killed", "dead", "crash", "outbreak", "fed ", "interest rate", "tariff",
     "faa", "f.a.a", "airport", "flight", "ground stop", "airline", "delay", "cancel",
-    "evacuate", "bomb", "threat", "spacex", "rocket", "nvidia", "g20", "hormuz",
+    "evacuate", "bomb", "threat", "spacex", "rocket",
 )
-COLD_STARTS = ("why is ", "what is ", "how is ")
 
 
 def _story_words(item: dict) -> tuple[str, str]:
@@ -482,8 +481,8 @@ def _story_words(item: dict) -> tuple[str, str]:
     spoken = re.sub(r"That is [^.]+\.", "", spoken)
     spoken = re.sub(r"[A-Z][A-Za-z ]+ is also reporting this\.", "", spoken)
     brief = " ".join(spoken.split())
-    if len(brief.split()) > 48:
-        brief = " ".join(brief.split()[:48]).rstrip(",;") + "."
+    if len(brief.split()) > 24:
+        brief = " ".join(brief.split()[:24]).rstrip(",;") + "."
     return headline, brief
 
 
@@ -499,8 +498,6 @@ def _story_score(item: dict) -> float:
     if any(word in title for word in ("why", "how", "what", "faces", "threat", "warn")):
         score += 1
     score += min(2.0, len(title.split()) / 8)
-    if title.startswith(COLD_STARTS) and not any(word in title for word in HOT_WORDS):
-        score -= 4
     return score
 
 
@@ -551,20 +548,21 @@ def news_parts(when: datetime, folder: Path) -> tuple[list[dict], list[dict]]:
     for item in ranked:
         headline, brief = _story_words(item)
         stories.append({**item, "headline": headline, "brief": brief, "score": _story_score(item)})
-        if len(stories) == 1:
+        if len(stories) == 3:
             break
     return stories, ready
 
 
 def _news_texts(stories: list[dict]) -> list[str]:
-    """Hook → re-hook → một câu chuyện → đóng vòng."""
+    """Hook → re-hook → 3 câu chuyện nổi bật → đóng vòng."""
     hook = _hook_line(stories)
     rehook = _why_line(stories[0])
-    story = stories[0]
     texts = [hook, rehook]
-    body = " ".join(part for part in (story["headline"], story["brief"], f"That is {story['outlet']}.") if part)
-    texts.append(body)
-    texts.append("That's today's top U.S. story. Follow for tomorrow. Not advice about your vote or your money.")
+    for index, story in enumerate(stories):
+        label = "Lead story." if index == 0 else f"Next."
+        body = " ".join(part for part in (label, story["headline"], story["brief"], f"That is {story['outlet']}.") if part)
+        texts.append(body)
+    texts.append("That's today's U.S. briefing. Follow for tomorrow's top story. Not advice about your vote or your money.")
     return texts
 
 
@@ -572,20 +570,22 @@ def build_news(when: datetime, folder: Path) -> dict:
     work = folder / "anh"
     work.mkdir(parents=True, exist_ok=True)
     stories, _ready = news_parts(when, folder)
-    if len(stories) < 1:
-        raise RuntimeError("không có bài tin nào kèm ảnh")
+    if len(stories) < 2:
+        raise RuntimeError(f"chỉ có {len(stories)} bài có ảnh, cần ít nhất 2")
     while True:
         texts = _news_texts(stories)
         parts = speak(texts, work, "tin")
         seconds = sum(part["seconds"] for part in parts) + GAP * (len(parts) - 1) + TAIL
         if seconds <= MAX_SECONDS:
             break
+        # Giữ hook và re-hook. Rút brief trước, rồi bỏ bài kém nổi bật nhất.
         longest = max(stories, key=lambda story: len(story["brief"].split()))
-        words = longest["brief"].split()
-        if len(words) > 8:
-            longest["brief"] = " ".join(words[: max(8, len(words) - 8)]).rstrip(",;") + "."
+        if longest["brief"]:
+            longest["brief"] = ""
+        elif len(stories) > 2:
+            stories.pop()  # danh sách đã xếp theo điểm, phần tử cuối kém nhất
         else:
-            raise RuntimeError(f"Short tin vẫn dài {seconds:.1f}s sau khi rút gọn")
+            raise RuntimeError(f"bản tin vẫn dài {seconds:.1f}s sau khi rút gọn")
     audio = work / "tin.wav"
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
@@ -624,7 +624,7 @@ def build_news(when: datetime, folder: Path) -> dict:
                 canvas = photo.frame(share, bool(story_index % 2))
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                label = "TOP STORY"
+                label = "1 LEAD" if story_index == 0 else f"{story_index + 1}/{total}"
                 pill(draw, label, head, 0, 240, (0, 0, 0, 170), WHITE, layout, "counter", right=TOP_ZONE[2])
                 face, lines = fit(f"PHOTO + STORY: {stories[story_index]['outlet'].upper()}", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
@@ -632,7 +632,7 @@ def build_news(when: datetime, folder: Path) -> dict:
                 canvas = ImageEnhance.Brightness(photos[-1].backdrop).enhance(0.7)
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                face, lines = fit("Today's top U.S. story", "black", 96, 64, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
+                face, lines = fit(f"Today's {total} U.S. stories", "black", 96, 64, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], 400, layout, "end-title", stroke=4)
                 outlets = []
                 for story in stories:
@@ -968,21 +968,22 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
     items = []
     blocks = [
         f"Ngày New York: {when.strftime('%Y-%m-%d')}",
-        "Một Short tin Mỹ mỗi ngày: một câu chuyện. Chủ nhật thêm video dài. Đăng công khai ngay.",
+        "Hai Short dọc mỗi ngày: tin Mỹ 8:00 và tiền bạc 16:00 giờ miền Đông (20:00 và 04:00 giờ Việt Nam mùa đông).",
         "",
     ]
     if news:
         lead = news["stories"][0]["headline"]
-        title = job._title(lead, when, 100)
+        title = job._title(lead, when, 70) + " #Shorts"
         lines = [
             lead,
             "",
-            "One U.S. story. Sourced from the newsroom named below.",
+            "Today's lead story first. Then two supporting U.S. stories.",
             "",
             "In this Short:",
         ]
         for index, story in enumerate(news["stories"], start=1):
-            lines.append(f"{index}. {story['outlet']}: {story['title']}")
+            mark = "LEAD — " if index == 1 else ""
+            lines.append(f"{index}. {mark}{story['outlet']}: {story['title']}")
             lines.append(story["link"])
         lines += [
             "",
@@ -1014,9 +1015,7 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
         rebuilt = {Path(item["file"]).name for item in items}
         kept = [
             item for item in json.loads(manifest.read_text(encoding="utf-8"))
-            if Path(item["file"]).name not in rebuilt
-            and Path(item["file"]).name != "short-tien.mp4"
-            and Path(item["file"]).exists()
+            if Path(item["file"]).name not in rebuilt and Path(item["file"]).exists()
         ]
         items = sorted(kept + items, key=lambda item: item["publish_at"])
     manifest.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1042,7 +1041,7 @@ def main() -> int:
         except Exception as exc:
             failed += 1
             print(f"Chưa dựng được Short tin: {exc}")
-    if args.only == "tien":
+    if args.only in ("", "tien"):
         try:
             money = build_money(when, folder)
             print(f"Short tiền: {money['file']} ({money['seconds']:.1f}s)")
