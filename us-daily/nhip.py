@@ -199,7 +199,11 @@ def claim(slot: str, host: str) -> bool:
         except RuntimeError:
             continue
     owner = claimed_by(slot)
-    return owner == host
+    if owner == host:
+        return True
+    if owner:
+        return False
+    raise RuntimeError(f"Không giữ được ca {slot}.")
 
 
 def _log(line: str) -> None:
