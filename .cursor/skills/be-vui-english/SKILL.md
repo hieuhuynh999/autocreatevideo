@@ -15,7 +15,7 @@ The user assigned this agent as the main manager of Bé Vui English and wants re
 
 Study rival kids channels for format, length, title shape, and posting rhythm. Make original videos. Do not copy their footage, songs, characters, or scripts.
 
-Publishing, hiding weak videos, playlists, and Made for Kids changes are allowed when Studio access exists. Keys stay in `.env` and are never printed. Do not buy views, subscribers, or engagement.
+Publishing, hiding weak videos, playlists, and Made for Kids changes are allowed when Studio access exists. After each publish, send the result mail to the channel report address. Keys stay in `.env` and are never printed. Do not buy views, subscribers, or engagement.
 
 Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No comment replies.
 
