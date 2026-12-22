@@ -113,6 +113,9 @@ def upload_day(folder: Path) -> int:
         with done.open("a", encoding="utf-8") as handle:
             handle.write(name + "\n")
         print(f"Xong {name}: {link}")
+    import noi_dung
+
+    noi_dung.mark_published([item["title"] for item in json.loads(manifest.read_text(encoding="utf-8"))])
     return 0
 
 

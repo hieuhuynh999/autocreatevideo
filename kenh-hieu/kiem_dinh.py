@@ -142,12 +142,14 @@ def check(folder: Path) -> tuple[bool, str]:
             bad.append(f"tiêu đề {len(title)} ký tự, cần 1–100")
         if "…" in title or "..." in title:
             bad.append("tiêu đề bị rút gọn")
-        if "MathWorks" not in description or "ThingSpeak" not in description:
-            bad.append("mô tả thiếu nguồn MathWorks ThingSpeak")
+        for cite in item.get("must_cite") or []:
+            if cite not in description:
+                bad.append(f"mô tả thiếu nguồn {cite}")
+        sources = item.get("sources") or []
+        if not sources or any(url not in description for url in sources):
+            bad.append("mô tả thiếu đường dẫn nguồn gốc")
         if slot == "short-iot" and "#Shorts" not in description:
             bad.append("Short thiếu #Shorts")
-        if slot == "dai-iot" and "Wokwi" not in description:
-            bad.append("mô tả video dài thiếu nguồn Wokwi")
         mark = "ĐẠT" if not bad else "CHƯA ĐẠT"
         lines.append(f"{slot}: {mark}")
         for problem in bad:

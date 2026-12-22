@@ -35,6 +35,16 @@ def main() -> int:
     args = parser.parse_args()
     day = args.day or datetime.now(VN).strftime("%Y-%m-%d")
     folder = OUT / day
+    sys.path.insert(0, str(ROOT / "kenh-hieu"))
+    import noi_dung
+
+    try:
+        lesson = noi_dung.next_lesson(os.environ.get("KENH_HIEU_LESSON", ""))
+    except RuntimeError as exc:
+        print(str(exc))
+        return 1
+    print(f"Bài hôm nay: {lesson['long_title']}")
+    os.environ["KENH_HIEU_LESSON"] = lesson["id"]
     folder.mkdir(parents=True, exist_ok=True)
     spec = importlib.util.spec_from_file_location("kiem_dinh_hieu", ROOT / "kenh-hieu" / "kiem_dinh.py")
     checker = importlib.util.module_from_spec(spec)

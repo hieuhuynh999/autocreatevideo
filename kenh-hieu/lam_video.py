@@ -307,7 +307,7 @@ def draw_long(beat: dict, second: float, total: float, chunks: list[dict], layou
         code_face = font("mono", 28)
         code_lines = wrap(beat["code"], code_face, 1060)
         draw_text(draw, (104, 408), code_lines[0], code_face, AMBER, layout, "code")
-    draw_text(draw, (80, 466), "Nguồn: MathWorks ThingSpeak", font("text", 22), MUTED, layout, "source")
+    draw_text(draw, (80, 466), beat.get("source") or "Nguồn: tài liệu gốc", font("text", 22), MUTED, layout, "source")
     _caption(draw, chunks, second, (80, 530, 1200, 680), layout, 40, 28)
     done = 48 + int(1184 * min(1.0, second / max(total, 0.1)))
     draw.rounded_rectangle((48, 692, 1232, 704), radius=4, fill=(255, 255, 255, 40))
@@ -344,7 +344,7 @@ def draw_short(beat: dict, second: float, total: float, chunks: list[dict], layo
         code_face = font("mono", 32)
         code_lines = wrap(beat["code"], code_face, 820)
         draw_text(draw, (128, 1004), code_lines[0], code_face, AMBER, layout, "code")
-    draw_text(draw, (100, 1088), "Nguồn: MathWorks ThingSpeak", font("text", 28), MUTED, layout, "source")
+    draw_text(draw, (100, 1088), beat.get("source") or "Nguồn: tài liệu gốc", font("text", 28), MUTED, layout, "source")
     _caption(draw, chunks, second, (60, 1190, 900, 1480), layout, 64, 48)
     done = 60 + int(840 * min(1.0, second / max(total, 0.1)))
     draw.rounded_rectangle((60, 1492, 900, 1504), radius=4, fill=(255, 255, 255, 40))
@@ -420,10 +420,20 @@ def contact_sheet(video: Path, dest: Path, marks: list[float]) -> None:
     sheet.save(dest, quality=88)
 
 
-def build(folder: Path) -> list[dict]:
+def _stamp(beats: list[dict], source: str) -> list[dict]:
+    stamped = []
+    for beat in beats:
+        row = dict(beat)
+        row["source"] = source
+        stamped.append(row)
+    return stamped
+
+
+def build(folder: Path, lesson_id: str = "") -> list[dict]:
     folder.mkdir(parents=True, exist_ok=True)
+    lesson = noi_dung.next_lesson(lesson_id or os.environ.get("KENH_HIEU_LESSON", ""))
     long_path = render(
-        noi_dung.LONG_BEATS,
+        _stamp(lesson["long_beats"], lesson["source_label"]),
         folder,
         "dai-iot",
         (1280, 720),
@@ -432,7 +442,7 @@ def build(folder: Path) -> list[dict]:
         draw_long,
     )
     short_path = render(
-        noi_dung.SHORT_BEATS,
+        _stamp(lesson["short_beats"], lesson["source_label"]),
         folder,
         "short-iot",
         (1080, 1920),
@@ -445,17 +455,23 @@ def build(folder: Path) -> list[dict]:
     items = [
         {
             "file": str(long_path),
-            "title": noi_dung.LONG_TITLE,
-            "description": noi_dung.long_description(),
+            "title": lesson["long_title"],
+            "description": lesson["long_description"],
             "category": "28",
             "language": "vi",
+            "sources": list(lesson["sources"]),
+            "must_cite": list(lesson["must_cite"]) + list(lesson.get("long_must_cite") or []),
+            "lesson": lesson["id"],
         },
         {
             "file": str(short_path),
-            "title": noi_dung.SHORT_TITLE,
-            "description": noi_dung.short_description(),
+            "title": lesson["short_title"],
+            "description": lesson["short_description"],
             "category": "28",
             "language": "vi",
+            "sources": list(lesson["sources"]),
+            "must_cite": list(lesson["must_cite"]),
+            "lesson": lesson["id"],
         },
     ]
     (folder / "lich.json").write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")

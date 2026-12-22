@@ -1,0 +1,8 @@
+{
+  "titles": [
+    "ESP32 bật tắt LED và đọc nút nhấn",
+    "ESP32 đọc nút nhấn bằng INPUT_PULLUP",
+    "ESP32 gửi dữ liệu lên ThingSpeak từng bước",
+    "ESP32 gửi số đo lên ThingSpeak trong 15 giây"
+  ]
+}

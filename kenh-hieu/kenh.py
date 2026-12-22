@@ -1,7 +1,7 @@
 """Kênh YouTube đang quản lý: Hiếu IoT."""
 
 CHANNEL_ID = "UC0pADHlLG9O7N79EIcpKAkQ"
-HANDLE = "@hieuhuynhtrong7938"
+HANDLE = "@hieuiot"
 NAME = "Hiếu IoT"
 OLD_NAME = "Hiếu Huỳnh Trọng"
 DESCRIPTION = (
