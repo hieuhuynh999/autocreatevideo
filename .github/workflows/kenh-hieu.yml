@@ -5,10 +5,19 @@ name: kenh-hieu
 
 on:
   schedule:
-    # 19:00 Vietnam = 12:00 UTC. Dựng, kiểm định, đăng kênh Hiếu IoT.
+    # GitHub có thể trễ hoặc bỏ lượt cron, nên mỗi ca có giờ dự phòng.
+    # Code trên nhánh Hiếu tự bỏ qua khi hôm nay đã đăng hoặc đã review.
+    # 19:00, 19:30, 20:00, 20:30, 21:30, 22:30, 23:30 Vietnam. Dựng, kiểm định, đăng.
     - cron: "0 12 * * *"
-    # Chủ nhật 21:00 Vietnam = 14:00 UTC. Review kênh và so đối thủ.
+    - cron: "30 12 * * *"
+    - cron: "0 13 * * *"
+    - cron: "30 13 * * *"
+    - cron: "30 14 * * *"
+    - cron: "30 15 * * *"
+    - cron: "30 16 * * *"
+    # Chủ nhật 21:00, 21:40 Vietnam. Review kênh và so đối thủ.
     - cron: "0 14 * * 0"
+    - cron: "40 14 * * 0"
   workflow_dispatch:
     inputs:
       job:
@@ -48,7 +57,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             mode="${{ inputs.job }}"
-          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ] || [ "${{ github.event.schedule }}" = "40 14 * * 0" ]; then
             mode="review"
           else
             mode="dang"
@@ -69,14 +78,20 @@ jobs:
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: python kenh-hieu/chay_cloud.py "${{ steps.pick.outputs.mode }}"
       - name: Save published lessons
-        if: always() && steps.pick.outputs.mode == 'dang'
+        if: always() && (steps.pick.outputs.mode == 'dang' || steps.pick.outputs.mode == 'review')
         run: |
-          if git diff --quiet -- kenh-hieu/da-dang.json; then
+          files=()
+          for f in kenh-hieu/da-dang.json kenh-hieu/ngay-dang.txt kenh-hieu/ngay-review.txt; do
+            if [ -n "$(git status --porcelain -- "$f")" ]; then
+              files+=("$f")
+            fi
+          done
+          if [ "${#files[@]}" -eq 0 ]; then
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add kenh-hieu/da-dang.json
+          git add "${files[@]}"
           git commit -m "Ghi bài Hiếu IoT đã đăng"
           for attempt in 1 2 3; do
             git pull --rebase origin "$HIEU_BRANCH" && git push origin "HEAD:$HIEU_BRANCH" && exit 0
