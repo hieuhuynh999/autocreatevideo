@@ -60,6 +60,16 @@ def main() -> int:
     force = "--force" in sys.argv[2:]
     if mode == "cong":
         print("Cloud là máy chính. Cloud sẽ chạy lịch kênh.")
+        try:
+            nhip.read()
+            print("Đọc nhánh trạng thái OK.")
+            if not nhip.claim("dang", "cloud"):
+                print("Ca đăng hôm nay đã có máy khác nhận.")
+                return 1
+            print("Giữ ca cloud OK.")
+        except Exception as exc:
+            print(f"Kiểm tra trạng thái lỗi ({exc.__class__.__name__}).")
+            return 1
         return 0
     if mode == "thu":
         return _dry_run()
@@ -75,7 +85,12 @@ def main() -> int:
     if owner == "nha" and not force:
         print("Máy nhà đã nhận ca này. Cloud bỏ qua.")
         return 0
-    if not force and not nhip.claim(slot, "cloud"):
+    try:
+        claimed = True if force else nhip.claim(slot, "cloud")
+    except Exception as exc:
+        print(f"Không giữ được ca làm ({exc.__class__.__name__}).")
+        return 1
+    if not claimed:
         print("Ca này đã có máy khác nhận. Cloud bỏ qua.")
         return 0
     print("Cloud chạy ca kênh.")
