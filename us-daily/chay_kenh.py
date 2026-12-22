@@ -12,6 +12,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nhip
+
 ROOT = Path(__file__).resolve().parents[1]
 LOGS = ROOT / "output" / "us-daily" / "nhat-ky"
 
@@ -38,6 +41,11 @@ def main() -> int:
     mail = ["--mail"] if "--mail" in sys.argv[1:] else []
     log_path = LOGS / f"kenh-{datetime.now().strftime('%Y-%m-%d_%H%M')}.log"
     code = 0
+    host = os.environ.get("US_DAILY_HOST", "nha")
+    slot = "tuan" if mail else "kenh"
+    if not nhip.claim(slot, host):
+        print("Ca này hôm nay đã có máy khác nhận.")
+        return 0
     subprocess.run(
         [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
         cwd=ROOT,
@@ -49,6 +57,12 @@ def main() -> int:
         code |= _run(python, "tuong_tac.py", [], handle)
         code |= _run(python, "playlist.py", [], handle)
         handle.write(f"\nexit={code}\n")
+    subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
+        cwd=ROOT,
+        env=dict(os.environ, PYTHONUTF8="1"),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     return code
 
 

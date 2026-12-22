@@ -154,7 +154,7 @@ def build(when: datetime, folder: Path) -> dict:
     lines = [
         title,
         "",
-        "A longer U.S. news briefing. Pictures and headlines belong to the newsrooms named below.",
+        "A longer U.S. news briefing. Headlines and summaries belong to the newsrooms named below. On-screen pictures are original channel graphics.",
         "",
     ]
     for index, story in enumerate(used, start=1):

@@ -261,13 +261,12 @@ def check(folder: Path) -> tuple[bool, str]:
         script = path.with_suffix(".txt")
         if script.exists():
             spoken = script.read_text(encoding="utf-8").lower()
-            if slot == "short-tin" and not any(
-                spoken.startswith(prefix)
-                for prefix in ("start with this", "the story u.s. outlets", "today's top u.s. story", "the next u.s. story")
-            ):
-                bad.append("Short tin thiếu câu hook mở đầu")
-            if slot == "short-tin" and "why it matters" not in spoken:
-                bad.append("Short tin thiếu câu re-hook why it matters")
+            if slot == "short-tin" and not spoken.startswith("according to "):
+                bad.append("Short tin thiếu câu hook trích dẫn nguồn báo")
+            if slot == "short-tin" and spoken.count("according to ") < 2:
+                bad.append("Short tin thiếu câu re-hook trích dẫn tóm tắt của báo")
+            if slot == "short-tin" and "that is " not in spoken:
+                bad.append("Short tin thiếu câu ghi tên báo và tác giả")
             if slot == "short-tien":
                 first = spoken.strip().split("\n\n", 1)[0].strip()
                 weak = first.lower().startswith(

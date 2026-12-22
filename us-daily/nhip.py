@@ -1,6 +1,8 @@
-"""Nhịp máy nhà: ghi khi máy online, cloud đọc để biết có nên chạy thay.
+"""Nhịp máy nhà: ghi 5 phút trước giờ làm. Cloud kiểm tra ngay sau đó.
 
 Không in token. File trạng thái nằm trên nhánh trang-thai, không chứa secret.
+Máy nhà ghi nhịp lúc 17:55, 19:55, Chủ nhật 20:55, và khi job bắt đầu.
+Cloud kiểm tra lúc 17:58, 19:58, Chủ nhật 20:58. Không thấy máy nhà thì chạy luôn.
 
     python us-daily/nhip.py ghi
     python us-daily/nhip.py xem
@@ -21,7 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "hieuhuynh999/autocreatevideo"
 BRANCH = "trang-thai"
 FILE = "nhip-nha.json"
+CLAIM_FILE = "ca-lam.json"
 ONLINE_FOR = timedelta(minutes=12)
+SLOTS = {"dang", "kenh", "tuan"}
 VN = timezone(timedelta(hours=7))
 GH = Path(r"C:\Users\henry.hieu\AppData\Local\gh-cli\bin\gh.exe")
 
@@ -89,17 +93,43 @@ def _ensure_branch() -> None:
         raise RuntimeError("GitHub từ chối tạo nhánh trạng thái.")
 
 
-def read() -> dict:
+def _read_file(name: str) -> tuple[dict, str]:
     code, payload = _request(
         "GET",
-        f"https://api.github.com/repos/{REPO}/contents/{FILE}?ref={BRANCH}",
+        f"https://api.github.com/repos/{REPO}/contents/{name}?ref={BRANCH}",
     )
     if code != 200:
-        return {}
+        return {}, ""
     import base64
 
     raw = base64.b64decode(payload.get("content") or "").decode()
-    return json.loads(raw) if raw else {}
+    data = json.loads(raw) if raw else {}
+    return data if isinstance(data, dict) else {}, str(payload.get("sha") or "")
+
+
+def _write_file(name: str, body: dict, message: str, sha: str = "") -> None:
+    import base64
+
+    _ensure_branch()
+    payload = {
+        "message": message,
+        "content": base64.b64encode((json.dumps(body, ensure_ascii=False) + "\n").encode()).decode(),
+        "branch": BRANCH,
+    }
+    if sha:
+        payload["sha"] = sha
+    put_code, _ = _request(
+        "PUT",
+        f"https://api.github.com/repos/{REPO}/contents/{name}",
+        payload,
+    )
+    if put_code not in {200, 201}:
+        raise RuntimeError(f"Không ghi được {name} ({put_code}, token={'có' if _token() else 'không'}).")
+
+
+def read() -> dict:
+    data, _ = _read_file(FILE)
+    return data
 
 
 def online(now: datetime | None = None) -> bool:
@@ -115,43 +145,77 @@ def online(now: datetime | None = None) -> bool:
 
 
 def write() -> dict:
-    _ensure_branch()
     body = {
         "host": "nha",
         "at": datetime.now(VN).isoformat(timespec="seconds"),
         "online": True,
     }
-    code, current = _request(
-        "GET",
-        f"https://api.github.com/repos/{REPO}/contents/{FILE}?ref={BRANCH}",
-    )
-    import base64
-
-    payload = {
-        "message": "Cap nhat nhip may nha",
-        "content": base64.b64encode((json.dumps(body, ensure_ascii=False) + "\n").encode()).decode(),
-        "branch": BRANCH,
-    }
-    if code == 200 and current.get("sha"):
-        payload["sha"] = current["sha"]
-    put_code, _ = _request(
-        "PUT",
-        f"https://api.github.com/repos/{REPO}/contents/{FILE}",
-        payload,
-    )
-    if put_code not in {200, 201}:
-        raise RuntimeError(f"Không ghi được nhịp máy nhà ({put_code}, token={'có' if _token() else 'không'}).")
+    _, sha = _read_file(FILE)
+    _write_file(FILE, body, "Cap nhat nhip may nha", sha)
     local = ROOT / "output" / "us-daily" / "nhip-nha.json"
     local.parent.mkdir(parents=True, exist_ok=True)
     local.write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return body
 
 
+def _today() -> str:
+    return datetime.now(VN).strftime("%Y-%m-%d")
+
+
+def read_claim() -> dict:
+    data, _ = _read_file(CLAIM_FILE)
+    if data.get("day") != _today():
+        return {"day": _today()}
+    return data
+
+
+def claimed_by(slot: str) -> str:
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    host = ((read_claim().get(slot) or {}).get("host") or "").strip()
+    return host
+
+
+def claim(slot: str, host: str) -> bool:
+    """Giữ ca trong ngày. True nếu host này được chạy."""
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    if host not in {"nha", "cloud"}:
+        raise ValueError(f"Máy không hợp lệ: {host}")
+    for _ in range(3):
+        data, sha = _read_file(CLAIM_FILE)
+        today = _today()
+        if data.get("day") != today:
+            data = {"day": today}
+        current = ((data.get(slot) or {}).get("host") or "").strip()
+        if current and current != host:
+            return False
+        if current == host:
+            return True
+        data[slot] = {"host": host, "at": datetime.now(VN).isoformat(timespec="seconds")}
+        try:
+            _write_file(CLAIM_FILE, data, f"Giu ca {slot} cho {host}", sha)
+            return True
+        except RuntimeError:
+            continue
+    owner = claimed_by(slot)
+    return owner == host
+
+
+def _log(line: str) -> None:
+    path = ROOT / "output" / "us-daily" / "nhip-task.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "xem"
     if cmd == "ghi":
         body = write()
-        print(f"Wrote home heartbeat at {body['at']}.")
+        line = f"Wrote home heartbeat at {body['at']}."
+        _log(line)
+        print(line)
         return 0
     data = read()
     is_online = online()

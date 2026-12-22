@@ -2,12 +2,12 @@ name: us-daily
 
 on:
   schedule:
-    # 18:25 Vietnam = 11:25 UTC. Cloud chỉ chạy nếu máy nhà offline.
-    - cron: "25 11 * * *"
-    # 20:25 Vietnam = 13:25 UTC
-    - cron: "25 13 * * *"
-    # Sunday 21:25 Vietnam = 14:25 UTC
-    - cron: "25 14 * * 0"
+    # 17:58 Vietnam = 10:58 UTC. Không thấy máy nhà lúc 17:55 thì cloud chạy luôn.
+    - cron: "58 10 * * *"
+    # 19:58 Vietnam = 12:58 UTC
+    - cron: "58 12 * * *"
+    # Sunday 20:58 Vietnam = 13:58 UTC
+    - cron: "58 13 * * 0"
   workflow_dispatch:
     inputs:
       job:
@@ -16,7 +16,7 @@ on:
         default: cong
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   run:
@@ -36,9 +36,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "25 11 * * *" ]; then
+          elif [ "${{ github.event.schedule }}" = "58 10 * * *" ]; then
             echo "mode=dang" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "25 14 * * 0" ]; then
+          elif [ "${{ github.event.schedule }}" = "58 13 * * 0" ]; then
             echo "mode=tuan" >> "$GITHUB_OUTPUT"
           else
             echo "mode=kenh" >> "$GITHUB_OUTPUT"

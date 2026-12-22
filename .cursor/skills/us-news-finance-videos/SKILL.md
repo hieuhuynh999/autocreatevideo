@@ -32,7 +32,7 @@ Automation (Vietnam time):
 - 20:00 daily: `UsDailyEngage` → `chay_kenh.py` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
 - Sunday 21:00: `UsWeeklyReview` → `chay_tuan.py` does the same loop and emails the review.
 - When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`) so the same jobs can run on a Linux cloud host.
-- Home PC is primary. `nhip.py ghi` writes a heartbeat every 5 minutes and at the start of local jobs. Cloud (`chay_cloud.py`, 18:25 / 20:25 / Sunday 21:25 Vietnam) runs only when that heartbeat is older than 12 minutes.
+- Home PC is primary. Do not run a heartbeat all day. `nhip.py ghi` runs 5 minutes before each job (17:55, 19:55, Sunday 20:55) and again when the local job starts. Cloud checks right after that (17:58 / 19:58 / Sunday 20:58 Vietnam). If the home heartbeat is missing or older than 12 minutes, cloud takes the slot immediately. `ca-lam.json` on branch `trang-thai` locks the slot so home and cloud do not both publish.
 
 Weekly review: `python us-daily/phan_tich_kenh.py --mail`. Comment replies: `python us-daily/tuong_tac.py`. Playlist: `python us-daily/playlist.py`.
 
@@ -42,19 +42,19 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 
 **News**
 
-1. Rank stories (two outlets, hot words, digits). Make two separate Shorts from the top two stories.
-2. Hook names that story in ≤3 seconds. Big on-screen text for muted viewers.
-3. Re-hook by ~7s: why it matters (votes / markets / safety / paychecks).
-4. Tell that one story. Outlet credit stays on screen.
-5. Close the loop + follow CTA. No invented facts.
-6. Title is a complete headline, max 100 characters. No date suffix, no `#Shorts` on the title.
+1. Rank stories (two outlets, hot words, digits). Prefer power, war, China, chips, and Trump over generic labor or lifestyle. Make two separate Shorts from the top two different stories.
+2. Hook is the outlet headline, attributed: "According to {outlet}: {headline}." Big on-screen text for muted viewers.
+3. Re-hook is the outlet RSS summary, attributed. Do not add a channel opinion such as "why it matters."
+4. Credit the outlet and author. If a second allowed newsroom covered it, add that headline and link.
+5. Close with follow CTA and the not-advice line. No invented facts. Keep the outlet headline unchanged. Numbers may appear only if they are in that outlet's RSS title or summary. Do not use newsroom photos. Use original channel scene art with motion, matched to the story.
+6. Title is the outlet headline, max 100 characters. No date suffix, no `#Shorts` on the title.
 
 ## Pipeline
 
-1. **Collect.** RSS in `us-daily/run.py` (PBS NewsHour, New York Times, NPR). Optional `newspaper3k` only for an article the RSS already named.
+1. **Collect.** RSS in `us-daily/run.py` (PBS NewsHour, New York Times, NPR, including politics/world/U.S. desks). Pick the hottest pictured stories first, not the first RSS items. Optional `newspaper3k` only for an article the RSS already named.
 2. **Write.** Follow [retention.md](retention.md). Do not invent seat counts, poll numbers, or prices.
 3. **Speak.** `edge-tts`, `en-US-AndrewNeural`, rate `-4%`. First word ASAP; no greeting.
-4. **Picture.** News: article photo; full-bleed if portrait, letterboxed if landscape. Money: new icon each beat. Captions word-highlight inside the phone safe zone.
+4. **Picture.** News: original channel scene art with Ken Burns motion, no newsroom photo. Money: new icon each beat. Captions word-highlight inside the phone safe zone.
 5. **Check local first.** `python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD` must print `ĐẠT` before any Studio open. `job.py` and `dang_studio.py` both refuse upload until local check passes. Also compare duration/loudness to `us-daily/doi_thu_short.json`.
 6. **Rival deep dive (when asked).** `python us-daily/phan_tich_doi_thu.py` → `doi_thu_phan_tich.json`. Beat rivals on at least two retention axes before claiming an upgrade.
 

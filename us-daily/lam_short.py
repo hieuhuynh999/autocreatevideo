@@ -463,6 +463,45 @@ class Photo:
         return canvas
 
 
+class Card:
+    """Khung chữ tự dựng. Không dùng ảnh của tòa soạn."""
+
+    def __init__(self) -> None:
+        self.full = True
+        self.low_res = False
+        canvas = Image.new("RGB", (W, H), NAVY)
+        draw = ImageDraw.Draw(canvas)
+        draw.rectangle((0, 0, W, 18), fill=RED)
+        draw.rectangle((0, H - 18, W, H), fill=RED)
+        self.backdrop = canvas
+
+    def frame(self, share: float, flip: bool) -> Image.Image:
+        del share, flip
+        return self.backdrop.copy()
+
+
+SCENE_DIR = ROOT / "us-daily" / "static" / "scenes"
+SCENE_PICKS = (
+    (("chip", "chips", "nvidia", "semiconductor", "semiconductors"), "scene-chips.jpg"),
+    (("iran", "hormuz", "kuwait", "tehran"), "scene-iran.jpg"),
+    (("china", "chinese", "tariff", "tariffs", "trade"), "scene-trade.jpg"),
+    (("trump", "white house", "congress", "senate", "house", "vote", "votes"), "scene-washington.jpg"),
+)
+
+
+def _scene_path(story: dict) -> Path:
+    blob = _story_blob(story).lower()
+    for words, name in SCENE_PICKS:
+        if _mentions(blob, words):
+            path = SCENE_DIR / name
+            if path.exists():
+                return path
+    fallback = SCENE_DIR / "scene-washington.jpg"
+    if fallback.exists():
+        return fallback
+    return SCENE_DIR / "capitol.jpg"
+
+
 HOT_WORDS = (
     "trump", "biden", "congress", "senate", "house", "supreme court", "election", "vote",
     "war", "attack", "missile", "drone", "iran", "russia", "china", "israel", "ukraine",
@@ -472,7 +511,18 @@ HOT_WORDS = (
     "faa", "f.a.a", "airport", "flight", "ground stop", "airline", "delay", "cancel",
     "evacuate", "bomb", "threat", "spacex", "rocket", "nvidia", "g20", "hormuz",
     "immigrant", "immigration", "deport", "border", "refugee",
-    "vote", "votes", "chip", "chips", "ai", "a.i.",
+    "vote", "votes", "chip", "chips", "ai", "a.i.", "taiwan", "chinese",
+    "nvidia", "pentagon", "military",
+)
+WIN_WORDS = (
+    "trump", "china", "chinese", "chip", "chips", "nvidia", "iran", "taiwan",
+    "hormuz", "war", "missile", "senate", "congress", "g20", "tariff", "tariffs",
+)
+BEATS = (
+    ("chip", "chips", "nvidia", "semiconductor", "semiconductors"),
+    ("iran", "hormuz", "kuwait", "tehran"),
+    ("ukraine", "crimea", "russia"),
+    ("taiwan",),
 )
 COLD_STARTS = ("why is ", "what is ", "how is ")
 UNSAFE = (
@@ -514,31 +564,60 @@ def _story_words(item: dict) -> tuple[str, str]:
     return headline, brief
 
 
+def _story_blob(item: dict) -> str:
+    return " ".join(
+        part for part in (item.get("title"), item.get("brief"), item.get("headline"), item.get("summary"), item.get("spoken")) if part
+    )
+
+
+def _vote_count(item: dict) -> str:
+    match = re.search(r"\b(\d{2,3})\s*(?:[-–]|to)\s*(\d{1,3})\b", _story_blob(item), re.I)
+    if not match:
+        return ""
+    return f"{match.group(1)}-{match.group(2)}"
+
+
+def _display_title(item: dict) -> str:
+    """Giữ nguyên tiêu đề của báo. Không viết lại headline."""
+    return item["title"].strip().rstrip(".")
+
+
+def _same_beat(left: dict, right: dict) -> bool:
+    a, b = left["title"].lower(), right["title"].lower()
+    return any(_mentions(a, beat) and _mentions(b, beat) for beat in BEATS)
+
+
 def _story_score(item: dict) -> float:
     """Xếp bài nổi bật trong ngày: hai nguồn, chữ nóng, có số, tiêu đề rõ."""
     title = item["title"].lower()
+    blob = _story_blob(item).lower()
     score = 0.0
     if item.get("confirmed"):
         score += 4
     score += sum(2 for word in HOT_WORDS if _mentions(title, (word,)))
-    if re.search(r"\d", title):
+    score += sum(3 for word in WIN_WORDS if _mentions(title, (word,)))
+    if re.search(r"\d", title) or _vote_count(item):
         score += 1.5
     if _mentions(title, ("why", "how", "what", "faces", "threat", "warn")):
         score += 1
     score += min(2.0, len(title.split()) / 8)
     if title.startswith(COLD_STARTS) and not _mentions(title, HOT_WORDS):
         score -= 4
+    if title.startswith("watch:"):
+        score -= 12
+    if any(phrase in title for phrase in ("year-end", "year end", "here's what", "what to know", "in pictures")):
+        score -= 6
+    if _mentions(title, ("chip", "chips", "nvidia")) and _mentions(title, ("house", "senate", "congress", "vote", "votes", "china", "trump")):
+        score += 4
+    if _mentions(blob, ("jobs", "job", "hiring", "unemployment")) and not _mentions(title, WIN_WORDS):
+        score -= 2
     return score
 
 
 def _hook_line(stories: list[dict]) -> str:
     lead = stories[0]
-    short = _ahead_words(lead["title"], 12)
-    if re.search(r"\d", lead["title"]):
-        return f"Start with this: {short}."
-    if lead.get("confirmed"):
-        return f"The story U.S. outlets are chasing: {short}."
-    return f"Today's top U.S. story: {short}."
+    outlet = lead.get("outlet") or "the newsroom"
+    return f"According to {outlet}: {_display_title(lead)}."
 
 
 def _ahead_words(title: str, limit: int = 12) -> str:
@@ -553,28 +632,12 @@ def _ahead_words(title: str, limit: int = 12) -> str:
 
 
 def _why_line(story: dict) -> str:
-    title = " ".join(
-        part for part in (story.get("title"), story.get("brief"), story.get("headline")) if part
-    ).lower()
-    if _mentions(title, ("election", "vote", "votes", "senate", "congress", "midterm")) or any(
-        phrase in title for phrase in ("house vote", "house votes", "the house", "house gop", "house democrats", "house republicans")
-    ):
-        return "Why it matters: it can change who writes the next U.S. law."
-    if _mentions(title, ("war", "attack", "missile", "drone", "iran", "russia", "china", "chinese", "israel", "ukraine", "chip", "chips", "export", "exports")):
-        return "Why it matters: it can move U.S. security and markets the same day."
-    if _mentions(title, ("economy", "inflation", "jobs", "job", "hiring", "unemployment", "layoff", "layoffs", "fed", "tariff", "tariffs")) or "interest rate" in title:
-        return "Why it matters: it hits paychecks, prices, or both."
-    if _mentions(title, ("storm", "hurricane", "earthquake", "outbreak", "crash", "shooting", "bomb", "evacuate")):
-        return "Why it matters: people and money are already on the line."
-    if _mentions(title, ("faa", "f.a.a", "airport", "flight", "ground stop", "airline")):
-        return "Why it matters: delayed flights hit paychecks, trips, and whole cities at once."
-    if _mentions(title, ("immigrant", "immigration", "immigrants", "deport", "deportation", "border", "refugee", "refugees")):
-        return "Why it matters: it can change who stays, who leaves, and who employers can hire."
-    if _mentions(title, ("spacex", "rocket", "nasa", "launch")):
-        return "Why it matters: a halted countdown can slip the next launch window."
-    if story.get("confirmed"):
-        return "Why it matters: more than one major newsroom is chasing it."
-    return "Why it matters: this is the story U.S. viewers are waking up to."
+    """Re-hook chỉ dùng tóm tắt RSS của báo. Không thêm nhận định."""
+    outlet = story.get("outlet") or "the newsroom"
+    brief = " ".join((story.get("brief") or story.get("summary") or "").split())
+    if brief:
+        return f"According to {outlet}: {brief}"
+    return f"According to {outlet}: {_display_title(story)}."
 
 
 def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict], list[dict]]:
@@ -587,25 +650,61 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
         score = _story_score(item)
         if stories and item["title"].lower().startswith(COLD_STARTS) and not _mentions(item["title"], HOT_WORDS):
             continue
+        if stories and _same_beat(stories[0], item):
+            continue
         headline, brief = _story_words(item)
-        stories.append({**item, "headline": headline, "brief": brief, "score": score})
+        packed = {**item, "headline": headline, "brief": brief, "score": score}
+        stories.append(packed)
         if len(stories) == limit:
             break
     return stories, ready
 
 
+def _cite_spoken(story: dict) -> str:
+    outlet = story.get("outlet") or "the newsroom"
+    author = " ".join((story.get("author") or "").split())
+    if author and len(author) <= 70:
+        return f"That is {outlet}, {author}."
+    return f"That is {outlet}."
+
+
+def _also_spoken(story: dict) -> str:
+    others = story.get("others") or []
+    if not others:
+        return ""
+    other = others[0]
+    outlet = other.get("outlet") or "Another newsroom"
+    title = (other.get("title") or "").strip().rstrip(".")
+    if title:
+        return f"{outlet} also reported: {title}."
+    return f"{outlet} is also reporting this."
+
+
+def _cite_description(story: dict) -> list[str]:
+    author = " ".join((story.get("author") or "").split())
+    who = f"{story['outlet']}, {author}" if author else story["outlet"]
+    lines = [f"1. {who}: {story['title']}", story["link"]]
+    for other in story.get("others") or []:
+        title = (other.get("title") or "").strip()
+        link = (other.get("link") or "").strip()
+        if title and link:
+            lines.append(f"Also reported by {other.get('outlet', 'another newsroom')}: {title}")
+            lines.append(link)
+    return lines
+
+
 def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
-    """Hook → re-hook → một câu chuyện → đóng vòng."""
-    hook = _hook_line(stories) if lead else f"The next U.S. story: {_ahead_words(stories[0]['title'], 12)}."
-    rehook = _why_line(stories[0])
+    """Hook → re-hook → một câu chuyện → đóng vòng. Chỉ dùng chữ của báo."""
     story = stories[0]
+    hook = _hook_line(stories)
+    rehook = _why_line(story)
     texts = [hook, rehook]
-    body = " ".join(part for part in (story["headline"], story["brief"], f"That is {story['outlet']}.") if part)
+    body = " ".join(part for part in (_cite_spoken(story), _also_spoken(story)) if part)
     texts.append(body)
     close = (
-        "That's today's top U.S. story. Follow for tomorrow. Not advice about your vote or your money."
+        "Subscribe for tomorrow's top U.S. story. Not advice about your vote or your money."
         if lead
-        else "That's the next U.S. story. Follow for more. Not advice about your vote or your money."
+        else "Subscribe for more top U.S. stories. Not advice about your vote or your money."
     )
     texts.append(close)
     return texts
@@ -634,13 +733,13 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(Path(story["image"])) for story in stories]
+    photos = [Photo(_scene_path(story)) for story in stories]
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
     total = len(stories)
     head = font("bold", 34)
-    hook_board = _ahead_words(stories[0]["title"], 12).upper()
-    why_board = _why_line(stories[0]).replace("Why it matters: ", "").upper()
+    hook_board = _ahead_words(_display_title(stories[0]), 12).upper()
+    why_board = _ahead_words(stories[0].get("brief") or _display_title(stories[0]), 12).upper()
 
     def frames():
         previous = None
@@ -661,7 +760,7 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 board = hook_board if scene == 0 else why_board
                 face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
                 block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
-                face, lines = fit(f"PHOTO + STORY: {stories[0]['outlet'].upper()}", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
+                face, lines = fit(f"SOURCE: {stories[0]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             elif 0 <= story_index < total:
                 photo = photos[story_index]
@@ -670,7 +769,9 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 label = "TOP STORY" if lead else "NEXT STORY"
                 pill(draw, label, head, 0, 240, (0, 0, 0, 170), WHITE, layout, "counter", right=TOP_ZONE[2])
-                face, lines = fit(f"PHOTO + STORY: {stories[story_index]['outlet'].upper()}", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
+                face, lines = fit(hook_board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
+                block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW, stroke=5)
+                face, lines = fit(f"SOURCE: {stories[story_index]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             else:
                 canvas = ImageEnhance.Brightness(photos[-1].backdrop).enhance(0.7)
@@ -684,7 +785,7 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                         outlets.append(story["outlet"])
                 face, lines = fit("Sources: " + " · ".join(outlets), "bold", 40, 30, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], y + 30, layout, "end-sources", fill=GREY)
-                face, lines = fit("Follow for tomorrow's top story", "black", 60, 44, LOW_ZONE[2] - LOW_ZONE[0], 2, layout=layout)
+                face, lines = fit("Subscribe for tomorrow's top story", "black", 60, 44, LOW_ZONE[2] - LOW_ZONE[0], 2, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 900, layout, "end-follow", fill=YELLOW, stroke=4)
             draw_caption(draw, chunks, second, layout)
             progress(draw, second, seconds)
@@ -1025,12 +1126,10 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
             "",
             "In this Short:",
         ]
-        for index, story in enumerate(news["stories"], start=1):
-            lines.append(f"{index}. {story['outlet']}: {story['title']}")
-            lines.append(story["link"])
+        lines += _cite_description(news["stories"][0])
         lines += [
             "",
-            "Pictures and headlines belong to the newsrooms named in the video.",
+            "Headlines and summaries belong to the newsrooms named in the video. On-screen pictures are original channel graphics.",
             "This is not advice about your vote or your money.",
             "",
             job._tags(" ".join(story["title"] for story in news["stories"]), "news") + " #Shorts",
@@ -1047,10 +1146,9 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
             "One U.S. story. Sourced from the newsroom named below.",
             "",
             "In this Short:",
-            f"1. {news2['stories'][0]['outlet']}: {news2['stories'][0]['title']}",
-            news2["stories"][0]["link"],
+            *_cite_description(news2["stories"][0]),
             "",
-            "Pictures and headlines belong to the newsrooms named in the video.",
+            "Headlines and summaries belong to the newsrooms named in the video. On-screen pictures are original channel graphics.",
             "This is not advice about your vote or your money.",
             "",
             job._tags(news2["stories"][0]["title"], "news") + " #Shorts",
