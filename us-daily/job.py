@@ -1,4 +1,4 @@
-"""Dựng một Short tin Mỹ (một câu chuyện), Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
+"""Dựng một Short tin Mỹ (một câu chuyện), thứ Tư và Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
 
 Máy nhà chạy lúc 18:00 giờ Việt Nam, tức 6:00 sáng New York vào mùa đông.
 Luôn kiểm định local trước. Cờ --dang mới mở Studio sau khi ĐẠT — đăng Công khai ngay, không lên lịch.
@@ -74,7 +74,7 @@ def _tags(text: str, kind: str) -> str:
         picked.append("#USFinance")
     else:
         picked = ["#USNews", "#NewsBriefing"]
-        if any(item in words for item in ("congress", "chamber")):
+        if any(item in words for item in ("congress", "chamber", "house", "senate")):
             picked.append("#Congress")
         if "midterm" in words:
             picked.append("#Midterms")
@@ -191,7 +191,7 @@ def main() -> int:
     done = folder / "da-dang.txt"
     posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
     needed = {"short-tin.mp4"}
-    if when.weekday() == 6:
+    if when.weekday() in {2, 6}:
         needed.add("dai-tuan.mp4")
     if needed <= posted_before:
         print(f"Ngày {day} đã đăng đủ. Không dựng lại.")
@@ -209,7 +209,7 @@ def main() -> int:
                 print(f"Kiểm định chưa đạt (lần {attempt}). Dựng lại Short...")
                 time.sleep(20 * attempt)
             code = _run("lam_short.py", day)
-            if when.weekday() == 6:
+            if when.weekday() in {2, 6}:
                 long_code = _run("lam_dai.py", day)
                 code = code or long_code
             with log.open("a", encoding="utf-8") as handle:
@@ -262,11 +262,13 @@ def main() -> int:
     posted = (folder / "da-dang.txt").read_text(encoding="utf-8").splitlines() if (folder / "da-dang.txt").exists() else []
     if (folder / "dai-tuan.mp4").exists():
         needed.add("dai-tuan.mp4")
+    if (folder / "short-tin-2.mp4").exists() or "short-tin-2.mp4" in posted:
+        needed.add("short-tin-2.mp4")
     ok = code == 0 and needed <= set(posted)
     if "dai-tuan.mp4" in needed:
         detail = "Đã đăng công khai Short tin và video dài tuần." if ok else f"Đăng được: {', '.join(posted) or 'chưa có'}."
     else:
-        detail = "Đã đăng công khai ngay 1 Short tin." if ok else f"Chỉ đăng được {len(posted)} video."
+        detail = f"Đã đăng công khai ngay {len(posted)} Short tin." if ok else f"Chỉ đăng được {len(posted)} video."
     _report(folder, when, ok, detail + "\n\n" + verdict)
     _clean_posted(folder)
     return code
@@ -285,6 +287,8 @@ def _clean_posted(folder: Path) -> None:
     needed = {"short-tin.mp4"}
     if (folder / "dai-tuan.mp4").exists() or "dai-tuan.mp4" in posted:
         needed.add("dai-tuan.mp4")
+    if (folder / "short-tin-2.mp4").exists() or "short-tin-2.mp4" in posted:
+        needed.add("short-tin-2.mp4")
     if needed <= posted:
         for leftover in [*folder.glob("*.mp4"), *folder.glob("*.mp3"), *folder.glob("*.wav"), *folder.glob("*.jpg")]:
             leftover.unlink()

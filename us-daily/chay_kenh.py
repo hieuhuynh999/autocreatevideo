@@ -1,0 +1,50 @@
+"""Chạy tương tác kênh không mở cửa sổ console: đo kênh, trả lời bình luận, cập nhật playlist.
+
+    pythonw.exe us-daily/chay_kenh.py
+    pythonw.exe us-daily/chay_kenh.py --mail
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOGS = ROOT / "output" / "us-daily" / "nhat-ky"
+
+
+def _run(python: Path, script: str, extra: list[str], log) -> int:
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1")
+    proc = subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / script), *extra],
+        cwd=ROOT,
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    log.write(f"\n{script} exit={proc.returncode}\n")
+    return proc.returncode
+
+
+def main() -> int:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    python = Path(sys.executable)
+    if python.name.lower() == "pythonw.exe":
+        python = python.with_name("python.exe")
+    mail = ["--mail"] if "--mail" in sys.argv[1:] else []
+    log_path = LOGS / f"kenh-{datetime.now().strftime('%Y-%m-%d_%H%M')}.log"
+    code = 0
+    with log_path.open("w", encoding="utf-8", errors="replace") as handle:
+        code |= _run(python, "phan_tich_kenh.py", mail, handle)
+        code |= _run(python, "tuong_tac.py", [], handle)
+        code |= _run(python, "playlist.py", [], handle)
+        handle.write(f"\nexit={code}\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

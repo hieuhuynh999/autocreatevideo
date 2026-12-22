@@ -18,8 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "us-daily"
 NY = ZoneInfo("America/New_York")
 CHANNEL = "https://www.youtube.com/@AMERICANDATADAILY/shorts"
-YPP_SUBS = 1000
-YPP_SHORTS = 10_000_000
+YPP_SUBS = 500
+YPP_SHORTS = 3_000_000
+ADS_SUBS = 1000
+ADS_SHORTS = 10_000_000
 
 
 def _kind(title: str) -> str:
@@ -76,6 +78,8 @@ def collect() -> dict:
         "top": sorted(rows, key=lambda row: -row["views"])[:8],
         "ypp_subs_pct": round(100 * (subs or 0) / YPP_SUBS, 2),
         "ypp_views_pct": round(100 * sum(views) / YPP_SHORTS, 3),
+        "ads_subs_pct": round(100 * (subs or 0) / ADS_SUBS, 2),
+        "ads_views_pct": round(100 * sum(views) / ADS_SHORTS, 3),
         "rows": rows,
     }
     return report
@@ -91,8 +95,11 @@ def render(report: dict) -> str:
         f"Like: {report['likes']}  Comment: {report['comments']}",
         f"Tin: {report['tin_views']} view, trung vị {report['tin_median']}",
         f"Tiền: {report['tien_views']} view, trung vị {report['tien_median']}",
-        f"YPP subscriber: {report['ypp_subs_pct']}% của 1.000",
-        f"YPP Shorts view: {report['ypp_views_pct']}% của 10.000.000",
+        f"YPP mở rộng subscriber: {report['ypp_subs_pct']}% của 500",
+        f"YPP mở rộng Shorts view công khai: {report['ypp_views_pct']}% của 3.000.000",
+        f"YPP quảng cáo subscriber: {report.get('ads_subs_pct', 0)}% của 1.000",
+        f"YPP quảng cáo Shorts view công khai: {report.get('ads_views_pct', 0)}% của 10.000.000",
+        "View công khai chưa phải view Shorts đủ điều kiện trên trang Kiếm tiền.",
         "",
         "Top Short:",
     ]
@@ -100,7 +107,8 @@ def render(report: dict) -> str:
         lines.append(f"- {row['views']}  {row['title']}")
     lines += [
         "",
-        "Hướng đang chạy: 1 Short tin/ngày (một câu chuyện) + video dài Chủ nhật.",
+        "Hướng đang chạy: 2 Short tin/ngày (mỗi Short một câu chuyện) + video dài thứ Tư và Chủ nhật.",
+        "Tự động: 18:00 đăng video, 20:00 trả lời bình luận và cập nhật playlist, Chủ nhật 21:00 review + mail.",
         "Video cũ giữ lại vì view vẫn tính vào 90 ngày. Chỉ ẩn bản đăng trùng gần như không ai xem.",
     ]
     if (report["tin_median"] or 0) < 50:

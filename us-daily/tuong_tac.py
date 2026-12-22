@@ -1,0 +1,156 @@
+"""Trả lời bình luận chưa phản hồi trên kênh AMERICAN DATA DAILY.
+
+Chỉ trả lời trên video của kênh. Không in mật khẩu. Không bịa dữ kiện.
+
+    python us-daily/tuong_tac.py
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mo_studio
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "output" / "us-daily"
+SHOT = OUT / "studio-comments.jpg"
+LOG = OUT / "binh-luan.json"
+INBOX = f"{mo_studio.STUDIO}/comments/inbox"
+CHANNEL = "@AMERICANDATADAILY"
+
+
+def _story(title: str) -> str:
+    text = re.sub(r"\s*\|\s*[A-Z][a-z]{2}\s+\d+.*$", "", title or "")
+    text = text.replace("#Shorts", "").strip(" |")
+    return text[:90] or "today's U.S. story"
+
+
+def _reply_for(comment: str, title: str) -> str:
+    story = _story(title)
+    lower = comment.lower()
+    if any(word in lower for word in ("congrat", "thank", "thanks", "good job", "well done")):
+        return f"Thanks for watching. This Short is about {story}."
+    if "?" in comment:
+        return f"This Short follows the newsrooms named in the description. The story is {story}."
+    return f"Thanks for the note. This Short covers {story}."
+
+
+def _cards(page) -> list[dict]:
+    return page.evaluate(
+        """() => {
+          const threads = [...document.querySelectorAll('ytcp-comment-thread')];
+          return threads.map(thread => {
+            const text = thread.innerText || '';
+            const lines = text.split('\\n').map(s => s.trim()).filter(Boolean);
+            const author = (lines.find(line => line.startsWith('@')) || '').split(' ')[0];
+            const replyCount = /([0-9]+) phản hồi/.exec(text);
+            const title = lines.length ? lines[lines.length - 1] : '';
+            const comment = lines.find((line, index) => index > 0 && !line.startsWith('@') && line !== 'Phản hồi' && !line.includes('phản hồi') && line !== title) || '';
+            return {author, comment, title, replies: replyCount ? Number(replyCount[1]) : 0, raw: text.slice(0, 400)};
+          });
+        }"""
+    )
+
+
+def _open_reply(page, comment: str) -> bool:
+    return bool(
+        page.evaluate(
+            """(comment) => {
+              const threads = [...document.querySelectorAll('ytcp-comment-thread, ytcp-comment')];
+              const thread = threads.find(node => (node.innerText || '').includes(comment));
+              if (!thread) return false;
+              const btn = [...thread.querySelectorAll('ytcp-button, button')].find(
+                node => (node.innerText || '').trim() === 'Phản hồi'
+              );
+              if (!btn) return false;
+              btn.click();
+              return true;
+            }""",
+            comment,
+        )
+    )
+
+
+def _submit_reply(page, reply: str) -> bool:
+    box = page.locator("ytcp-commentbox#reply-dialog-id textarea, textarea#textarea").last
+    box.wait_for(state="visible", timeout=10_000)
+    box.click()
+    box.fill(reply)
+    page.wait_for_timeout(400)
+    typed = box.input_value()
+    if reply[:16] not in typed:
+        box.type(reply, delay=8)
+    return bool(
+        page.evaluate(
+            """() => {
+              const box = document.querySelector('ytcp-commentbox#reply-dialog-id');
+              if (!box) return false;
+              const buttons = [...box.querySelectorAll('ytcp-button, button')];
+              const submit = buttons.reverse().find(node => (node.innerText || '').trim() === 'Phản hồi');
+              if (!submit) return false;
+              submit.click();
+              return true;
+            }"""
+        )
+    )
+
+
+def run() -> dict:
+    OUT.mkdir(parents=True, exist_ok=True)
+    playwright, context, page = mo_studio._open_chrome()
+    replied, skipped, failed = [], [], []
+    try:
+        page.goto(mo_studio.HOME, wait_until="domcontentloaded")
+        mo_studio._wait_for_login(page)
+        page.goto(INBOX, wait_until="domcontentloaded")
+        mo_studio._wait_for_login(page)
+        page.wait_for_timeout(4000)
+        cards = _cards(page)
+        for card in cards:
+            author = card.get("author") or ""
+            comment = (card.get("comment") or "").strip()
+            title = card.get("title") or ""
+            if not comment or author.upper() == CHANNEL or card.get("replies"):
+                skipped.append(comment[:60] or author)
+                continue
+            if "http://" in comment.lower() or "https://" in comment.lower():
+                skipped.append(comment[:60])
+                continue
+            reply = _reply_for(comment, title)
+            try:
+                if not _open_reply(page, comment):
+                    failed.append(comment[:60])
+                    continue
+                page.wait_for_timeout(800)
+                if not _submit_reply(page, reply):
+                    failed.append(comment[:60])
+                    continue
+                page.wait_for_timeout(1800)
+                replied.append({"comment": comment, "reply": reply, "title": title})
+            except Exception as exc:
+                failed.append(f"{comment[:40]} ({exc.__class__.__name__})")
+            page.goto(INBOX, wait_until="domcontentloaded")
+            page.wait_for_timeout(2200)
+        page.screenshot(path=str(SHOT), full_page=True)
+    finally:
+        context.close()
+        playwright.stop()
+    result = {"replied": replied, "skipped": skipped, "failed": failed, "seen": len(replied) + len(skipped) + len(failed)}
+    LOG.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
+def main() -> int:
+    result = run()
+    print(f"Đã trả lời {len(result['replied'])} bình luận. Bỏ qua {len(result['skipped'])}. Lỗi {len(result['failed'])}.")
+    for row in result["replied"]:
+        print("-", row["comment"][:80], "=>", row["reply"])
+    return 1 if result["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

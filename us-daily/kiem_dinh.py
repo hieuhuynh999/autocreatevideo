@@ -1,4 +1,4 @@
-"""Kiểm định Short tin (và video dài Chủ nhật) trước khi mở Studio, rồi so với đối thủ.
+"""Kiểm định Short tin (và video dài thứ Tư/Chủ nhật) trước khi mở Studio, rồi so với đối thủ.
 
 Lỗi chặn (không đăng): thiếu file, khác 1080x1920, dưới 29 fps, ngoài 15–59
 giây, không có tiếng, độ to ngoài -20 đến -9 LUFS, hình đen, chữ nằm ngoài
@@ -262,7 +262,8 @@ def check(folder: Path) -> tuple[bool, str]:
         if script.exists():
             spoken = script.read_text(encoding="utf-8").lower()
             if slot == "short-tin" and not any(
-                spoken.startswith(prefix) for prefix in ("start with this", "the story u.s. outlets", "today's top u.s. story")
+                spoken.startswith(prefix)
+                for prefix in ("start with this", "the story u.s. outlets", "today's top u.s. story", "the next u.s. story")
             ):
                 bad.append("Short tin thiếu câu hook mở đầu")
             if slot == "short-tin" and "why it matters" not in spoken:
@@ -298,12 +299,15 @@ def check(folder: Path) -> tuple[bool, str]:
     required = set(REQUIRED)
     try:
         from datetime import datetime as _dt
-        if _dt.strptime(folder.name, "%Y-%m-%d").weekday() == 6:
+        if _dt.strptime(folder.name, "%Y-%m-%d").weekday() in {2, 6}:
             required.add("dai-tuan")
     except ValueError:
         pass
     if "dai-tuan" in seen:
         required.add("dai-tuan")
+    if (folder / "short-tin-2.mp4").exists() and not any(Path(item["file"]).name == "short-tin-2.mp4" for item in items):
+        lines.append("- thiếu lịch short-tin-2 [CHẶN]")
+        blocking += 1
     for slot in required:
         if slot not in seen:
             lines.append(f"- thiếu video {slot} [CHẶN]")

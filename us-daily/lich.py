@@ -12,9 +12,10 @@ from zoneinfo import ZoneInfo
 NY = ZoneInfo("America/New_York")
 START = datetime(2026, 11, 6, tzinfo=NY)
 
-# Một Short tin buổi sáng New York. Video dài Chủ nhật dùng cùng ngày.
+# Một Short tin buổi sáng New York. Video dài thứ Tư và Chủ nhật dùng cùng ngày.
 SLOTS = (
     ("short-tin", 8, 0),
+    ("short-tin-2", 12, 0),
     ("dai-tuan", 9, 0),
 )
 
