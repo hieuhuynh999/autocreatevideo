@@ -40,9 +40,13 @@ def _center(draw: ImageDraw.ImageDraw, text: str, y: int, face, fill, width: int
     return (x, y, x + tw, y + th)
 
 
-def rabbit(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0) -> None:
-    """Thỏ thầy: tai dính vào đầu, áo xanh nằm dưới cằm, nơ đỏ ở cổ."""
+def rabbit(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0, pose: str = "idle", phase: int = 0) -> None:
+    """Thỏ thầy có động tác: đứng, vẫy tay, nhảy, chỉ vào từ."""
     s = scale
+    hop = 0
+    if pose == "hop":
+        hop = -int((0, 18, 34, 18, 0, 0)[phase % 6] * s)
+    cy = cy + hop
 
     def box(x0, y0, x1, y1):
         return (cx + int(x0 * s), cy + int(y0 * s), cx + int(x1 * s), cy + int(y1 * s))
@@ -52,6 +56,18 @@ def rabbit(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0) -> N
     draw.ellipse(box(-30, -96, -16, -42), fill=PINK)
     draw.ellipse(box(16, -96, 30, -42), fill=PINK)
     draw.rounded_rectangle(box(-36, 48, 36, 108), radius=int(18 * s), fill=BLUE, outline=INK, width=3)
+    # Tay
+    if pose == "wave":
+        lift = (0, -16, -28, -16)[phase % 4]
+        draw.ellipse(box(34, 40 + lift, 78, 78 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-70, 58, -34, 92), fill=WHITE, outline=INK, width=3)
+    elif pose == "point":
+        draw.ellipse(box(30, 52, 96, 78), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-70, 58, -34, 92), fill=WHITE, outline=INK, width=3)
+    else:
+        swing = (0, 6, 0, -6)[phase % 4]
+        draw.ellipse(box(-74, 56 + swing, -36, 92 + swing), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(36, 56 - swing, 74, 92 - swing), fill=WHITE, outline=INK, width=3)
     draw.ellipse(box(-52, -48, 52, 56), fill=WHITE, outline=INK, width=4)
     draw.ellipse(box(-22, -8, -8, 8), fill=INK)
     draw.ellipse(box(8, -8, 22, 8), fill=INK)
@@ -115,15 +131,15 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int) -> None:
         draw.text((cx - 18, cy - 28), "♪", font=font(64), fill=BLUE)
 
 
-def short_frame(lesson: dict, line: str, hint: str, bounce: int = 0) -> tuple[Image.Image, list[list[int]]]:
+def short_frame(lesson: dict, line: str, hint: str, bounce: int = 0, pose: str = "idle", phase: int = 0) -> tuple[Image.Image, list[list[int]]]:
     width, height = 1080, 1920
     image = Image.new("RGB", (width, height), lesson["color"])
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((48, 250, 1032, 1460), radius=48, fill=CREAM)
     boxes = []
     boxes.append(list(_center(draw, "Bé Vui English", 280, font(54), BLUE, width)))
-    rabbit(draw, 360, 560 + bounce, 1.15)
-    icon(draw, lesson, 760, 545 + bounce)
+    rabbit(draw, 360, 560 + bounce, 1.15, pose, phase)
+    icon(draw, lesson, 760, 545 - abs(bounce))
     boxes.append(list(_center(draw, lesson["word"], 760, font(140), INK, width)))
     boxes.append(list(_center(draw, lesson["meaning"], 940, font(64), (90, 70, 80), width)))
     boxes.append(list(_center(draw, line, 1120, font(52), BLUE, width)))

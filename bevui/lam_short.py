@@ -36,8 +36,11 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
     layout = []
     for index, (speech, line, hint) in enumerate(beats, start=1):
         boxes = None
-        for frame_i, bounce in enumerate((0, -10, -16, -10, 0, 8)):
-            image, boxes = ve.short_frame(lesson, line, hint, bounce)
+        poses = ("wave", "point", "hop", "point", "wave")
+        pose = poses[(index - 1) % len(poses)]
+        for frame_i in range(12):
+            bounce = (0, -8, -16, -8, 0, 6, 0, -8, -16, -8, 0, 6)[frame_i]
+            image, boxes = ve.short_frame(lesson, line, hint, bounce, pose, frame_i)
             image.save(work / f"{index}-{frame_i}.png")
         mp3 = work / f"{index}.mp3"
         mp4 = work / f"{index}.mp4"

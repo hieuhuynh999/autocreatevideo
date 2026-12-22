@@ -43,7 +43,7 @@ def still_clip(image: Path, audio: Path, dest: Path, size: tuple[int, int]) -> N
     )
 
 
-def frames_clip(pattern: Path, audio: Path, dest: Path, size: tuple[int, int], fps: int = 6) -> None:
+def frames_clip(pattern: Path, audio: Path, dest: Path, size: tuple[int, int], fps: int = 8) -> None:
     width, height = size
     subprocess.run(
         [
