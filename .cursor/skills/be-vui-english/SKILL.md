@@ -26,13 +26,14 @@ Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No
 | Daily | `short-1.mp4` + `short-2.mp4` | One English word each, rabbit teacher, repeat-after-me |
 | Sunday | `dai-tuan.mp4` | 1280×720 recap of the week's words, at least 3 minutes |
 
-Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need large moving letters that jump, fly, or turn into a large moving picture. Before publish, watch same-niche rival Shorts and reject a pack whose letters or picture stay small or nearly still. Default job does not open Studio. The home-PC 07:00 task only builds and checks. It does not publish.
+Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need large moving letters that jump, fly, or turn into a large moving picture. Before publish, watch same-niche rival Shorts and reject a pack whose letters or picture stay small or nearly still. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. It does not publish.
 
-Automation, Vietnam time, after `bevui/dang_ky_lich.ps1` is run on the home PC:
+Automation, Vietnam time:
 
-- 07:00 daily: `chay_an.py --now` builds and local-checks.
-- 20:00 daily: `chay_kenh.py` measures the channel.
-- Sunday 21:00: `chay_tuan.py` measures and emails the review.
+- 07:00 daily: `chay_an.py --now` builds and local-checks. Home PC registers this with `bevui/dang_ky_lich.ps1`.
+- 19:00 daily: publish the day's pack with `bevui/dang.py`, Public and Made for Kids, then send the result mail. This is the posting slot for early views.
+- 22:00 daily: `chay_kenh.py` measures the channel.
+- Sunday 22:00: `chay_tuan.py` measures and emails the review.
 
 Weekly review: `python bevui/phan_tich_kenh.py --mail`.
 

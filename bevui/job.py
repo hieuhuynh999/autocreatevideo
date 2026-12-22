@@ -66,7 +66,7 @@ def main() -> int:
     if youtube.exists():
         body += ["", youtube.read_text(encoding="utf-8")]
     if args.dang:
-        body.append("Có cờ --dang nhưng lượt này không mở Studio. Đăng kênh trẻ em chỉ khi chủ kênh yêu cầu rõ.")
+        body.append("Có cờ --dang nhưng lượt dựng 07:00 không mở Studio. Đăng lúc 19:00 giờ Việt Nam bằng bevui/dang.py.")
         print(body[-1])
     subject = f"[{'OK' if passed else 'LỖI'}] Bé Vui English {day}"
     try:
