@@ -1,0 +1,92 @@
+name: kenh-hieu
+
+# GitHub chỉ chạy cron trên nhánh mặc định, nên file lịch nằm ở main.
+# Code kênh Hiếu IoT nằm riêng trên nhánh HIEU_BRANCH, không trộn với us-daily.
+
+on:
+  schedule:
+    # 19:00 Vietnam = 12:00 UTC. Dựng, kiểm định, đăng kênh Hiếu IoT.
+    - cron: "0 12 * * *"
+    # Chủ nhật 21:00 Vietnam = 14:00 UTC. Review kênh và so đối thủ.
+    - cron: "0 14 * * 0"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: dang, thu, review, or kenh
+        required: true
+        default: thu
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kenh-hieu
+  cancel-in-progress: false
+
+env:
+  HIEU_BRANCH: cursor/hieu-iot-rieng-31e7
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HIEU_BRANCH }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+      - name: Python packages
+        run: pip install -r requirements.txt
+      - name: Choose job
+        id: pick
+        env:
+          HAS_HIEU_TOKEN: ${{ secrets.HIEU_YOUTUBE_REFRESH_TOKEN != '' }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            mode="${{ inputs.job }}"
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+            mode="review"
+          else
+            mode="dang"
+          fi
+          # Secret YOUTUBE_REFRESH_TOKEN là của kênh khác. Chưa có token riêng thì chỉ dựng và gửi mail.
+          if [ "$mode" != "thu" ] && [ "$HAS_HIEU_TOKEN" != "true" ]; then
+            echo "Chưa có secret HIEU_YOUTUBE_REFRESH_TOKEN. Chuyển sang chạy thử, không đăng."
+            mode="thu"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Run Hiếu IoT job
+        env:
+          PYTHONUTF8: "1"
+          YOUTUBE_CLIENT_ID: ${{ secrets.HIEU_YOUTUBE_CLIENT_ID || secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.HIEU_YOUTUBE_CLIENT_SECRET || secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.HIEU_YOUTUBE_REFRESH_TOKEN }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+        run: python kenh-hieu/chay_cloud.py "${{ steps.pick.outputs.mode }}"
+      - name: Save published lessons
+        if: always() && steps.pick.outputs.mode == 'dang'
+        run: |
+          if git diff --quiet -- kenh-hieu/da-dang.json; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kenh-hieu/da-dang.json
+          git commit -m "Ghi bài Hiếu IoT đã đăng"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$HIEU_BRANCH" && git push origin "HEAD:$HIEU_BRANCH" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Keep dry-run pack
+        if: always() && steps.pick.outputs.mode == 'thu'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenh-hieu-thu
+          path: output/kenh-hieu/
+          if-no-files-found: warn
