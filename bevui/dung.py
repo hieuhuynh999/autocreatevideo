@@ -43,6 +43,23 @@ def still_clip(image: Path, audio: Path, dest: Path, size: tuple[int, int]) -> N
     )
 
 
+def frames_clip(pattern: Path, audio: Path, dest: Path, size: tuple[int, int], fps: int = 6) -> None:
+    width, height = size
+    subprocess.run(
+        [
+            ffmpeg(), "-y",
+            "-stream_loop", "-1", "-framerate", str(fps), "-i", str(pattern),
+            "-i", str(audio),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-vf", f"scale={width}:{height},fps=30",
+            "-c:a", "aac", "-b:a", "160k", "-shortest",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
 def concat(clips: list[Path], dest: Path) -> None:
     listing = dest.with_suffix(".txt")
     listing.write_text("".join(f"file '{clip.as_posix()}'\n" for clip in clips), encoding="utf-8")
