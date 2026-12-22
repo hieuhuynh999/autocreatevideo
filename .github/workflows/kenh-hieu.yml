@@ -1,0 +1,57 @@
+name: kenh-hieu
+
+on:
+  schedule:
+    # 19:00 Vietnam = 12:00 UTC. Dựng, kiểm định, đăng kênh Hiếu IoT.
+    - cron: "0 12 * * *"
+    # Chủ nhật 21:00 Vietnam = 14:00 UTC. Review kênh và so đối thủ.
+    - cron: "0 14 * * 0"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: dang, thu, review, or kenh
+        required: true
+        default: thu
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+      - name: Python packages
+        run: pip install -r requirements.txt
+      - name: Choose job
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+            echo "mode=review" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=dang" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run Hiếu IoT job
+        env:
+          PYTHONUTF8: "1"
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+        run: python kenh-hieu/chay_cloud.py "${{ steps.pick.outputs.mode }}"
+      - name: Keep dry-run pack
+        if: always() && steps.pick.outputs.mode == 'thu'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenh-hieu-thu
+          path: output/kenh-hieu/
+          if-no-files-found: warn
