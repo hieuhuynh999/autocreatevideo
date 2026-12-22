@@ -28,11 +28,12 @@ Built by `us-daily/lam_short.py` and `us-daily/lam_dai.py`. Verified by `us-dail
 
 Automation (Vietnam time):
 
-- 18:00 daily: `UsDailyBriefing` → `chay_an.py --now --dang` builds, local-checks, publishes.
-- 20:00 daily: `UsDailyEngage` → `chay_kenh.py` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
-- Sunday 21:00: `UsWeeklyReview` → `chay_tuan.py` does the same loop and emails the review.
-- When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`) so the same jobs can run on a Linux cloud host.
-- Home PC is primary. Do not run a heartbeat all day. `nhip.py ghi` runs 5 minutes before each job (17:55, 19:55, Sunday 20:55) and again when the local job starts. Cloud checks right after that (17:58 / 19:58 / Sunday 20:58 Vietnam). If the home heartbeat is missing or older than 12 minutes, cloud takes the slot immediately. `ca-lam.json` on branch `trang-thai` locks the slot so home and cloud do not both publish.
+- Cloud is the primary host. GitHub Actions `us-daily.yml` on `main` runs at 18:00, 20:00, and Sunday 21:00 Vietnam.
+- 18:00 daily: `chay_cloud.py dang` builds, checks, publishes.
+- 20:00 daily: `chay_cloud.py kenh` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
+- Sunday 21:00: `chay_cloud.py tuan` does the same loop and emails the review.
+- When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`).
+- Home PC scheduled tasks stay disabled so the local machine does not open jobs or pop windows. A manual local run may still claim a slot in `ca-lam.json` on branch `trang-thai`; cloud then skips that slot.
 
 Weekly review: `python us-daily/phan_tich_kenh.py --mail`. Comment replies: `python us-daily/tuong_tac.py`. Playlist: `python us-daily/playlist.py`.
 

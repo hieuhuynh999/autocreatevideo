@@ -1,9 +1,10 @@
-"""Chạy lịch kênh trên máy chủ cloud. Máy nhà không thấy ở lần kiểm tra thì chạy luôn.
+"""Chạy lịch kênh trên máy chủ cloud. Cloud là máy chính.
 
     python us-daily/chay_cloud.py dang
     python us-daily/chay_cloud.py kenh
     python us-daily/chay_cloud.py tuan
     python us-daily/chay_cloud.py cong
+    python us-daily/chay_cloud.py thu
 """
 
 from __future__ import annotations
@@ -31,21 +32,37 @@ def _run(script: str, extra: list[str]) -> int:
     return proc.returncode
 
 
-def _home_online() -> bool:
+def _dry_run() -> int:
+    sys.path.insert(0, str(ROOT / "us-daily"))
+    import youtube_api
+
+    if not youtube_api.ready():
+        print("YouTube API chưa sẵn sàng trên cloud.")
+        return 1
     try:
-        return nhip.online()
+        youtube_api.access_token()
+        print("YouTube token OK.")
     except Exception as exc:
-        print(f"Không đọc được nhịp máy nhà ({exc.__class__.__name__}). Cloud sẽ chạy.")
-        return False
+        print(f"YouTube token lỗi ({exc.__class__.__name__}).")
+        return 1
+    try:
+        nhip.read()
+        print("Đọc nhánh trạng thái OK.")
+    except Exception as exc:
+        print(f"Đọc nhánh trạng thái lỗi ({exc.__class__.__name__}).")
+        return 1
+    print("Cloud dựng video thử, không đăng.")
+    return _run("job.py", ["--now"])
 
 
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else "dang"
     force = "--force" in sys.argv[2:]
-    home = _home_online()
     if mode == "cong":
-        print("Máy nhà online. Cloud bỏ qua." if home else "Máy nhà offline. Cloud được chạy.")
+        print("Cloud là máy chính. Cloud sẽ chạy lịch kênh.")
         return 0
+    if mode == "thu":
+        return _dry_run()
     slot = SLOTS.get(mode)
     if not slot:
         print("usage: python us-daily/chay_cloud.py dang|kenh|tuan|cong")
@@ -58,13 +75,10 @@ def main() -> int:
     if owner == "nha" and not force:
         print("Máy nhà đã nhận ca này. Cloud bỏ qua.")
         return 0
-    if home and not force:
-        print("Máy nhà đang online. Cloud bỏ qua để máy nhà chạy.")
-        return 0
     if not force and not nhip.claim(slot, "cloud"):
-        print("Máy nhà đã nhận ca này. Cloud bỏ qua.")
+        print("Ca này đã có máy khác nhận. Cloud bỏ qua.")
         return 0
-    print("Không thấy máy nhà. Cloud chạy luôn.")
+    print("Cloud chạy ca kênh.")
     if mode == "dang":
         return _run("job.py", ["--now", "--dang"])
     if mode == "kenh":

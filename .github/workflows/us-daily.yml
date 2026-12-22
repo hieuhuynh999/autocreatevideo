@@ -2,16 +2,16 @@ name: us-daily
 
 on:
   schedule:
-    # 17:58 Vietnam = 10:58 UTC. Không thấy máy nhà lúc 17:55 thì cloud chạy luôn.
-    - cron: "58 10 * * *"
-    # 19:58 Vietnam = 12:58 UTC
-    - cron: "58 12 * * *"
-    # Sunday 20:58 Vietnam = 13:58 UTC
-    - cron: "58 13 * * 0"
+    # 18:00 Vietnam = 11:00 UTC. Cloud là máy chính.
+    - cron: "0 11 * * *"
+    # 20:00 Vietnam = 13:00 UTC
+    - cron: "0 13 * * *"
+    # Sunday 21:00 Vietnam = 14:00 UTC
+    - cron: "0 14 * * 0"
   workflow_dispatch:
     inputs:
       job:
-        description: dang, kenh, tuan, or cong
+        description: dang, kenh, tuan, cong, or thu
         required: true
         default: cong
 
@@ -36,9 +36,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "58 10 * * *" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 11 * * *" ]; then
             echo "mode=dang" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "58 13 * * 0" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
             echo "mode=tuan" >> "$GITHUB_OUTPUT"
           else
             echo "mode=kenh" >> "$GITHUB_OUTPUT"
@@ -54,3 +54,10 @@ jobs:
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python us-daily/chay_cloud.py "${{ steps.pick.outputs.mode }}"
+      - name: Keep dry-run pack
+        if: always() && steps.pick.outputs.mode == 'thu'
+        uses: actions/upload-artifact@v4
+        with:
+          name: us-daily-thu
+          path: output/us-daily/
+          if-no-files-found: warn
