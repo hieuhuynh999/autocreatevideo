@@ -24,6 +24,12 @@ def main() -> int:
     if python.name.lower() == "pythonw.exe":
         python = python.with_name("python.exe")
     env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1")
+    subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
+        cwd=ROOT,
+        env=env,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     log = LOGS / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}.log"
     with log.open("w", encoding="utf-8", errors="replace") as handle:
         proc = subprocess.run(

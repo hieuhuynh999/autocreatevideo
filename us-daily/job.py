@@ -231,7 +231,11 @@ def main() -> int:
     if not args.dang:
         print("Kiểm định local ĐẠT. Chưa mở YouTube Studio. Thêm --dang để đăng.")
         return 0
-    spec = importlib.util.spec_from_file_location("dang_studio", ROOT / "us-daily" / "dang_studio.py")
+    sys.path.insert(0, str(ROOT / "us-daily"))
+    import youtube_api
+
+    upload_script = "dang_api.py" if youtube_api.ready() else "dang_studio.py"
+    spec = importlib.util.spec_from_file_location("uploader", ROOT / "us-daily" / upload_script)
     uploader = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(uploader)
     failure = None

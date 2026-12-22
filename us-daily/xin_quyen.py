@@ -1,6 +1,6 @@
-"""Một lần: mở trình duyệt để bạn bấm Cho phép, rồi ghi refresh token vào .env.
+"""Một lần: cấp quyền YouTube API rồi ghi refresh token vào .env.
 
-Không đọc mật khẩu. Không in client secret hay token.
+Dùng hồ sơ Chrome của kênh. Không in client secret hay token.
 Chạy sau khi .env đã có YOUTUBE_CLIENT_ID và YOUTUBE_CLIENT_SECRET:
 
   python us-daily/xin_quyen.py
@@ -9,17 +9,27 @@ Chạy sau khi .env đã có YOUTUBE_CLIENT_ID và YOUTUBE_CLIENT_SECRET:
 from __future__ import annotations
 
 import json
+import sys
+import threading
 import urllib.parse
 import urllib.request
-import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mo_studio
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = ROOT / ".env"
 PORT = 8765
 REDIRECT = f"http://127.0.0.1:{PORT}/"
-SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+SCOPES = " ".join(
+    [
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.force-ssl",
+        "https://www.googleapis.com/auth/youtube",
+    ]
+)
 
 
 def _read(name: str) -> str:
@@ -49,12 +59,56 @@ def _write(name: str, value: str) -> None:
     ENV.write_text("\n".join(updated) + "\n", encoding="utf-8")
 
 
+def _click_if_visible(page, names: list[str]) -> bool:
+    for name in names:
+        loc = page.get_by_role("button", name=name)
+        if loc.count() and loc.first.is_visible():
+            loc.first.click(force=True)
+            return True
+        text = page.get_by_text(name, exact=True)
+        if text.count() and text.first.is_visible():
+            text.first.click(force=True)
+            return True
+    return False
+
+
+def _drive_consent(page) -> None:
+    email = _read("YOUTUBE_GOOGLE_EMAIL") or "huynhtronghieuiuh@gmail.com"
+    for _ in range(20):
+        if "127.0.0.1:8765" in page.url:
+            return
+        body = ""
+        try:
+            body = page.inner_text("body")
+        except Exception:
+            page.wait_for_timeout(800)
+            continue
+        if email in body:
+            account = page.get_by_text(email)
+            if account.count() and account.first.is_visible():
+                account.first.click(force=True)
+                page.wait_for_timeout(1200)
+                continue
+        if _click_if_visible(page, ["Continue", "Tiếp tục", "Allow", "Cho phép", "Confirm"]):
+            page.wait_for_timeout(1200)
+            continue
+        advanced = page.get_by_text("Advanced")
+        if advanced.count() and advanced.first.is_visible():
+            advanced.first.click(force=True)
+            page.wait_for_timeout(600)
+            unsafe = page.get_by_text("Go to AMERICAN DATA DAILY")
+            if unsafe.count():
+                unsafe.first.click(force=True)
+            page.wait_for_timeout(1200)
+            continue
+        page.wait_for_timeout(1000)
+
+
 def main() -> int:
     client_id = _read("YOUTUBE_CLIENT_ID")
     client_secret = _read("YOUTUBE_CLIENT_SECRET")
     if not client_id or not client_secret:
         print("Điền YOUTUBE_CLIENT_ID và YOUTUBE_CLIENT_SECRET vào .env rồi chạy lại.")
-        print("Hai mã này lấy ở Google Cloud, mục Credentials, OAuth client loại Desktop.")
         return 1
 
     holder: dict[str, str] = {}
@@ -80,18 +134,34 @@ def main() -> int:
             "client_id": client_id,
             "redirect_uri": REDIRECT,
             "response_type": "code",
-            "scope": SCOPE,
+            "scope": SCOPES,
             "access_type": "offline",
             "prompt": "consent",
         }
     )
-    webbrowser.open(f"https://accounts.google.com/o/oauth2/v2/auth?{query}")
-    print("Trình duyệt đã mở. Đăng nhập đúng Gmail của kênh và bấm Cho phép.")
     server = HTTPServer(("127.0.0.1", PORT), Handler)
-    server.handle_request()
+    thread = threading.Thread(target=server.handle_request, daemon=True)
+    thread.start()
+
+    playwright, context, page = mo_studio._open_chrome()
+    try:
+        page.goto(
+            f"https://accounts.google.com/o/oauth2/v2/auth?{query}",
+            wait_until="commit",
+            timeout=90_000,
+        )
+        page.wait_for_timeout(2500)
+        _drive_consent(page)
+        thread.join(timeout=90)
+    finally:
+        context.close()
+        playwright.stop()
+        server.server_close()
+
     if holder.get("error") or not holder.get("code"):
-        print("Google chưa cấp quyền. Nếu báo redirect_uri_mismatch, thêm địa chỉ này vào OAuth client:")
-        print(REDIRECT)
+        print("Google chưa cấp quyền. Không in mã lỗi chi tiết.")
+        if holder.get("error"):
+            print("error", holder["error"])
         return 1
     body = urllib.parse.urlencode(
         {
@@ -111,6 +181,7 @@ def main() -> int:
         return 1
     _write("YOUTUBE_REFRESH_TOKEN", refresh)
     print("Đã ghi YOUTUBE_REFRESH_TOKEN vào .env. Không copy mã này vào chat.")
+    print("scope_len", len(payload.get("scope", "")))
     return 0
 
 
