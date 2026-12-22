@@ -76,9 +76,22 @@ def main() -> int:
         return 0
     if mode == "thu":
         return _dry_run()
+    if mode == "chot":
+        try:
+            if nhip.started("dang"):
+                print("Ca đăng hôm nay đã chạy. Không cần đăng bù.")
+                return 0
+            if not nhip.start("dang", "cloud"):
+                print("Máy nhà đang giữ ca đăng. Cloud bỏ qua.")
+                return 0
+        except Exception as exc:
+            print(f"Không kiểm tra được ca đăng ({exc.__class__.__name__}).")
+            return 1
+        print("Cả ngày chưa đăng được. Cloud đăng bù.")
+        return _run("job.py", ["--now", "--dang"])
     slot = SLOTS.get(mode)
     if not slot:
-        print("usage: python us-daily/chay_cloud.py dang|kenh|tuan|cong")
+        print("usage: python us-daily/chay_cloud.py dang|kenh|tuan|chot|cong")
         return 1
     owner = ""
     try:
@@ -104,9 +117,26 @@ def main() -> int:
     print("Cloud chạy ca kênh.")
     if mode == "dang":
         return _run("job.py", ["--now", "--dang"])
+    code = 0
+    if not manual and not force:
+        code = _catch_up_dang()
     if mode == "kenh":
-        return _run("chay_kenh.py", [])
-    return _run("chay_tuan.py", [])
+        return code | _run("chay_kenh.py", ["--mail-ket-qua"])
+    return code | _run("chay_tuan.py", ["--mail-ket-qua"])
+
+
+def _catch_up_dang() -> int:
+    """Ca kênh hoặc ca tuần chạy mà ca đăng hôm nay chưa chạy thì đăng bù trước."""
+    try:
+        if nhip.started("dang"):
+            return 0
+        if not nhip.start("dang", "cloud"):
+            return 0
+    except Exception as exc:
+        print(f"Không kiểm tra được ca đăng ({exc.__class__.__name__}).")
+        return 1
+    print("Ca đăng hôm nay chưa chạy. Cloud đăng bù.")
+    return _run("job.py", ["--now", "--dang"])
 
 
 if __name__ == "__main__":

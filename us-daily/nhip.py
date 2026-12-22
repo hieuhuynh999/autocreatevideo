@@ -236,6 +236,14 @@ def start(slot: str, host: str) -> bool:
     raise RuntimeError(f"Không đánh dấu được ca {slot}.")
 
 
+def started(slot: str) -> bool:
+    """True nếu ca hôm nay đã bắt đầu, hoặc máy nhà đang giữ ca."""
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    entry = read_claim().get(slot) or {}
+    return bool(entry.get("started")) or (entry.get("host") or "").strip() == "nha"
+
+
 def _log(line: str) -> None:
     path = ROOT / "output" / "us-daily" / "nhip-task.log"
     path.parent.mkdir(parents=True, exist_ok=True)
