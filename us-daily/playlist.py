@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mo_studio
+import youtube_api
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "us-daily"
@@ -135,8 +136,70 @@ def _save(page, vid: str) -> bool:
     return result in {"already", "clicked"}
 
 
+def _playlist_ids(token: str) -> set[str]:
+    ids: set[str] = set()
+    page_token = ""
+    while True:
+        params = {"part": "snippet", "playlistId": PLAYLIST, "maxResults": 50}
+        if page_token:
+            params["pageToken"] = page_token
+        payload = youtube_api.get(token, "playlistItems", params)
+        for item in payload.get("items") or []:
+            vid = ((item.get("snippet") or {}).get("resourceId") or {}).get("videoId")
+            if vid:
+                ids.add(vid)
+        page_token = payload.get("nextPageToken") or ""
+        if not page_token:
+            break
+    return ids
+
+
+def _run_api() -> dict:
+    wanted = _wanted()
+    token = youtube_api.access_token()
+    have = _playlist_ids(token)
+    added, failed, skipped = [], [], []
+    for row in wanted:
+        vid = row.get("id") or ""
+        if not vid or vid in have:
+            skipped.append(vid)
+            continue
+        try:
+            youtube_api.post(
+                token,
+                "playlistItems",
+                {"part": "snippet"},
+                {
+                    "snippet": {
+                        "playlistId": PLAYLIST,
+                        "resourceId": {"kind": "youtube#video", "videoId": vid},
+                    }
+                },
+            )
+            added.append(vid)
+            have.add(vid)
+        except Exception:
+            failed.append(vid)
+    have = _playlist_ids(token)
+    failed = [vid for vid in failed if vid not in have]
+    added = [vid for vid in added if vid in have]
+    result = {
+        "playlist": PLAYLIST,
+        "wanted": [row.get("id") for row in wanted],
+        "added": added,
+        "skipped": skipped,
+        "failed": failed,
+        "have": sorted(have),
+        "via": "api",
+    }
+    STATE.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
 def run() -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
+    if youtube_api.ready():
+        return _run_api()
     wanted = _wanted()
     playwright, context, page = mo_studio._open_chrome()
     added, failed, skipped = [], [], []

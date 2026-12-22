@@ -31,6 +31,8 @@ Automation (Vietnam time):
 - 18:00 daily: `UsDailyBriefing` → `chay_an.py --now --dang` builds, local-checks, publishes.
 - 20:00 daily: `UsDailyEngage` → `chay_kenh.py` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
 - Sunday 21:00: `UsWeeklyReview` → `chay_tuan.py` does the same loop and emails the review.
+- When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`) so the same jobs can run on a Linux cloud host.
+- Home PC is primary. `nhip.py ghi` writes a heartbeat every 5 minutes and at the start of local jobs. Cloud (`chay_cloud.py`, 18:25 / 20:25 / Sunday 21:25 Vietnam) runs only when that heartbeat is older than 12 minutes.
 
 Weekly review: `python us-daily/phan_tich_kenh.py --mail`. Comment replies: `python us-daily/tuong_tac.py`. Playlist: `python us-daily/playlist.py`.
 

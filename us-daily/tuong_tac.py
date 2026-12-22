@@ -14,13 +14,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mo_studio
+import youtube_api
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "us-daily"
 SHOT = OUT / "studio-comments.jpg"
 LOG = OUT / "binh-luan.json"
-INBOX = f"{mo_studio.STUDIO}/comments/inbox"
 CHANNEL = "@AMERICANDATADAILY"
+CHANNEL_ID = youtube_api.CHANNEL
 
 
 def _story(title: str) -> str:
@@ -99,14 +100,77 @@ def _submit_reply(page, reply: str) -> bool:
     )
 
 
+def _run_api() -> dict:
+    token = youtube_api.access_token()
+    replied, skipped, failed = [], [], []
+    page_token = ""
+    seen = 0
+    while True:
+        params = {
+            "part": "snippet,replies",
+            "allThreadsRelatedToChannelId": CHANNEL_ID,
+            "maxResults": 50,
+            "textFormat": "plainText",
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        payload = youtube_api.get(token, "commentThreads", params)
+        for thread in payload.get("items") or []:
+            seen += 1
+            top = ((thread.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
+            comment = (top.get("textDisplay") or "").strip()
+            author_id = ((top.get("authorChannelId") or {}).get("value")) or ""
+            video_id = top.get("videoId") or (thread.get("snippet") or {}).get("videoId") or ""
+            replies = ((thread.get("replies") or {}).get("comments")) or []
+            already = any(
+                ((row.get("snippet") or {}).get("authorChannelId") or {}).get("value") == CHANNEL_ID
+                for row in replies
+            )
+            title = ""
+            if video_id:
+                try:
+                    video = youtube_api.get(token, "videos", {"part": "snippet", "id": video_id})
+                    items = video.get("items") or []
+                    title = ((items[0].get("snippet") or {}).get("title")) if items else ""
+                except Exception:
+                    title = ""
+            if not comment or author_id == CHANNEL_ID or already or (thread.get("snippet") or {}).get("totalReplyCount"):
+                skipped.append(comment[:60] or author_id)
+                continue
+            if "http://" in comment.lower() or "https://" in comment.lower():
+                skipped.append(comment[:60])
+                continue
+            reply = _reply_for(comment, title)
+            parent = ((thread.get("snippet") or {}).get("topLevelComment") or {}).get("id") or thread.get("id")
+            try:
+                youtube_api.post(
+                    token,
+                    "comments",
+                    {"part": "snippet"},
+                    {"snippet": {"parentId": parent, "textOriginal": reply}},
+                )
+                replied.append({"comment": comment, "reply": reply, "title": title})
+            except Exception as exc:
+                failed.append(f"{comment[:40]} ({exc.__class__.__name__})")
+        page_token = payload.get("nextPageToken") or ""
+        if not page_token or seen >= 100:
+            break
+    result = {"replied": replied, "skipped": skipped, "failed": failed, "seen": seen, "via": "api"}
+    LOG.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
 def run() -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
+    if youtube_api.ready():
+        return _run_api()
     playwright, context, page = mo_studio._open_chrome()
     replied, skipped, failed = [], [], []
     try:
+        inbox = f"{mo_studio.STUDIO}/comments/inbox"
         page.goto(mo_studio.HOME, wait_until="domcontentloaded")
         mo_studio._wait_for_login(page)
-        page.goto(INBOX, wait_until="domcontentloaded")
+        page.goto(inbox, wait_until="domcontentloaded")
         mo_studio._wait_for_login(page)
         page.wait_for_timeout(4000)
         cards = _cards(page)
@@ -133,7 +197,7 @@ def run() -> dict:
                 replied.append({"comment": comment, "reply": reply, "title": title})
             except Exception as exc:
                 failed.append(f"{comment[:40]} ({exc.__class__.__name__})")
-            page.goto(INBOX, wait_until="domcontentloaded")
+            page.goto(inbox, wait_until="domcontentloaded")
             page.wait_for_timeout(2200)
         page.screenshot(path=str(SHOT), full_page=True)
     finally:

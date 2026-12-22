@@ -38,6 +38,12 @@ def main() -> int:
     mail = ["--mail"] if "--mail" in sys.argv[1:] else []
     log_path = LOGS / f"kenh-{datetime.now().strftime('%Y-%m-%d_%H%M')}.log"
     code = 0
+    subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
+        cwd=ROOT,
+        env=dict(os.environ, PYTHONUTF8="1"),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     with log_path.open("w", encoding="utf-8", errors="replace") as handle:
         code |= _run(python, "phan_tich_kenh.py", mail, handle)
         code |= _run(python, "tuong_tac.py", [], handle)
