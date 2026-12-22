@@ -11,7 +11,11 @@ description: >-
 
 Reply to the user in Vietnamese. Spoken words in the videos stay English. On-screen meaning may be Vietnamese.
 
-Do not publish, upload, or hide videos unless the user explicitly asks. Keys stay in `.env` and are never printed.
+The user assigned this agent as the main manager of Bé Vui English and wants results: views, subscribers, and revenue progress. Do not narrate topics or production steps unless asked. Report mail stays on the same address already used for channel reports.
+
+Study rival kids channels for format, length, title shape, and posting rhythm. Make original videos. Do not copy their footage, songs, characters, or scripts.
+
+Publishing, hiding weak videos, playlists, and Made for Kids changes are allowed when Studio access exists. Keys stay in `.env` and are never printed. Do not buy views, subscribers, or engagement.
 
 Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No comment replies.
 
@@ -38,7 +42,7 @@ Weekly review: `python bevui/phan_tich_kenh.py --mail`.
 2. Title is bilingual, max 100 characters, names the word.
 3. Description says the video is for children and tells parents to watch along.
 4. No Veo, Pippit, or Canva watermark. No copied rival characters.
-5. Hide the 9-second duplicate uploads only when the user asks.
+5. Hide the 9-second duplicate uploads and other videos that hurt the channel once Studio access exists.
 
 ## Verify
 
