@@ -1,0 +1,136 @@
+"""Kiểm định gói Bé Vui trước khi mở Studio.
+
+    python bevui/kiem_dinh.py output/bevui/YYYY-MM-DD
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dung
+
+LUFS = (-20.0, -9.0)
+WATERMARKS = ("veo", "pippit", "canva")
+
+
+def probe(path: Path) -> dict:
+    proc = subprocess.run([dung.ffmpeg(), "-i", str(path)], capture_output=True, text=True, errors="replace")
+    text = proc.stderr
+    info = {"duration": None, "size": None, "audio": "Audio:" in text, "fps": None}
+    match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", text)
+    if match:
+        hours, minutes, seconds = match.groups()
+        info["duration"] = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    size = re.search(r"Video:.*?(\d{3,5})x(\d{3,5})", text)
+    if size:
+        info["size"] = (int(size.group(1)), int(size.group(2)))
+    fps = re.search(r"(\d+(?:\.\d+)?) fps", text)
+    info["fps"] = float(fps.group(1)) if fps else None
+    return info
+
+
+def loudness(path: Path) -> float | None:
+    proc = subprocess.run(
+        [dung.ffmpeg(), "-i", str(path), "-af", "ebur128", "-vn", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    found = re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", proc.stderr)
+    return float(found[-1]) if found else None
+
+
+def _short_errors(folder: Path, name: str) -> list[str]:
+    errors = []
+    video = folder / f"{name}.mp4"
+    meta_path = folder / f"{name}.json"
+    if not video.exists():
+        return [f"Thiếu {name}.mp4"]
+    if not meta_path.exists():
+        return [f"Thiếu {name}.json"]
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    info = probe(video)
+    if info["size"] != (1080, 1920):
+        errors.append(f"{name}: khung hình {info['size']} khác 1080x1920")
+    if not info["duration"] or not 15 <= info["duration"] <= 59:
+        errors.append(f"{name}: độ dài {info['duration']} ngoài 15–59 giây")
+    if not info["fps"] or info["fps"] < 29:
+        errors.append(f"{name}: dưới 29 fps")
+    if not info["audio"]:
+        errors.append(f"{name}: không có tiếng")
+    level = loudness(video)
+    if level is None or not LUFS[0] <= level <= LUFS[1]:
+        errors.append(f"{name}: độ to {level} ngoài -20 đến -9 LUFS")
+    title = meta.get("title") or ""
+    if not title or len(title) > 100:
+        errors.append(f"{name}: tiêu đề trống hoặc quá 100 ký tự")
+    word = meta.get("word") or ""
+    if word and word.lower() not in title.lower() and word.lower() not in (meta.get("description") or "").lower():
+        errors.append(f"{name}: tiêu đề và mô tả không nêu từ {word}")
+    if "dành cho trẻ em" not in (meta.get("description") or "").lower():
+        errors.append(f"{name}: mô tả thiếu câu dành cho trẻ em")
+    blob = f"{title} {meta.get('description', '')}".lower()
+    if any(mark in blob for mark in WATERMARKS):
+        errors.append(f"{name}: tiêu đề hoặc mô tả còn tên công cụ làm video")
+    for beat in meta.get("layout") or []:
+        for box in beat.get("boxes") or []:
+            x0, y0, x1, y1 = box
+            if x0 < 40 or y0 < 230 or x1 > 1040 or y1 > 1500:
+                errors.append(f"{name}: chữ ra ngoài vùng an toàn ở nhịp {beat.get('beat')}")
+                break
+    return errors
+
+
+def _long_errors(folder: Path) -> list[str]:
+    video = folder / "dai-tuan.mp4"
+    if not video.exists():
+        return []
+    errors = []
+    meta_path = folder / "dai-tuan.json"
+    if not meta_path.exists():
+        return ["Thiếu dai-tuan.json"]
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    info = probe(video)
+    if info["size"] != (1280, 720):
+        errors.append(f"dai-tuan: khung hình {info['size']} khác 1280x720")
+    if not info["duration"] or not 180 <= info["duration"] <= 900:
+        errors.append(f"dai-tuan: độ dài {info['duration']} ngoài 180–900 giây")
+    if not info["audio"]:
+        errors.append("dai-tuan: không có tiếng")
+    level = loudness(video)
+    if level is None or not LUFS[0] <= level <= LUFS[1]:
+        errors.append(f"dai-tuan: độ to {level} ngoài -20 đến -9 LUFS")
+    if len(meta.get("title") or "") > 100:
+        errors.append("dai-tuan: tiêu đề quá 100 ký tự")
+    if "dành cho trẻ em" not in (meta.get("description") or "").lower():
+        errors.append("dai-tuan: mô tả thiếu câu dành cho trẻ em")
+    return errors
+
+
+def check(folder: Path) -> tuple[bool, str]:
+    errors = []
+    errors += _short_errors(folder, "short-1")
+    errors += _short_errors(folder, "short-2")
+    errors += _long_errors(folder)
+    if errors:
+        return False, "CHƯA ĐẠT\n" + "\n".join(f"- {item}" for item in errors)
+    extra = " Có video dài tuần." if (folder / "dai-tuan.mp4").exists() else ""
+    return True, f"ĐẠT. Hai Short Bé Vui đủ điều kiện local.{extra}"
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("usage: python bevui/kiem_dinh.py output/bevui/YYYY-MM-DD")
+        return 1
+    passed, verdict = check(Path(sys.argv[1]))
+    print(verdict)
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
