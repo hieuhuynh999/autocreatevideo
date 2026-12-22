@@ -31,14 +31,25 @@ IMAGE_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
-ISSUES = 6
+ISSUES = 10
 
 FEEDS = (
     ("NPR", "https://feeds.npr.org/1001/rss.xml"),
+    ("NPR Politics", "https://feeds.npr.org/1014/rss.xml"),
+    ("NPR World", "https://feeds.npr.org/1004/rss.xml"),
     ("NPR Business", "https://feeds.npr.org/1006/rss.xml"),
     ("New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"),
+    ("New York Times Politics", "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml"),
+    ("New York Times World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    ("New York Times U.S.", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"),
     ("New York Times Business", "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml"),
     ("PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"),
+)
+HEAT_WORDS = (
+    "trump", "biden", "congress", "senate", "election", "vote", "votes",
+    "war", "attack", "missile", "drone", "iran", "russia", "china", "chinese",
+    "israel", "ukraine", "taiwan", "hormuz", "nvidia", "chip", "chips",
+    "tariff", "tariffs", "g20", "border", "deport", "immigration",
 )
 
 UNSAFE = (
@@ -126,7 +137,7 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
     items = root.findall(".//item")
     if not items:
         items = root.findall(".//{http://www.w3.org/2005/Atom}entry")
-    for index, item in enumerate(items[:12]):
+    for index, item in enumerate(items[:20]):
         title = _text(item.find("title")) or _text(item.find("{http://www.w3.org/2005/Atom}title"))
         if title.lower().startswith("news wrap"):
             continue
@@ -231,8 +242,28 @@ def _lead(group: list[Story]) -> Story | None:
     return (explained or pictured)[0]
 
 
+def _heat(story: Story) -> int:
+    """Điểm tin nóng: chữ quyền lực, chiến sự, chip, có số. Bỏ tin lạnh và tin không an toàn."""
+    title = story.title.lower()
+    blob = f"{story.title} {story.summary}".lower()
+    if any(word in blob for word in UNSAFE):
+        return -100
+    score = 0
+    for word in HEAT_WORDS:
+        if " " in word:
+            if word in title:
+                score += 3
+        elif re.search(rf"\b{re.escape(word)}\b", title):
+            score += 3
+    if re.search(r"\d", title):
+        score += 1
+    if title.startswith(("why is ", "what is ", "how is ", "watch:")):
+        score -= 3
+    return score
+
+
 def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
-    """Lấy lần lượt PBS, New York Times, NPR để sáu vấn đề không dồn về một báo."""
+    """Lấy tin nóng trước, rồi mới xoay PBS, New York Times, NPR."""
     pool = [group for group in groups if _lead(group) is not None]
     families = ("PBS NewsHour", "New York Times", "NPR")
     chosen: list[tuple[Story, list[Story]]] = []
@@ -254,12 +285,13 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
                         (item for item in group if _family(item.outlet) == family and item.image),
                         None,
                     )
-                    if candidate is None:
+                    if candidate is None or _heat(candidate) < 0:
                         continue
                     if any(_jaccard(candidate, have) >= threshold for have, _rest in chosen):
                         continue
-                    rank = (candidate.feed, candidate.order)
-                    if best is None or rank < (best.feed, best.order):
+                    rank = (-_heat(candidate), candidate.feed, candidate.order)
+                    best_rank = (-_heat(best), best.feed, best.order) if best is not None else None
+                    if best is None or rank < best_rank:
                         best = candidate
                         best_group = group
                 if best is None or best_group is None:
@@ -893,9 +925,26 @@ def _motion_clip(
         raise RuntimeError(proc.stderr[-700:])
 
 
+def _channel_card(dest: Path) -> Path:
+    """Khung hình tự dựng cho video dài. Không dùng ảnh của tòa soạn."""
+    from PIL import Image, ImageDraw
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    image = Image.new("RGB", (1280, 720), (12, 26, 56))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 1280, 12), fill=(204, 32, 39))
+    draw.rectangle((0, 708, 1280, 720), fill=(204, 32, 39))
+    image.save(dest, quality=90)
+    return dest
+
+
 def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
     ffmpeg = _ffmpeg()
     work = folder / "anh"
+    scenes = ROOT / "us-daily" / "static" / "scenes"
+    card = scenes / "scene-washington.jpg"
+    if not card.exists():
+        card = _channel_card(work / "channel-card.jpg")
     total = len(used)
     intro_card = dict(used[0])
     intro_card["outlet"] = "U.S. briefing"
@@ -917,7 +966,17 @@ def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
         captions = work / f"{name}.ass"
         video = work / f"{name}.mp4"
         _write_captions(captions, timed[name], item["outlet"], index, total, _media_duration(ffmpeg, work / f"{name}.mp3"))
-        _motion_clip(ffmpeg, Path(item["image"]), work / f"{name}.mp3", captions, video, slide)
+        picture = card
+        blob = f"{item.get('title', '')} {item.get('summary', '')}".lower()
+        for words, filename in (
+            (("chip", "chips", "nvidia", "semiconductor"), "scene-chips.jpg"),
+            (("iran", "hormuz", "kuwait", "tehran"), "scene-iran.jpg"),
+            (("china", "chinese", "tariff", "tariffs", "trade"), "scene-trade.jpg"),
+        ):
+            if any(word in blob for word in words) and (scenes / filename).exists():
+                picture = scenes / filename
+                break
+        _motion_clip(ffmpeg, picture, work / f"{name}.mp3", captions, video, slide)
         pieces.append(video)
     listing = work / "list.txt"
     listing.write_text("".join(f"file '{piece.as_posix()}'\n" for piece in pieces), encoding="utf-8")

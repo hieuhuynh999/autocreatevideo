@@ -14,6 +14,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nhip
+
 ROOT = Path(__file__).resolve().parents[1]
 LOGS = ROOT / "output" / "us-daily" / "nhat-ky"
 
@@ -24,6 +27,10 @@ def main() -> int:
     if python.name.lower() == "pythonw.exe":
         python = python.with_name("python.exe")
     env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1")
+    host = os.environ.get("US_DAILY_HOST", "nha")
+    if not nhip.claim("dang", host):
+        print("Ca đăng hôm nay đã có máy khác nhận.")
+        return 0
     subprocess.run(
         [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
         cwd=ROOT,
@@ -41,6 +48,12 @@ def main() -> int:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         handle.write(f"\nexit={proc.returncode}\n")
+    subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
+        cwd=ROOT,
+        env=env,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     return proc.returncode
 
 

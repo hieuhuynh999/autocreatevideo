@@ -21,11 +21,13 @@ Adapted for this channel from public short-form craft:
 
 ## News Short structure
 
-1. **Rank stories first.** Score by: two outlets, hot words (election, war, Fed, storm…), digits in title, clarity. Make two separate Shorts from the top two stories when the second is still hot. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers with no hot word.
-2. **Hook (spoken + on screen).** One line, ≤12 words on screen. Patterns allowed: "Start with this: {lead}." / "The story U.S. outlets are chasing: {lead}." / "Today's top U.S. story: {lead}."
-3. **Re-hook.** One sentence: why the lead story hits votes, markets, safety, or paychecks. No new invented facts.
+1. **Rank stories first.** Score by: two outlets, proven channel winners (Trump, China, chips, Iran, war, Congress), digits in title, clarity. Make two separate Shorts from the top two different stories when the second is still hot. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers and generic labor stories when a power story is available.
+2. **Hook (spoken + on screen).** Speak "According to {outlet}: {headline}." On screen, show the headline in ≤12 words.
+3. **Re-hook.** Speak the outlet RSS summary, attributed. Do not add a channel "why it matters" line.
 4. **One story only.** Headline + summary + outlet. No second or third story in the same Short.
-5. **Close.** "That's today's top U.S. story. Follow for tomorrow." + not-advice line.
+5. **Cite.** Keep "That is {outlet}, {author}." Description lists the original link, and the second outlet if present. Do not use newsroom photos.
+6. **Close.** "That's today's top U.S. story. Follow for tomorrow." + not-advice line.
+7. **Source lock.** Spoken facts and the YouTube title stay on the outlet headline and RSS summary. Do not rewrite the headline.
 
 Trim order when over 58s: shorten the brief → never drop hook/re-hook.
 

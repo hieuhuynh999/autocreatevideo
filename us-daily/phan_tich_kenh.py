@@ -110,6 +110,13 @@ def render(report: dict) -> str:
         "Hướng đang chạy: 2 Short tin/ngày (mỗi Short một câu chuyện) + video dài thứ Tư và Chủ nhật.",
         "Tự động: 18:00 đăng video, 20:00 trả lời bình luận và cập nhật playlist, Chủ nhật 21:00 review + mail.",
         "Video cũ giữ lại vì view vẫn tính vào 90 ngày. Chỉ ẩn bản đăng trùng gần như không ai xem.",
+        "",
+        "Mốc 30 ngày từ 22/12/2026 đến 21/01/2027:",
+        f"- Subscriber: {report['subs']} / 40",
+        f"- View Shorts: {report['views']} / 32134",
+        "- Ít nhất 3 Short mới trên 500 view",
+        "- Trung vị Short tin mới từ 120 view",
+        "Mốc này chưa phải ngưỡng bật kiếm tiền.",
     ]
     if (report["tin_median"] or 0) < 50:
         lines.append("Cảnh báo: trung vị tin dưới 50. Cần siết chủ đề nóng hơn hoặc tiêu đề.")
