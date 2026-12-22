@@ -28,6 +28,15 @@ def _run(script: str, day: str) -> int:
     return proc.returncode
 
 
+PUBLISHED_DAY = ROOT / "kenh-hieu" / "ngay-dang.txt"
+
+
+def _published_day() -> str:
+    if not PUBLISHED_DAY.exists():
+        return ""
+    return PUBLISHED_DAY.read_text(encoding="utf-8").strip()
+
+
 def _mail(subject: str, body: str, attach: Path | None = None) -> None:
     sys.path.insert(0, str(ROOT / "kenh-hieu"))
     try:
@@ -42,9 +51,14 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dang", action="store_true")
     parser.add_argument("--day", default="")
+    parser.add_argument("--lai", action="store_true", help="đăng lại dù hôm nay đã đăng")
     args = parser.parse_args()
     day = args.day or datetime.now(VN).strftime("%Y-%m-%d")
     folder = OUT / day
+    # Lượt cron dự phòng không đăng lại khi hôm nay đã đăng xong.
+    if args.dang and _published_day() == day and "--lai" not in sys.argv:
+        print(f"Ngày {day} đã đăng lên kênh Hiếu IoT. Không đăng lại.")
+        return 0
     sys.path.insert(0, str(ROOT / "kenh-hieu"))
     import noi_dung
 
@@ -104,6 +118,7 @@ def main() -> int:
         )
         return 1
     if code == 0:
+        PUBLISHED_DAY.write_text(day + "\n", encoding="utf-8")
         _mail("Hiếu IoT: đã đăng video hôm nay", f"{titles}\n\nĐã đăng công khai lên kênh Hiếu Huỳnh Trọng.\n\n{verdict}", folder / "dai-iot.jpg")
     else:
         _mail("Hiếu IoT: đăng YouTube chưa xong", f"{titles}\n\nTrình đăng trả mã {code}. Kiểm tra log GitHub Actions.\n\n{verdict}")
