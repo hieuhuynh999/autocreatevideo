@@ -81,10 +81,14 @@ def today() -> date:
     return datetime.now(VN).date()
 
 
-def speak_beats(lesson: dict) -> tuple[tuple[str, str, str], ...]:
-    """Lời đọc tiếng Anh. Nghĩa tiếng Việt chỉ hiện trên màn hình."""
+def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
+    """Mỗi nhịp: lời đọc, chữ trên màn hình, gợi ý, ngôn ngữ đọc.
+
+    Tiếng Việt phải đọc bằng giọng Việt. Không đưa chữ Việt vào giọng Anh.
+    """
     word = lesson["word"]
     slug = lesson["slug"]
+    meaning = lesson["meaning"]
     if slug in {"hello", "bye", "please", "thankyou"}:
         show = f"{word}!"
     elif slug in {"red", "blue", "yellow", "green"}:
@@ -97,12 +101,13 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str], ...]:
         article = "an" if word[:1].lower() in "aeiou" else "a"
         show = f"This is {article} {word.lower()}."
     return (
-        (f"Look! {word}!", word, "Nhìn này"),
-        (show, word, lesson["meaning"]),
-        (f"{word}. {word}. {word}.", word, "Nhắc lại ba lần"),
-        (lesson["sentence"], lesson["sentence"], "Câu của bé"),
-        (f"Say {word}!", word, "Bé nói theo nhé"),
-        ("Great job! Bye bye!", word, "Giỏi quá"),
+        (f"Look! {word}!", word, "Nhìn này", "en"),
+        (show, word, meaning, "en"),
+        (f"{meaning}.", meaning, "Nghĩa tiếng Việt", "vi"),
+        (f"{word}. {word}. {word}.", word, "Nhắc lại ba lần", "en"),
+        (lesson["sentence"], lesson["sentence"], "Câu của bé", "en"),
+        (f"Say {word}!", word, "Bé nói theo nhé", "en"),
+        ("Giỏi quá!", word, "Giỏi quá", "vi"),
     )
 
 

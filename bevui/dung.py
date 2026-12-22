@@ -7,7 +7,9 @@ import subprocess
 from pathlib import Path
 
 VOICE = "en-US-JennyNeural"
+VOICE_VI = "vi-VN-HoaiMyNeural"
 RATE = "-18%"
+RATE_VI = "-8%"
 
 
 def ffmpeg() -> str:
@@ -16,14 +18,25 @@ def ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-async def _speak(text: str, dest: Path) -> None:
+async def _speak(text: str, dest: Path, lang: str = "en") -> None:
     import edge_tts
 
-    await edge_tts.Communicate(text, VOICE, rate=RATE).save(str(dest))
+    voice = VOICE_VI if lang == "vi" else VOICE
+    rate = RATE_VI if lang == "vi" else RATE
+    last: Exception | None = None
+    for attempt in range(6):
+        try:
+            await edge_tts.Communicate(text, voice, rate=rate).save(str(dest))
+            if dest.exists() and dest.stat().st_size > 500:
+                return
+        except Exception as exc:
+            last = exc
+            await asyncio.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"Không đọc được câu: {text}") from last
 
 
-def speak(text: str, dest: Path) -> None:
-    asyncio.run(_speak(text, dest))
+def speak(text: str, dest: Path, lang: str = "en") -> None:
+    asyncio.run(_speak(text, dest, lang))
 
 
 def still_clip(image: Path, audio: Path, dest: Path, size: tuple[int, int]) -> None:

@@ -28,14 +28,14 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
     beats = giao_an.speak_beats(lesson)
     clips = []
     layout = []
-    for index, (speech, line, hint) in enumerate(beats, start=1):
+    for index, (speech, line, hint, lang) in enumerate(beats, start=1):
         boxes = None
         for frame_i in range(16):
             image, boxes = ve.short_frame(lesson, line, hint, 0, "idle", frame_i, index)
             image.save(work / f"{index}-{frame_i}.png")
         mp3 = work / f"{index}.mp3"
         mp4 = work / f"{index}.mp4"
-        dung.speak(speech, mp3)
+        dung.speak(speech, mp3, lang)
         dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=10)
         clips.append(mp4)
         layout.append({"beat": index, "boxes": boxes, "line": line})

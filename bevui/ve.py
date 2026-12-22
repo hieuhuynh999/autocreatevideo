@@ -190,14 +190,14 @@ def short_frame(
     image = Image.new("RGB", (width, height), lesson["color"])
     draw = ImageDraw.Draw(image)
     _sky(draw, lesson["color"], phase)
-    poses = {1: "wave", 2: "point", 3: "hop", 4: "hold", 5: "point", 6: "wave"}
+    poses = {1: "wave", 2: "point", 3: "point", 4: "hop", 5: "hold", 6: "point", 7: "wave"}
     pose = poses.get(beat, pose)
     walk = int(math.sin(phase / 3) * 16)
     rabbit(draw, 340 + walk, 640, 1.55, pose, phase, talking=True)
     enter = min(phase, 8)
     icon_x = 820 - (8 - enter) * 18
     icon_y = 620 - abs(int(math.sin(phase / 2) * 18)) + bounce
-    if beat == 4:
+    if beat == 5:
         icon_x = 560 + walk
         icon_y = 760
     icon(draw, lesson, icon_x, icon_y)

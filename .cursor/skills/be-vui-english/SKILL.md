@@ -38,7 +38,7 @@ Weekly review: `python bevui/phan_tich_kenh.py --mail`.
 
 ## Write rules
 
-1. One word per Short. Big English word, Vietnamese meaning, child repeats three times.
+1. One word per Short. Big English word, Vietnamese meaning, child repeats three times. Speak English with the English voice and Vietnamese with `vi-VN-HoaiMyNeural`. Never read Vietnamese text with the English voice.
 2. Title is bilingual, max 100 characters, names the word.
 3. Description says the video is for children and tells parents to watch along.
 4. No Veo, Pippit, or Canva watermark. No copied rival characters.
