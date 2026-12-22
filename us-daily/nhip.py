@@ -31,6 +31,13 @@ def _token() -> str:
         value = os.environ.get(name, "").strip()
         if value:
             return value
+    env_path = ROOT / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("GH_TOKEN="):
+                value = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if value:
+                    return value
     if GH.exists():
         proc = subprocess.run([str(GH), "auth", "token"], capture_output=True, text=True)
         if proc.returncode == 0:
@@ -133,7 +140,7 @@ def write() -> dict:
         payload,
     )
     if put_code not in {200, 201}:
-        raise RuntimeError("Không ghi được nhịp máy nhà.")
+        raise RuntimeError(f"Không ghi được nhịp máy nhà ({put_code}, token={'có' if _token() else 'không'}).")
     local = ROOT / "output" / "us-daily" / "nhip-nha.json"
     local.parent.mkdir(parents=True, exist_ok=True)
     local.write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -144,13 +151,13 @@ def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "xem"
     if cmd == "ghi":
         body = write()
-        print(f"Đã ghi nhịp máy nhà lúc {body['at']}.")
+        print(f"Wrote home heartbeat at {body['at']}.")
         return 0
     data = read()
     is_online = online()
-    print(f"Máy nhà {'online' if is_online else 'offline'}.")
+    print("Home PC online." if is_online else "Home PC offline.")
     if data.get("at"):
-        print(f"Nhịp gần nhất: {data['at']}")
+        print(f"Last heartbeat: {data['at']}")
     return 0 if data else 1
 
 
