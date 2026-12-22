@@ -21,7 +21,7 @@ Adapted for this channel from public short-form craft:
 
 ## News Short structure
 
-1. **Rank stories first.** Score by: two outlets, hot words (election, war, Fed, storm…), digits in title, clarity. Use only the highest score. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers with no hot word.
+1. **Rank stories first.** Score by: two outlets, hot words (election, war, Fed, storm…), digits in title, clarity. Make two separate Shorts from the top two stories when the second is still hot. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers with no hot word.
 2. **Hook (spoken + on screen).** One line, ≤12 words on screen. Patterns allowed: "Start with this: {lead}." / "The story U.S. outlets are chasing: {lead}." / "Today's top U.S. story: {lead}."
 3. **Re-hook.** One sentence: why the lead story hits votes, markets, safety, or paychecks. No new invented facts.
 4. **One story only.** Headline + summary + outlet. No second or third story in the same Short.

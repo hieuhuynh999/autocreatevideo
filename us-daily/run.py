@@ -41,6 +41,10 @@ FEEDS = (
     ("PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"),
 )
 
+UNSAFE = (
+    "rape", "raped", "sexual assault", "molest", "child abuse", "abusing her children",
+    "abused her children", "child sexual",
+)
 STOP = {
     "the", "a", "an", "of", "to", "and", "in", "on", "for", "as", "at", "by",
     "from", "with", "after", "over", "into", "its", "it", "is", "are", "was",
@@ -272,9 +276,9 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
 
     take(0.22, 2)
     if len(chosen) < ISSUES:
-        take(0.22, 3)
-    if len(chosen) < 4:
-        take(0.5, 3)
+        take(0.22, 4)
+    if len(chosen) < ISSUES:
+        take(0.5, 6)
     return chosen
 
 
@@ -361,9 +365,20 @@ def news_script(when: datetime, groups: list[list[Story]], folder: Path) -> tupl
     pictures.mkdir(parents=True, exist_ok=True)
     chosen = _pick(groups)
     ready: list[dict] = []
-    for lead, others in chosen:
+    tried: set[str] = set()
+    while len(ready) < ISSUES and chosen:
+        lead, others = chosen.pop(0)
+        if lead.link in tried:
+            continue
+        tried.add(lead.link)
+        blob = f"{lead.title} {lead.summary}".lower()
         dest = pictures / f"{len(ready):02d}.img"
-        if not _save_image(lead.image, dest):
+        if any(word in blob for word in UNSAFE) or not _save_image(lead.image, dest):
+            leftover = [group for group in groups if all(item.link not in tried for item in group)]
+            extra = _pick(leftover)
+            for pair in extra:
+                if pair[0].link not in tried:
+                    chosen.append(pair)
             continue
         different = [item for item in others if _family(item.outlet) != _family(lead.outlet)]
         outlets = [_family(lead.outlet)]
@@ -381,6 +396,7 @@ def news_script(when: datetime, groups: list[list[Story]], folder: Path) -> tupl
                 "outlet": _family(lead.outlet),
                 "author": lead.author,
                 "spoken": "",
+                "summary": lead.summary,
                 "others": [
                     {"outlet": _family(item.outlet), "title": item.title, "link": item.link}
                     for item in different[:1]

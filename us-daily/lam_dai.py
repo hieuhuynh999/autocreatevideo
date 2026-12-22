@@ -1,4 +1,4 @@
-"""Dựng video dài 1280x720 cho Chủ nhật: các tin Mỹ nổi bật trong ngày/tuần.
+"""Dựng video dài 1280x720 cho thứ Tư và Chủ nhật: các tin Mỹ nổi bật trong ngày/tuần.
 
 Mục tiêu giờ xem để tiến tới 4.000 giờ. Không cắt thành Short.
 
@@ -31,25 +31,76 @@ def _load(name: str):
     return module
 
 
+def _article_excerpt(url: str, limit: int = 70) -> str:
+    """Lấy thêm câu từ đúng trang báo RSS đã chọn. Không bịa."""
+    if not url:
+        return ""
+    import re
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 us-daily/1.0"
+            },
+        )
+        html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+    except Exception:
+        return ""
+    text = re.sub(r"(?is)<script[^>]*>.*?</script>", " ", html)
+    text = re.sub(r"(?is)<style[^>]*>.*?</style>", " ", text)
+    paras = re.findall(r"(?is)<p[^>]*>(.*?)</p>", text)
+    clean = []
+    for para in paras:
+        line = re.sub(r"<[^>]+>", " ", para)
+        line = re.sub(r"\s+", " ", line).strip()
+        if len(line.split()) < 12:
+            continue
+        if any(skip in line.lower() for skip in ("subscribe", "newsletter", "cookie", "sign up", "all rights reserved", "read more")):
+            continue
+        clean.append(line)
+        if sum(len(item.split()) for item in clean) >= limit:
+            break
+    words = " ".join(clean).split()
+    if len(words) < 20:
+        return ""
+    excerpt = " ".join(words[:limit]).rstrip(",;:")
+    if excerpt[-1:] not in ".!?":
+        excerpt += "."
+    return excerpt
+
+
 def _longer_spoken(item: dict) -> str:
-    """Kéo lời mỗi tin để video dài đủ vài phút, vẫn chỉ dùng chữ đã có nguồn."""
+    """Kéo lời mỗi tin bằng đúng chữ báo đã đăng. Không thêm dữ kiện mới."""
     spoken = " ".join((item.get("spoken") or "").split())
     title = (item.get("title") or "").rstrip(".")
     outlet = item.get("outlet") or "the newsroom"
+    excerpt = _article_excerpt(item.get("link") or "", 90)
     others = item.get("others") or []
-    extra = [
-        f"Stay with the facts from {outlet}.",
-        f"The headline is the claim: {title}.",
-        "The next lines are what that newsroom reported, not a guess from this channel.",
-    ]
+    if not excerpt:
+        for other in others:
+            excerpt = _article_excerpt(other.get("link") or "", 90)
+            if excerpt:
+                excerpt = f"{other.get('outlet', 'Another newsroom')} reported: {excerpt}"
+                break
+    parts = [spoken]
+    if excerpt and excerpt.lower() not in spoken.lower():
+        parts.append(excerpt)
+    elif item.get("summary"):
+        extra = " ".join((item.get("summary") or "").split())
+        spoken_now = " ".join(parts).lower()
+        head = " ".join(extra.split()[:10]).lower()
+        if extra and head not in spoken_now and extra.lower() not in spoken_now and len(extra.split()) >= 12:
+            parts.append(extra if extra[-1:] in ".!?" else extra + ".")
     if others:
-        extra.append(f"{others[0].get('outlet', 'Another newsroom')} also carried a related report: {others[0].get('title', '').rstrip('.')}.")
-    elif item.get("confirmed"):
-        extra.append("More than one major newsroom is on this story.")
-    else:
-        extra.append("This video does not invent a second source.")
-    extra.append(f"That is {outlet} on {title}.")
-    return " ".join(part for part in (spoken, *extra) if part)
+        parts.append(
+            f"{others[0].get('outlet', 'Another newsroom')} also reported: {others[0].get('title', '').rstrip('.')}."
+        )
+    credit = f"That is {outlet}."
+    if credit.lower() not in " ".join(parts).lower():
+        parts.append(credit)
+    return " ".join(part for part in parts if part)
 
 
 def _loudnorm(path: Path) -> None:
@@ -80,11 +131,11 @@ def build(when: datetime, folder: Path) -> dict:
     groups, _errors = run._load_news()
     _text, ready = run.news_script(when, groups, folder)
     lam_short = _load("lam_short")
-    ranked = sorted(ready, key=lam_short._story_score, reverse=True)
+    ranked = sorted((item for item in ready if not lam_short._unsafe(item)), key=lam_short._story_score, reverse=True)
     used = [
         item for item in ranked
         if not item["title"].lower().startswith(lam_short.COLD_STARTS)
-        or any(word in item["title"].lower() for word in lam_short.HOT_WORDS)
+        or lam_short._mentions(item["title"], lam_short.HOT_WORDS)
     ][:6]
     if len(used) < 3:
         used = ranked[:6]
@@ -99,7 +150,7 @@ def build(when: datetime, folder: Path) -> dict:
     video.replace(dest)
     _loudnorm(dest)
     lead = used[0]["title"]
-    title = job._title(f"This week in U.S. news: {lead}", when, 100)
+    title = job._title(lead, when, 100)
     lines = [
         title,
         "",

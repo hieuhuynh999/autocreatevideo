@@ -1,8 +1,8 @@
 ---
 name: us-news-finance-videos
 description: >-
-  Builds and checks the daily U.S. news Short (one story) and the Sunday
-  long briefing, with retention hooks and rival comparison. Use when
+  Builds and checks the daily U.S. news Short (one story) and the Wednesday
+  and Sunday long briefing, with retention hooks and rival comparison. Use when
   the user asks for a U.S. news Short, layout or safe-zone checks, rival
   Short analysis, weekly channel review, or updates to this daily pipeline.
 ---
@@ -19,14 +19,20 @@ Since 2026-12-21 the pack is built for watch time and a single niche:
 
 | Slot | File | Job |
 |---|---|---|
-| Daily news | `short-tin.mp4` | One top U.S. story, ranked and hooked |
-| Sunday long | `dai-tuan.mp4` | 1280×720 briefing, several sourced stories, for watch hours |
+| Daily news | `short-tin.mp4` + `short-tin-2.mp4` | Two separate U.S. stories, ranked and hooked |
+| Wed + Sun long | `dai-tuan.mp4` | 1280×720 briefing, several sourced stories, for watch hours |
 
 Daily IRS/calendar money Shorts are stopped. After local `ĐẠT`, Studio publishes **Public immediately** (no schedule). Keep old videos: their public views still count toward YPP. Hide only near-zero duplicate reuploads (`us-daily/an_trung.py`).
 
 Built by `us-daily/lam_short.py` and `us-daily/lam_dai.py`. Verified by `us-daily/kiem_dinh.py`. Do **not** cut Shorts out of a 1280×720 long video.
 
-Weekly review: `python us-daily/phan_tich_kenh.py --mail`.
+Automation (Vietnam time):
+
+- 18:00 daily: `UsDailyBriefing` → `chay_an.py --now --dang` builds, local-checks, publishes.
+- 20:00 daily: `UsDailyEngage` → `chay_kenh.py` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
+- Sunday 21:00: `UsWeeklyReview` → `chay_tuan.py` does the same loop and emails the review.
+
+Weekly review: `python us-daily/phan_tich_kenh.py --mail`. Comment replies: `python us-daily/tuong_tac.py`. Playlist: `python us-daily/playlist.py`.
 
 Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The latest high-view rival snapshot is [rival-compare.md](rival-compare.md). Read both before changing scripts or layout.
 
@@ -34,7 +40,7 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 
 **News**
 
-1. Rank stories (two outlets, hot words, digits). Use only the top story.
+1. Rank stories (two outlets, hot words, digits). Make two separate Shorts from the top two stories.
 2. Hook names that story in ≤3 seconds. Big on-screen text for muted viewers.
 3. Re-hook by ~7s: why it matters (votes / markets / safety / paychecks).
 4. Tell that one story. Outlet credit stays on screen.
@@ -66,4 +72,4 @@ Read [sources.md](sources.md) before adding a tool. Defaults:
 python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD
 ```
 
-`ĐẠT` means the daily news Short is present (plus Sunday long video when that file is in the pack) and every blocking check passed. Fix named errors and run again.
+`ĐẠT` means the daily news Short is present (plus the Wednesday or Sunday long video when that file is in the pack) and every blocking check passed. Fix named errors and run again.
