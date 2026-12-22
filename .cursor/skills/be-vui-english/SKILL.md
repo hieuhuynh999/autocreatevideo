@@ -26,7 +26,7 @@ Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No
 | Daily | `short-1.mp4` + `short-2.mp4` | One English word each, rabbit teacher, repeat-after-me |
 | Sunday | `dai-tuan.mp4` | 1280×720 recap of the week's words, at least 3 minutes |
 
-Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py`. `ĐẠT` is required before any Studio step. Default job does not open Studio.
+Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need moving letters that jump, fly, or turn into the picture. Default job does not open Studio. The home-PC 07:00 task only builds and checks. It does not publish.
 
 Automation, Vietnam time, after `bevui/dang_ky_lich.ps1` is run on the home PC:
 

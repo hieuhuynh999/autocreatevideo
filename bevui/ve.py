@@ -126,9 +126,14 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int) -> None:
         draw.rectangle((cx - 5, cy - 82, cx + 5, cy - 50), fill=(90, 60, 30))
         draw.ellipse((cx + 2, cy - 88, cx + 40, cy - 58), fill=(70, 160, 70))
     elif slug in {"cat", "c"}:
-        draw.ellipse((cx - 64, cy - 40, cx + 64, cy + 64), fill=(240, 180, 90), outline=INK, width=4)
-        draw.polygon([(cx - 50, cy - 20), (cx - 70, cy - 78), (cx - 16, cy - 36)], fill=(240, 180, 90), outline=INK)
-        draw.polygon([(cx + 50, cy - 20), (cx + 70, cy - 78), (cx + 16, cy - 36)], fill=(240, 180, 90), outline=INK)
+        draw.ellipse((cx - 78, cy + 8, cx + 70, cy + 78), fill=(240, 180, 90), outline=INK, width=4)
+        draw.ellipse((cx - 58, cy - 48, cx + 58, cy + 52), fill=(240, 180, 90), outline=INK, width=4)
+        draw.polygon([(cx - 46, cy - 18), (cx - 68, cy - 86), (cx - 10, cy - 40)], fill=(240, 180, 90), outline=INK)
+        draw.polygon([(cx + 46, cy - 18), (cx + 68, cy - 86), (cx + 10, cy - 40)], fill=(240, 180, 90), outline=INK)
+        draw.ellipse((cx - 28, cy - 8, cx - 12, cy + 10), fill=INK)
+        draw.ellipse((cx + 12, cy - 8, cx + 28, cy + 10), fill=INK)
+        draw.polygon([(cx - 8, cy + 16), (cx + 8, cy + 16), (cx, cy + 28)], fill=(220, 90, 110))
+        draw.arc((cx + 48, cy + 20, cx + 108, cy + 78), 200, 40, fill=INK, width=5)
     elif slug == "dog":
         draw.ellipse((cx - 60, cy - 36, cx + 60, cy + 64), fill=(196, 140, 80), outline=INK, width=4)
         draw.ellipse((cx - 86, cy - 10, cx - 40, cy + 40), fill=(160, 100, 50))
@@ -177,6 +182,63 @@ def _sky(draw: ImageDraw.ImageDraw, color: tuple[int, int, int], phase: int) -> 
     draw.ellipse((780, 870, 1200, 1040), fill=(100, 172, 72))
 
 
+LETTER_COLORS = (
+    (220, 64, 78),
+    (46, 122, 214),
+    (232, 146, 36),
+    (36, 158, 92),
+    (146, 78, 196),
+    (214, 78, 140),
+)
+
+
+def _letter_row(draw: ImageDraw.ImageDraw, word: str, phase: int, beat: int) -> list[list[int]]:
+    """Chữ bay nhảy trên cảnh. Nhịp 3 thì chữ chụm lại rồi hóa thành hình."""
+    face = font(108)
+    widths = []
+    for char in word:
+        box = draw.textbbox((0, 0), char, font=face)
+        widths.append(max(18, box[2] - box[0]) + 6)
+    total = sum(widths)
+    x = max(70, (1080 - total) // 2)
+    boxes = []
+    morph = beat == 3
+    for index, char in enumerate(word):
+        if char == " ":
+            x += widths[index]
+            continue
+        hop = int(math.sin((phase + index * 1.7) / 1.5) * 42)
+        fly = 0
+        if beat == 1:
+            fly = max(0, 120 - max(0, phase - index) * 22)
+        y = 470 + hop - fly
+        size_face = face
+        if morph and phase >= 8:
+            pull = (phase - 7) / 8
+            x_draw = int(x + (800 - x) * pull)
+            y = int(y + (680 - y) * pull)
+            shrink = max(36, int(108 * (1 - pull * 0.7)))
+            size_face = font(shrink)
+        else:
+            x_draw = x
+        if not (morph and phase >= 14):
+            color = LETTER_COLORS[index % len(LETTER_COLORS)]
+            draw.text((x_draw, y), char, font=size_face, fill=color, stroke_width=5, stroke_fill=WHITE)
+            box = draw.textbbox((x_draw, y), char, font=size_face)
+            boxes.append([box[0], box[1], box[2], box[3]])
+        x += widths[index]
+    return boxes
+
+
+def _spark(draw: ImageDraw.ImageDraw, cx: int, cy: int, phase: int) -> None:
+    for index in range(8):
+        angle = phase / 3 + index * 0.8
+        radius = 70 + (phase % 5) * 8
+        x = cx + int(math.cos(angle) * radius)
+        y = cy + int(math.sin(angle) * radius * 0.6)
+        draw.regular_polygon((x, y, 10), 4, rotation=phase * 8, fill=(255, 214, 70))
+
+
 def short_frame(
     lesson: dict,
     line: str,
@@ -192,20 +254,31 @@ def short_frame(
     _sky(draw, lesson["color"], phase)
     poses = {1: "wave", 2: "point", 3: "point", 4: "hop", 5: "hold", 6: "point", 7: "wave"}
     pose = poses.get(beat, pose)
-    walk = int(math.sin(phase / 3) * 16)
-    rabbit(draw, 340 + walk, 640, 1.55, pose, phase, talking=True)
-    enter = min(phase, 8)
-    icon_x = 820 - (8 - enter) * 18
-    icon_y = 620 - abs(int(math.sin(phase / 2) * 18)) + bounce
-    if beat == 5:
-        icon_x = 560 + walk
-        icon_y = 760
-    icon(draw, lesson, icon_x, icon_y)
-    draw.rounded_rectangle((48, 980, 1032, 1488), radius=42, fill=CREAM)
+    walk = int(math.sin(phase / 3) * 22)
+    rabbit(draw, 250 + walk, 700, 1.35, pose, phase, talking=True)
     boxes = []
+    letter_boxes = _letter_row(draw, lesson["word"], phase, beat)
+    show_icon = beat != 3 or phase >= 10
+    if show_icon:
+        pop = 1.0
+        if beat == 3:
+            pop = min(1.0, 0.35 + (phase - 10) * 0.14)
+        icon_x = 800
+        icon_y = 700 - abs(int(math.sin(phase / 2) * 26))
+        if beat == 5:
+            icon_x = 560 + walk
+            icon_y = 760
+        if pop >= 0.95:
+            icon(draw, lesson, icon_x, icon_y)
+        else:
+            icon(draw, lesson, icon_x, icon_y + int((1 - pop) * 40))
+        if beat == 3 and phase >= 10:
+            _spark(draw, icon_x, icon_y, phase)
+    draw.rounded_rectangle((48, 980, 1032, 1488), radius=42, fill=CREAM)
     draw.rounded_rectangle((300, 248, 780, 332), radius=28, fill=CREAM)
     boxes.append(list(_center(draw, "Bé Vui English", 268, font(52), BLUE, width)))
     boxes.append(list(_center(draw, lesson["word"], 1010, font(132), INK, width)))
+    boxes.extend(letter_boxes)
     boxes.append(list(_center(draw, lesson["meaning"], 1168, font(60), (90, 70, 80), width)))
     boxes.append(list(_center(draw, line, 1268, font(48), BLUE, width)))
     boxes.append(list(_center(draw, hint, 1368, font(38, bold=False), (110, 90, 96), width)))

@@ -45,6 +45,21 @@ def loudness(path: Path) -> float | None:
     return float(found[-1]) if found else None
 
 
+def _frames_move(video: Path) -> bool:
+    """Hai khung cách nhau phải khác nhau, để loại video đứng hình."""
+    shots = []
+    for stamp in ("1.0", "2.2"):
+        dest = video.with_name(video.stem + f"-{stamp}.check.png")
+        subprocess.run(
+            [dung.ffmpeg(), "-y", "-ss", stamp, "-i", str(video), "-frames:v", "1", str(dest)],
+            capture_output=True,
+        )
+        if dest.exists():
+            shots.append(dest.read_bytes())
+            dest.unlink(missing_ok=True)
+    return len(shots) == 2 and shots[0] != shots[1]
+
+
 def _short_errors(folder: Path, name: str) -> list[str]:
     errors = []
     video = folder / f"{name}.mp4"
@@ -74,6 +89,10 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: tiêu đề và mô tả không nêu từ {word}")
     if "dành cho trẻ em" not in (meta.get("description") or "").lower():
         errors.append(f"{name}: mô tả thiếu câu dành cho trẻ em")
+    if meta.get("motion") != "chu-bay-va-hoa":
+        errors.append(f"{name}: chưa có chữ bay nhảy hoặc hóa thành hình")
+    if not _frames_move(video):
+        errors.append(f"{name}: các khung hình gần như đứng yên")
     blob = f"{title} {meta.get('description', '')}".lower()
     if any(mark in blob for mark in WATERMARKS):
         errors.append(f"{name}: tiêu đề hoặc mô tả còn tên công cụ làm video")
