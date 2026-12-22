@@ -15,6 +15,8 @@ import chay_kenh
 def main() -> int:
     if "--mail" not in sys.argv:
         sys.argv.append("--mail")
+    if "--mail-ket-qua" in sys.argv:
+        sys.argv.remove("--mail-ket-qua")
     return chay_kenh.main()
 
 

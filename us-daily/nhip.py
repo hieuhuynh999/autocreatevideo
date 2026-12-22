@@ -206,6 +206,44 @@ def claim(slot: str, host: str) -> bool:
     raise RuntimeError(f"Không giữ được ca {slot}.")
 
 
+def start(slot: str, host: str) -> bool:
+    """Giữ ca và đánh dấu đã bắt đầu. False nếu máy khác giữ hoặc ca đã chạy hôm nay.
+
+    Lượt cron dự phòng dựa vào dấu này để không đăng trùng video.
+    """
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    if host not in {"nha", "cloud"}:
+        raise ValueError(f"Máy không hợp lệ: {host}")
+    for _ in range(3):
+        data, sha = _read_file(CLAIM_FILE)
+        today = _today()
+        if data.get("day") != today:
+            data = {"day": today}
+        entry = dict(data.get(slot) or {})
+        current = (entry.get("host") or "").strip()
+        if current and current != host:
+            return False
+        if entry.get("started"):
+            return False
+        now = datetime.now(VN).isoformat(timespec="seconds")
+        data[slot] = {"host": host, "at": entry.get("at") or now, "started": now}
+        try:
+            _write_file(CLAIM_FILE, data, f"Bat dau ca {slot} tren {host}", sha)
+            return True
+        except RuntimeError:
+            continue
+    raise RuntimeError(f"Không đánh dấu được ca {slot}.")
+
+
+def started(slot: str) -> bool:
+    """True nếu ca hôm nay đã bắt đầu, hoặc máy nhà đang giữ ca."""
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    entry = read_claim().get(slot) or {}
+    return bool(entry.get("started")) or (entry.get("host") or "").strip() == "nha"
+
+
 def _log(line: str) -> None:
     path = ROOT / "output" / "us-daily" / "nhip-task.log"
     path.parent.mkdir(parents=True, exist_ok=True)
