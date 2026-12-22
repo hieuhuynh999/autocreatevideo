@@ -2,12 +2,18 @@ name: us-daily
 
 on:
   schedule:
-    # 18:00 Vietnam = 11:00 UTC. Cloud là máy chính.
+    # GitHub có thể trễ hoặc bỏ lượt cron, nên mỗi ca có giờ dự phòng.
+    # Lượt dự phòng tự bỏ qua khi ca hôm nay đã bắt đầu.
+    # Ca đăng: 18:00, 18:25, 18:50 Vietnam. Cloud là máy chính.
     - cron: "0 11 * * *"
-    # 20:00 Vietnam = 13:00 UTC
+    - cron: "25 11 * * *"
+    - cron: "50 11 * * *"
+    # Ca kênh: 20:00, 20:25 Vietnam
     - cron: "0 13 * * *"
-    # Sunday 21:00 Vietnam = 14:00 UTC
+    - cron: "25 13 * * *"
+    # Ca tuần: Chủ nhật 21:00, 21:25 Vietnam
     - cron: "0 14 * * 0"
+    - cron: "25 14 * * 0"
   workflow_dispatch:
     inputs:
       job:
@@ -17,6 +23,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: us-daily
+  cancel-in-progress: false
 
 jobs:
   run:
@@ -36,13 +46,14 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 11 * * *" ]; then
-            echo "mode=dang" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
-            echo "mode=tuan" >> "$GITHUB_OUTPUT"
-          else
-            echo "mode=kenh" >> "$GITHUB_OUTPUT"
+            echo "extra=--tay" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          case "${{ github.event.schedule }}" in
+            "0 11 * * *"|"25 11 * * *"|"50 11 * * *") echo "mode=dang" >> "$GITHUB_OUTPUT" ;;
+            "0 14 * * 0"|"25 14 * * 0") echo "mode=tuan" >> "$GITHUB_OUTPUT" ;;
+            *) echo "mode=kenh" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Run channel job
         env:
           PYTHONUTF8: "1"
@@ -53,7 +64,7 @@ jobs:
           MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: python us-daily/chay_cloud.py "${{ steps.pick.outputs.mode }}"
+        run: python us-daily/chay_cloud.py "${{ steps.pick.outputs.mode }}" ${{ steps.pick.outputs.extra }}
       - name: Keep dry-run pack
         if: always() && steps.pick.outputs.mode == 'thu'
         uses: actions/upload-artifact@v4
