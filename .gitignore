@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 output/
+artifacts/
 studio/pollinations.key
 studio/gemini.key
 studio/youtube_client.json
@@ -15,3 +16,6 @@ studio/coverr.key
 .venv/
 remotion/node_modules/
 remotion/public/job/
+cartoon/remotion/node_modules/
+cartoon/remotion/out/
+cartoon/remotion/public/*.mp3

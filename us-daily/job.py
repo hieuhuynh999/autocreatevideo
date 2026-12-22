@@ -1,17 +1,23 @@
-"""Chạy bộ bài hằng ngày lúc 4:00 sáng New York.
+"""Dựng một Short tin Mỹ (một câu chuyện), Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
 
-Task Windows gọi file này lúc 15:00 giờ Việt Nam.
-Mùa đông máy chờ tới 16:00. Mùa hè 15:00 đã là 4:00 sáng New York.
-Job không tự đăng video.
+Máy nhà chạy lúc 18:00 giờ Việt Nam, tức 6:00 sáng New York vào mùa đông.
+Luôn kiểm định local trước. Cờ --dang mới mở Studio sau khi ĐẠT — đăng Công khai ngay, không lên lịch.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import json
+import os
 import re
+import shutil
+import smtplib
+import ssl
 import subprocess
 import sys
 import time
+from email.message import EmailMessage
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,6 +27,7 @@ OUT = ROOT / "output" / "us-daily"
 NY = ZoneInfo("America/New_York")
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 PYTHON = sys.executable
+MAIL_TO = "huynhtronghieuiuh@gmail.com"
 
 
 def _wait_for_new_york_morning() -> None:
@@ -35,117 +42,125 @@ def _wait_for_new_york_morning() -> None:
     time.sleep(delay)
 
 
-def _field(text: str, name: str) -> str:
-    marker = f"{name}\n"
-    start = text.find(marker)
-    if start < 0:
+def _title(sentence: str, when: datetime, total: int = 100) -> str:
+    """Tiêu đề đủ câu, tối đa 100 ký tự. Không gắn ngày hay #Shorts."""
+    del when
+    sentence = " ".join(sentence.rstrip(".").split())
+    if len(sentence) <= total:
+        return sentence
+    cut = sentence[:total].rsplit(" ", 1)[0].rstrip(" ,:;-")
+    weak = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "as", "at", "by", "with", "under", "over", "after", "from", "into", "its", "their", "his", "her"}
+    words = cut.split()
+    while len(words) > 3 and words[-1].lower() in weak:
+        words.pop()
+    cut = " ".join(words).rstrip(" ,:;-")
+    return cut or sentence[:total]
+
+
+def _tags(text: str, kind: str) -> str:
+    words = text.lower()
+    if kind == "finance":
+        picked = ["#PersonalFinance", "#MoneyTips"]
+        if any(item in words for item in ("card", "debt", "apr", "percent")):
+            picked.append("#CreditCard")
+        if "grocery" in words:
+            picked.append("#Groceries")
+        if any(item in words for item in ("paycheck", "budget", "split")):
+            picked.append("#Budget")
+        if any(item in words for item in ("emergency", "saving")):
+            picked.append("#Savings")
+        if any(item in words for item in ("fund", "invest")):
+            picked.append("#Investing")
+        picked.append("#USFinance")
+    else:
+        picked = ["#USNews", "#NewsBriefing"]
+        if any(item in words for item in ("congress", "chamber")):
+            picked.append("#Congress")
+        if "midterm" in words:
+            picked.append("#Midterms")
+        if "trump" in words:
+            picked.append("#Trump")
+        if "iran" in words:
+            picked.append("#Iran")
+        if "hong kong" in words:
+            picked.append("#HongKong")
+        if any(item in words for item in ("vatican", "pope", "dylan")):
+            picked.append("#Vatican")
+    chosen: list[str] = []
+    for tag in picked:
+        if tag not in chosen:
+            chosen.append(tag)
+    return " ".join(chosen[:8])
+
+
+def _secret(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if value:
+        return value
+    path = ROOT / ".env"
+    if not path.exists():
         return ""
-    start += len(marker)
-    rest = text[start:]
-    ends = [rest.find(f"\n{label}\n") for label in ("OPENING SHOT", "DESCRIPTION", "SPOKEN SCRIPT")]
-    ends = [item for item in ends if item >= 0]
-    if not ends:
-        return rest.strip()
-    return rest[: min(ends)].strip()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith(name + "="):
+            return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
 
 
-def _first_sentence(text: str) -> str:
-    match = re.search(r".+?[.!?]", text.replace("\n", " ").strip())
-    return match.group(0).strip() if match else text.strip()
+def send_mail(when: datetime, body: str, subject: str = "", attach: Path | None = None) -> str:
+    password = _secret("MAIL_APP_PASSWORD").replace(" ", "")
+    sender = _secret("MAIL_FROM") or MAIL_TO
+    if not password:
+        return "Chua gui mail: file .env chua co MAIL_APP_PASSWORD."
+    message = EmailMessage()
+    message["Subject"] = subject or f"Đăng bài {when.strftime('%Y-%m-%d')}: title, description, hashtag"
+    message["From"] = sender
+    message["To"] = MAIL_TO
+    message.set_content(body)
+    if attach is not None and attach.exists():
+        message.add_attachment(attach.read_bytes(), maintype="image", subtype="jpeg", filename=attach.name)
+    context = ssl.create_default_context()
+    last = None
+    for attempt in range(4):
+        try:
+            if attempt % 2 == 0:
+                smtp = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=60)
+            else:
+                smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=60)
+                smtp.starttls(context=context)
+            with smtp:
+                smtp.login(sender, password)
+                smtp.send_message(message)
+            return f"Da gui mail toi {MAIL_TO}"
+        except (smtplib.SMTPException, OSError) as exc:
+            last = exc
+            time.sleep(20 * (attempt + 1))
+    raise last
 
 
-def _title(sentence: str, when: datetime) -> str:
-    stamp = when.strftime("%b ") + str(when.day)
-    suffix = f" | {stamp}"
-    sentence = sentence.rstrip(".")
-    limit = 100 - len(suffix)
-    if len(sentence) > limit:
-        cut = sentence[:limit].rsplit(" ", 1)[0]
-        sentence = cut or sentence[:limit]
-    return sentence + suffix
-
-
-def _finance_post(path: Path, when: datetime) -> str:
-    text = path.read_text(encoding="utf-8")
-    raw_title = _field(text, "TITLE").splitlines()
-    title = _title(raw_title[0] if raw_title else "U.S. money note", when)
-    spoken = re.sub(r"\s+", " ", _field(text, "SPOKEN SCRIPT"))
-    sentences = re.findall(r".+?[.!?]", spoken)
-    lead = " ".join(part.strip() for part in sentences[:2])
-    source = ""
-    description = _field(text, "DESCRIPTION")
-    if "Sources:" in description:
-        source = description.split("Sources:", 1)[1].split("\n\n", 1)[0].strip()
+def _report(folder: Path, when: datetime, ok: bool, detail: str) -> None:
+    day = when.strftime("%Y-%m-%d")
+    done = folder / "da-dang.txt"
+    posted = done.read_text(encoding="utf-8").splitlines() if done.exists() else []
     lines = [
-        title,
+        f"Ngày New York: {day}",
+        f"Kết quả: {'ĐĂNG THÀNH CÔNG' if ok else 'ĐĂNG KHÔNG ĐƯỢC'}",
         "",
-        lead,
+        "Video đã đăng công khai trên kênh AMERICAN DATA DAILY:",
+        *([f"- {name}" for name in posted] or ["- chưa có video nào"]),
         "",
-        f"Source: {source}" if source else "The dollar amounts in this video are an example.",
+        detail,
         "",
-        "This is not personal financial advice.",
+        "Studio: https://studio.youtube.com/channel/UCE056WfiFMV6k4N5irnIDnA/videos",
     ]
-    return "\n".join(lines).strip()
-
-
-def _news_post(folder: Path, when: datetime) -> tuple[str, str]:
-    text = (folder / "news.txt").read_text(encoding="utf-8")
-    spoken = _field(text, "SPOKEN SCRIPT")
-    paragraphs = [block.strip() for block in spoken.split("\n\n") if block.strip()]
-    opening = _first_sentence(paragraphs[0] if paragraphs else "U.S. briefing")
-    title = _title(opening, when)
-    stories = []
-    for paragraph in paragraphs[1:]:
-        sentence = _first_sentence(paragraph)
-        if sentence.lower().startswith("not advice"):
-            continue
-        stories.append(sentence)
-    video = folder / "vi-du-but.mp4"
-    if not video.exists():
-        video = folder / "vi-du-tin.mp4"
-    body = [
-        title,
-        "",
-        opening,
-        "",
-        "In this briefing:",
-        *[f"{index}. {sentence}" for index, sentence in enumerate(stories, start=1)],
-        "",
-        "Pictures and headlines belong to the newsrooms named in the video.",
-        "This is not advice about your vote or your money.",
-    ]
-    return str(video), "\n".join(body).strip()
-
-
-def write_posts(folder: Path, when: datetime) -> Path:
-    blocks = [
-        f"Ngày New York: {when.strftime('%Y-%m-%d')}",
-        "Đăng từ 17:30 đến 18:00 giờ Việt Nam nếu đang giờ mùa đông của Mỹ.",
-        "Đăng từ 16:30 đến 17:00 giờ Việt Nam nếu Mỹ đang giờ mùa hè.",
-        "Cả hai mốc đều là 5:30–6:00 sáng New York. Job không tự đăng.",
-        "",
-    ]
-    for index, name in enumerate(("finance-1.txt", "finance-2.txt"), start=1):
-        path = folder / name
-        blocks.append(f"===== VIDEO {index} — TÀI CHÍNH =====")
-        blocks.append(f"Kịch bản: {path.name}")
-        blocks.append("File video: job này chưa ghép video tài chính. Dùng title và description dưới khi có file hình.")
-        blocks.append("")
-        if path.exists():
-            blocks.append(_finance_post(path, when))
-        else:
-            blocks.append("Chưa có kịch bản.")
-        blocks.append("")
-    video, news = _news_post(folder, when)
-    blocks.append("===== VIDEO 3 — TIN TỨC =====")
-    blocks.append(f"File video: {video}")
-    blocks.append("")
-    blocks.append(news)
-    blocks.append("")
-    dest = folder / "youtube.txt"
-    dest.write_text("\n".join(blocks), encoding="utf-8")
-    print(dest)
-    return dest
+    youtube = folder / "youtube.txt"
+    if youtube.exists():
+        lines += ["", "----- Tiêu đề, mô tả, hashtag -----", youtube.read_text(encoding="utf-8")]
+    subject = f"[{'OK' if ok else 'LỖI'}] Đăng YouTube ngày {day}"
+    shot = None if ok else folder / "studio-dang.jpg"
+    try:
+        print(send_mail(when, "\n".join(lines), subject, shot))
+    except Exception as exc:
+        print(f"Chua gui mail: {exc.__class__.__name__}")
 
 
 def _run(script: str, day: str) -> int:
@@ -161,6 +176,7 @@ def main() -> int:
     parser.add_argument("--titles-only", action="store_true")
     parser.add_argument("--now", action="store_true")
     parser.add_argument("--day", default="")
+    parser.add_argument("--dang", action="store_true")
     args = parser.parse_args()
     if not args.now and not args.titles_only:
         _wait_for_new_york_morning()
@@ -172,20 +188,112 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     log = OUT / "lich.log"
     started = datetime.now(VN).strftime("%Y-%m-%d %H:%M")
-    if not args.titles_only:
-        news_code = _run("run.py", day)
-        motion_code = _run("but_ve.py", day)
-        log.write_text(
-            log.read_text(encoding="utf-8") + f"{started} run={news_code} but={motion_code} day={day}\n"
-            if log.exists()
-            else f"{started} run={news_code} but={motion_code} day={day}\n",
-            encoding="utf-8",
-        )
-    if not (folder / "news.txt").exists():
-        print(f"Chua co bai trong {folder}")
+    done = folder / "da-dang.txt"
+    posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
+    needed = {"short-tin.mp4"}
+    if when.weekday() == 6:
+        needed.add("dai-tuan.mp4")
+    if needed <= posted_before:
+        print(f"Ngày {day} đã đăng đủ. Không dựng lại.")
+        return 0
+    spec = importlib.util.spec_from_file_location("kiem_dinh", ROOT / "us-daily" / "kiem_dinh.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    passed = False
+    verdict = ""
+    code = 1
+    # 1) dựng → 2) kiểm định local → chưa ĐẠT thì dựng lại (tối đa 3 vòng) → 3) mới mở Studio.
+    for attempt in range(3):
+        if not args.titles_only or attempt > 0:
+            if attempt > 0:
+                print(f"Kiểm định chưa đạt (lần {attempt}). Dựng lại Short...")
+                time.sleep(20 * attempt)
+            code = _run("lam_short.py", day)
+            if when.weekday() == 6:
+                long_code = _run("lam_dai.py", day)
+                code = code or long_code
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(f"{started} short={code} try={attempt + 1} day={day}\n")
+        if not (folder / "lich.json").exists() or not json.loads((folder / "lich.json").read_text(encoding="utf-8")):
+            print(f"Chua co video trong {folder}")
+            verdict = "Không dựng được Short tin."
+            continue
+        try:
+            passed, verdict = checker.check(folder)
+        except Exception as exc:
+            passed, verdict = False, f"KIỂM ĐỊNH bị lỗi: {exc.__class__.__name__}. Không đăng để an toàn."
+        print(verdict)
+        if passed:
+            break
+    if not passed:
+        _report(folder, when, False, verdict + "\n\nĐã dựng lại tối đa 3 lần vẫn không đạt. Chưa mở Studio.")
         return 1
-    write_posts(folder, when)
-    return 0
+    if not args.dang:
+        print("Kiểm định local ĐẠT. Chưa mở YouTube Studio. Thêm --dang để đăng.")
+        return 0
+    spec = importlib.util.spec_from_file_location("dang_studio", ROOT / "us-daily" / "dang_studio.py")
+    uploader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uploader)
+    failure = None
+    for attempt in range(3):
+        try:
+            code = uploader.upload_day(folder)
+            failure = None
+            break
+        except Exception as exc:
+            failure = exc
+            reason = str(exc).splitlines()[0][:200] if str(exc) else exc.__class__.__name__
+            print(f"Lượt đăng {attempt + 1} lỗi: {reason}")
+            if "giới hạn tải video lên hằng ngày" in str(exc).lower() or "daily upload limit" in str(exc).lower():
+                break
+            time.sleep(120)
+    if failure is not None:
+        exc = failure
+        reason = str(exc).splitlines()[0][:300] if str(exc) else exc.__class__.__name__
+        _report(
+            folder,
+            when,
+            False,
+            "Kiểm định local ĐẠT, nhưng đăng YouTube thất bại (không phải lỗi kiểm định).\n"
+            f"Lỗi Studio: {reason}\nẢnh màn hình lúc lỗi đính kèm nếu có.\n\n{verdict}",
+        )
+        _clean_posted(folder)
+        return 1
+    posted = (folder / "da-dang.txt").read_text(encoding="utf-8").splitlines() if (folder / "da-dang.txt").exists() else []
+    if (folder / "dai-tuan.mp4").exists():
+        needed.add("dai-tuan.mp4")
+    ok = code == 0 and needed <= set(posted)
+    if "dai-tuan.mp4" in needed:
+        detail = "Đã đăng công khai Short tin và video dài tuần." if ok else f"Đăng được: {', '.join(posted) or 'chưa có'}."
+    else:
+        detail = "Đã đăng công khai ngay 1 Short tin." if ok else f"Chỉ đăng được {len(posted)} video."
+    _report(folder, when, ok, detail + "\n\n" + verdict)
+    _clean_posted(folder)
+    return code
+
+
+def _clean_posted(folder: Path) -> None:
+    """Xóa video đã qua kiểm định và đã đăng. Video chưa đăng được thì giữ lại."""
+    done = folder / "da-dang.txt"
+    posted = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
+    removed = []
+    for name in sorted(posted):
+        path = folder / name
+        if path.exists():
+            path.unlink()
+            removed.append(name)
+    needed = {"short-tin.mp4"}
+    if (folder / "dai-tuan.mp4").exists() or "dai-tuan.mp4" in posted:
+        needed.add("dai-tuan.mp4")
+    if needed <= posted:
+        for leftover in [*folder.glob("*.mp4"), *folder.glob("*.mp3"), *folder.glob("*.wav"), *folder.glob("*.jpg")]:
+            leftover.unlink()
+            removed.append(leftover.name)
+        if (folder / "anh").exists():
+            shutil.rmtree(folder / "anh", ignore_errors=True)
+            removed.append("anh")
+    if removed:
+        print(f"Đã xóa {len(removed)} file đã đăng trong {folder.name}.")
 
 
 if __name__ == "__main__":

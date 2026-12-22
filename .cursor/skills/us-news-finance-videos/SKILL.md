@@ -1,0 +1,69 @@
+---
+name: us-news-finance-videos
+description: >-
+  Builds and checks the daily U.S. news Short (one story) and the Sunday
+  long briefing, with retention hooks and rival comparison. Use when
+  the user asks for a U.S. news Short, layout or safe-zone checks, rival
+  Short analysis, weekly channel review, or updates to this daily pipeline.
+---
+
+# U.S. news and finance Shorts
+
+Reply to the user in Vietnamese. Spoken words in the videos stay English.
+
+Do not publish, upload, or schedule anything on YouTube, TikTok, or email unless the user explicitly asks. Keys stay in `.env` and are never printed.
+
+## Daily pack (current)
+
+Since 2026-12-21 the pack is built for watch time and a single niche:
+
+| Slot | File | Job |
+|---|---|---|
+| Daily news | `short-tin.mp4` | One top U.S. story, ranked and hooked |
+| Sunday long | `dai-tuan.mp4` | 1280×720 briefing, several sourced stories, for watch hours |
+
+Daily IRS/calendar money Shorts are stopped. After local `ĐẠT`, Studio publishes **Public immediately** (no schedule). Keep old videos: their public views still count toward YPP. Hide only near-zero duplicate reuploads (`us-daily/an_trung.py`).
+
+Built by `us-daily/lam_short.py` and `us-daily/lam_dai.py`. Verified by `us-daily/kiem_dinh.py`. Do **not** cut Shorts out of a 1280×720 long video.
+
+Weekly review: `python us-daily/phan_tich_kenh.py --mail`.
+
+Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The latest high-view rival snapshot is [rival-compare.md](rival-compare.md). Read both before changing scripts or layout.
+
+## Write rules (short version)
+
+**News**
+
+1. Rank stories (two outlets, hot words, digits). Use only the top story.
+2. Hook names that story in ≤3 seconds. Big on-screen text for muted viewers.
+3. Re-hook by ~7s: why it matters (votes / markets / safety / paychecks).
+4. Tell that one story. Outlet credit stays on screen.
+5. Close the loop + follow CTA. No invented facts.
+6. Title is a complete headline, max 100 characters. No date suffix, no `#Shorts` on the title.
+
+## Pipeline
+
+1. **Collect.** RSS in `us-daily/run.py` (PBS NewsHour, New York Times, NPR). Optional `newspaper3k` only for an article the RSS already named.
+2. **Write.** Follow [retention.md](retention.md). Do not invent seat counts, poll numbers, or prices.
+3. **Speak.** `edge-tts`, `en-US-AndrewNeural`, rate `-4%`. First word ASAP; no greeting.
+4. **Picture.** News: article photo; full-bleed if portrait, letterboxed if landscape. Money: new icon each beat. Captions word-highlight inside the phone safe zone.
+5. **Check local first.** `python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD` must print `ĐẠT` before any Studio open. `job.py` and `dang_studio.py` both refuse upload until local check passes. Also compare duration/loudness to `us-daily/doi_thu_short.json`.
+6. **Rival deep dive (when asked).** `python us-daily/phan_tich_doi_thu.py` → `doi_thu_phan_tich.json`. Beat rivals on at least two retention axes before claiming an upgrade.
+
+## Sources that were checked
+
+Read [sources.md](sources.md) before adding a tool. Defaults:
+
+- Production voice/layout: local `us-daily/lam_short.py` + Edge-TTS + article photos
+- Retention craft (adapted, not copied wholesale): Spotlight-Revenue short-form-video-script-writer; xsrazy fyp-skills `video-hook`
+- Rival measurement: `yt-dlp` + Deno JS runtime + `imageio_ffmpeg`
+- Article text: `newspaper3k`
+- Bar-chart race (rare): `dexplo/bar_chart_race` only with a sourced year table
+
+## Verify
+
+```bash
+python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD
+```
+
+`ĐẠT` means the daily news Short is present (plus Sunday long video when that file is in the pack) and every blocking check passed. Fix named errors and run again.

@@ -1,4 +1,4 @@
-"""Ba bài mỗi ngày: hai video tài chính và một bản tin Mỹ.
+"""Mỗi ngày: một bản tin Mỹ gộp nhiều báo, và một bài tiền, nhà hoặc kinh tế.
 
 Chạy từ thư mục project:
   python us-daily/run.py
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import html
+import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -73,11 +75,18 @@ def _fetch(url: str) -> bytes:
         return response.read()
 
 
+def _http_url(url: str) -> str:
+    text = url.strip()
+    if text.startswith("https://") or text.startswith("http://"):
+        return text
+    return ""
+
+
 def _image_url(item: ET.Element) -> str:
     best = ""
     best_width = -1
     for node in item.findall("{http://search.yahoo.com/mrss/}content"):
-        url = node.get("url") or ""
+        url = _http_url(node.get("url") or "")
         if not url:
             continue
         try:
@@ -89,15 +98,22 @@ def _image_url(item: ET.Element) -> str:
     if best:
         return best
     thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
-    if thumb is not None and thumb.get("url"):
-        return thumb.get("url") or ""
+    if thumb is not None:
+        found_thumb = _http_url(thumb.get("url") or "")
+        if found_thumb:
+            return found_thumb
     enclosed = item.find("enclosure")
-    if enclosed is not None and "image" in (enclosed.get("type") or "") and enclosed.get("url"):
-        return enclosed.get("url") or ""
+    if enclosed is not None and "image" in (enclosed.get("type") or ""):
+        found_file = _http_url(enclosed.get("url") or "")
+        if found_file:
+            return found_file
     encoded = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
     raw = encoded.text if encoded is not None and encoded.text else ""
-    found = re.findall(r"""src=['"]([^'"]+)""", raw)
-    return found[0] if found else ""
+    for candidate in re.findall(r"""src=['"]([^'"]+)""", raw):
+        found_src = _http_url(candidate)
+        if found_src:
+            return found_src
+    return ""
 
 
 def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
@@ -263,6 +279,9 @@ def _pick(groups: list[list[Story]]) -> list[tuple[Story, list[Story]]]:
 
 
 def _save_image(url: str, dest: Path) -> bool:
+    url = _http_url(url)
+    if not url:
+        return False
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_UA, "Referer": "https://www.google.com/"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -419,12 +438,39 @@ def finance_pair(when: datetime) -> list[dict]:
         _split(paycheck),
         _card(card, apr, month_interest, minimum, principal_drop, yearly_if_frozen),
         _fund(save, contributed, grown),
-        _debt_or_fund(paycheck),
-        _grocery(paycheck),
     ]
-    slot = (when.toordinal() * 2) % len(topics)
-    chosen = [topics[slot], topics[(slot + 1) % len(topics)]]
-    return chosen
+    slot = (when.toordinal() % 2) * 2
+    return [topics[slot], topics[slot + 1]]
+
+
+def _lich():
+    spec = importlib.util.spec_from_file_location("lich", Path(__file__).with_name("lich.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def finance_one(when: datetime) -> dict:
+    """Một bài tiền, nhà hoặc kinh tế cho ngày New York. Tin tức là video khác."""
+    row = _lich().row_for(when)
+    built = {
+        "emergency": lambda: _emergency(3000),
+        "split": lambda: _split(4000),
+        "card": lambda: _card(1000, 0.20, 1000 * 0.20 / 12, 25, 25 - 1000 * 0.20 / 12, 200),
+        "fund": lambda: _fund(200, 24000, 200 * (((1 + 0.07 / 12) ** 120) - 1) / (0.07 / 12)),
+        "extra": lambda: _debt_or_fund(4000),
+        "grocery": lambda: _grocery(4000),
+    }
+    key = row.get("key")
+    if key in built:
+        item = built[key]()
+    else:
+        item = _wrap(row["title"], row["number"], row["body"], row["source"])
+    item["hook"] = row.get("hook", "")
+    item["banner"] = row.get("banner", "")
+    item["next_hook"] = row.get("next_hook", "")
+    item["next_banner"] = row.get("next_banner", "")
+    return item
 
 
 def _wrap(title: str, number: str, body: list[str], source: str) -> dict:
@@ -563,9 +609,9 @@ def _package(kind: str, spoken: str, title: str, source_lines: list[str], shot: 
     if kind == "finance":
         marks = [
             "0:00 The number",
-            "0:20 What the number includes",
-            "3:30 Where the example fails",
-            "5:30 What to do this week",
+            "0:25 What the number includes",
+            "1:30 Where the example fails",
+            "2:10 What to do this week",
         ]
         footer = "Not personal financial advice."
     else:
@@ -599,8 +645,8 @@ def _review(when: datetime, finance: list[dict], news: str, used: list[dict], er
     fails = 0
     for index, item in enumerate(finance, start=1):
         problems = []
-        if not (420 <= item["words"] <= 1400):
-            problems.append(f"độ dài {item['words']} chữ, ngoài khoảng 420–1400, tức dưới khoảng 4 phút nói")
+        if not (90 <= item["words"] <= 1400):
+            problems.append(f"độ dài {item['words']} chữ, ngoài khoảng 90–1400")
         if "not personal financial advice" not in item["spoken"].lower():
             problems.append("thiếu câu không phải lời khuyên")
         if "this week" not in item["spoken"].lower():
@@ -632,11 +678,11 @@ def _review(when: datetime, finance: list[dict], news: str, used: list[dict], er
         lines.append(f"  - {item['outlet']}: {item['title']} ({mark})")
     lines += [
         "",
-        f"Kết luận máy: {'ba bài đủ để thu thử ở bản ngắn' if fails == 0 else 'chưa đủ để thu đủ ba bài'}.",
-        "Bài tài chính đang khoảng 4 phút nói, chưa tới 8–12 phút của kế hoạch. Bản tin lia ảnh và chạy chữ đúng nhịp lời. Lời chỉ là tiêu đề, một câu tóm tắt, và tên báo.",
+        f"Kết luận máy: {'tin và một bài tiền đủ để thu' if fails == 0 else 'chưa đủ để thu'}.",
+        "Mỗi ngày là một bản tin gộp và một bài tiền, nhà hoặc kinh tế. Lời tin chỉ là tiêu đề, một câu tóm tắt, và tên báo.",
         "",
         "Giới hạn cố ý:",
-        "- Ngân hàng bài tài chính có 6 bài. Hai bài một ngày, lặp lại sau 3 ngày. Đây không phải biên tập viên.",
+        "- Một bài tiền mỗi ngày, theo lịch 30 ngày. Sáu bài đầu dùng lời đã có. Các ngày sau dùng đúng con số và nguồn của ngày đó.",
         "- Bản tin không chép nguyên bài. Ảnh là ảnh tòa soạn gắn trong RSS. Lời chỉ là tiêu đề, tác giả và một câu trong phần tóm tắt.",
         "- AP và Reuters không có RSS công khai ổn định trong lần thử này. Nguồn đang dùng là NPR, New York Times và PBS NewsHour.",
         "- Phải nghe lại số trước khi thu. Tool không biết hóa đơn thật của người xem.",
@@ -651,6 +697,30 @@ def _ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def _caption_fonts() -> tuple[str, str, str]:
+    windows = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    if (windows / "arial.ttf").exists():
+        return windows.as_posix().replace(":", "\\:"), "Impact", "Arial"
+    folders = [
+        Path("/usr/share/fonts/truetype/dejavu"),
+        Path("/usr/share/fonts/truetype/liberation"),
+        ROOT / "us-daily" / "static" / "fonts",
+    ]
+    for folder in folders:
+        if (folder / "DejaVuSans.ttf").exists() or (folder / "LiberationSans-Regular.ttf").exists():
+            return folder.as_posix(), "DejaVu Sans", "DejaVu Sans"
+    folder = ROOT / "us-daily" / "static" / "fonts"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+        dest = folder / name
+        if dest.exists():
+            continue
+        url = f"https://github.com/dejavu-fonts/dejavu-fonts/raw/master/ttf/{name}"
+        request = urllib.request.Request(url, headers={"User-Agent": UA})
+        dest.write_bytes(urllib.request.urlopen(request, timeout=40).read())
+    return folder.as_posix(), "DejaVu Sans", "DejaVu Sans"
+
+
 def _media_duration(ffmpeg: str, path: Path) -> float:
     proc = subprocess.run([ffmpeg, "-i", str(path)], capture_output=True, text=True)
     match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr)
@@ -663,20 +733,31 @@ def _media_duration(ffmpeg: str, path: Path) -> float:
 async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
     import edge_tts
 
-    voice = edge_tts.Communicate(text, "en-US-AndrewNeural", rate="-4%", boundary="WordBoundary")
-    audio = bytearray()
-    words: list[tuple[float, float, str]] = []
-    async for chunk in voice.stream():
-        if chunk["type"] == "audio":
-            audio.extend(chunk["data"])
-        elif chunk["type"] == "WordBoundary":
-            start = chunk["offset"] / 10_000_000
-            end = start + chunk["duration"] / 10_000_000
-            token = str(chunk["text"]).strip()
-            if token:
-                words.append((start, end, token))
-    dest.write_bytes(bytes(audio))
-    return words
+    last_error: Exception | None = None
+    for attempt in range(7):
+        voice = edge_tts.Communicate(text, "en-US-AndrewNeural", rate="-4%", boundary="WordBoundary")
+        audio = bytearray()
+        words: list[tuple[float, float, str]] = []
+        try:
+            async for chunk in voice.stream():
+                if chunk["type"] == "audio":
+                    audio.extend(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    start = chunk["offset"] / 10_000_000
+                    end = start + chunk["duration"] / 10_000_000
+                    token = str(chunk["text"]).strip()
+                    if token:
+                        words.append((start, end, token))
+        except Exception as exc:
+            last_error = exc
+            await asyncio.sleep(10 * (attempt + 1))
+            continue
+        if audio and words:
+            dest.write_bytes(bytes(audio))
+            return words
+        last_error = RuntimeError("no audio")
+        await asyncio.sleep(10 * (attempt + 1))
+    raise RuntimeError("không nhận được giọng đọc") from last_error
 
 
 def _cue_groups(words: list[tuple[float, float, str]]) -> list[list[tuple[float, float, str]]]:
@@ -717,6 +798,7 @@ def _write_captions(
     duration: float,
 ) -> None:
     groups = _cue_groups(words)
+    _fonts_dir, hook_font, body_font = _caption_fonts()
     lines = [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -727,10 +809,10 @@ def _write_captions(
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: Hook,Impact,78,&H0000FFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,1,0,1,5,0,2,70,70,150,1",
-        "Style: Caption,Arial Black,58,&H00FFFFFF,&H00B0B0B0,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,4,0,2,80,80,78,1",
-        "Style: Bug,Arial,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,40,40,28,1",
-        "Style: Count,Arial,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,9,40,40,28,1",
+        f"Style: Hook,{hook_font},78,&H0000FFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,1,0,1,5,0,2,70,70,150,1",
+        f"Style: Caption,{body_font},58,&H00FFFFFF,&H00B0B0B0,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,4,0,2,80,80,78,1",
+        f"Style: Bug,{body_font},30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,40,40,28,1",
+        f"Style: Count,{body_font},30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,9,40,40,28,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -766,7 +848,7 @@ def _motion_clip(
     else:
         travel = f"(in_w-out_w)*t/{duration:.2f}"
     ass = captions.as_posix().replace(":", "\\:")
-    fonts = "C\\:/Windows/Fonts"
+    fonts, _hook_font, _body_font = _caption_fonts()
     motion = (
         "scale=1680:945:force_original_aspect_ratio=increase,crop=1680:945,"
         f"crop=1280:720:x='{travel}':y='(in_h-out_h)*0.46',setsar=1,"
@@ -839,12 +921,14 @@ def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
 
 def main() -> int:
     when = datetime.now(NY)
+    if os.environ.get("US_DAILY_DAY"):
+        when = datetime.strptime(os.environ["US_DAILY_DAY"], "%Y-%m-%d").replace(tzinfo=NY, hour=when.hour, minute=when.minute)
     day = when.strftime("%Y-%m-%d")
     folder = OUT / day
     folder.mkdir(parents=True, exist_ok=True)
     groups, errors = _load_news()
     news, used = news_script(when, groups, folder)
-    finance = finance_pair(when)
+    finance = [finance_one(when)]
     shot_news = "Mỗi đoạn dùng ảnh mà tòa soạn đã gắn với đúng bài đó. Không vẽ cảnh thay thế."
     shot_money = "A kitchen table in morning light, one notebook, one pen, a coffee cup, slow push-in, no readable text, no face."
     sources: list[str] = []
@@ -863,7 +947,6 @@ def main() -> int:
             video_note = f"Chưa ghép được video tin: {exc}"
     files = {
         "finance-1.txt": _package("finance", finance[0]["spoken"], finance[0]["title"], [finance[0]["source"]], shot_money),
-        "finance-2.txt": _package("finance", finance[1]["spoken"], finance[1]["title"], [finance[1]["source"]], shot_money),
         "news.txt": _package(
             "news",
             news,
@@ -877,7 +960,7 @@ def main() -> int:
         (folder / name).write_text(text, encoding="utf-8")
         print(f"{folder / name}")
     print(files["review.md"])
-    return 0 if "ba bài đủ để thu thử" in files["review.md"] else 1
+    return 0 if "tin và một bài tiền đủ để thu" in files["review.md"] else 1
 
 
 if __name__ == "__main__":
