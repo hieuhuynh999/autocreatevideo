@@ -25,33 +25,28 @@ OUT = ROOT / "output" / "bevui"
 def build_one(folder: Path, lesson: dict, name: str) -> dict:
     work = folder / name
     work.mkdir(parents=True, exist_ok=True)
-    beats = (
-        (f"Look! {lesson['word']}!", lesson["word"], "Nhìn này"),
-        (f"{lesson['word']}. {lesson['meaning']}.", lesson["word"], lesson["meaning"]),
-        (f"{lesson['word']}. {lesson['word']}. {lesson['word']}.", lesson["word"], "Nhắc lại ba lần"),
-        (lesson["sentence"], lesson["sentence"], "Câu của bé"),
-        (f"Say {lesson['word']}!", lesson["word"], "Bé nói theo nhé"),
-    )
+    beats = giao_an.speak_beats(lesson)
     clips = []
     layout = []
     for index, (speech, line, hint) in enumerate(beats, start=1):
         boxes = None
-        poses = ("wave", "point", "hop", "point", "wave")
-        pose = poses[(index - 1) % len(poses)]
-        for frame_i in range(12):
-            bounce = (0, -8, -16, -8, 0, 6, 0, -8, -16, -8, 0, 6)[frame_i]
-            image, boxes = ve.short_frame(lesson, line, hint, bounce, pose, frame_i)
+        for frame_i in range(16):
+            image, boxes = ve.short_frame(lesson, line, hint, 0, "idle", frame_i, index)
             image.save(work / f"{index}-{frame_i}.png")
         mp3 = work / f"{index}.mp3"
         mp4 = work / f"{index}.mp4"
         dung.speak(speech, mp3)
-        dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920))
+        dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=10)
         clips.append(mp4)
         layout.append({"beat": index, "boxes": boxes, "line": line})
     raw = work / "raw.mp4"
+    mixed = work / "mixed.mp4"
+    bed = work / "bed.wav"
     final = folder / f"{name}.mp4"
     dung.concat(clips, raw)
-    dung.loudnorm(raw, final)
+    dung.music(bed, 6.0)
+    dung.mix_music(raw, bed, mixed)
+    dung.loudnorm(mixed, final)
     meta = {
         "file": final.name,
         "title": giao_an.title_for(lesson),

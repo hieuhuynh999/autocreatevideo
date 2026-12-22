@@ -81,6 +81,31 @@ def today() -> date:
     return datetime.now(VN).date()
 
 
+def speak_beats(lesson: dict) -> tuple[tuple[str, str, str], ...]:
+    """Lời đọc tiếng Anh. Nghĩa tiếng Việt chỉ hiện trên màn hình."""
+    word = lesson["word"]
+    slug = lesson["slug"]
+    if slug in {"hello", "bye", "please", "thankyou"}:
+        show = f"{word}!"
+    elif slug in {"red", "blue", "yellow", "green"}:
+        show = f"This is {word.lower()}."
+    elif slug in {"one", "two", "three"}:
+        show = f"I see {word.lower()}."
+    elif slug in {"a", "b", "c"}:
+        show = lesson["sentence"]
+    else:
+        article = "an" if word[:1].lower() in "aeiou" else "a"
+        show = f"This is {article} {word.lower()}."
+    return (
+        (f"Look! {word}!", word, "Nhìn này"),
+        (show, word, lesson["meaning"]),
+        (f"{word}. {word}. {word}.", word, "Nhắc lại ba lần"),
+        (lesson["sentence"], lesson["sentence"], "Câu của bé"),
+        (f"Say {word}!", word, "Bé nói theo nhé"),
+        ("Great job! Bye bye!", word, "Giỏi quá"),
+    )
+
+
 def title_for(lesson: dict) -> str:
     title = f"Bé học tiếng Anh: {lesson['word']} nghĩa là {lesson['meaning']} | Bé Vui English"
     return title[:100]
