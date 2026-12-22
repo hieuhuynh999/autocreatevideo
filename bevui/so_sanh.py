@@ -7,14 +7,41 @@ Không lấy hình, nhạc hay nhân vật của họ.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dung
 import kiem_dinh
 
 # Short đối thủ cùng ngách thường nằm trong khoảng này.
 RIVAL_SHORT = (15.0, 59.0)
+# English Singsing và Super Simple để nhân vật và chữ chiếm gần hết khung, đổi cảnh liên tục.
+MIN_MOTION = 8.0
+
+
+def _motion_score(video: Path) -> float:
+    """Đo mức đổi hình ở vùng chữ và hình, so với Short đối thủ đã xem."""
+    from PIL import Image, ImageChops, ImageStat
+
+    shots = []
+    for stamp in ("0.7", "1.8", "6.2", "7.6"):
+        dest = video.with_name(video.stem + f"-{stamp}.rival.png")
+        subprocess.run(
+            [dung.ffmpeg(), "-y", "-ss", stamp, "-i", str(video), "-frames:v", "1", str(dest)],
+            capture_output=True,
+        )
+        if dest.exists():
+            shots.append(Image.open(dest).convert("RGB").crop((60, 340, 1020, 1040)))
+            dest.unlink(missing_ok=True)
+    if len(shots) < 4:
+        return 0.0
+    scores = []
+    for left, right in zip(shots, shots[1:]):
+        diff = ImageChops.difference(left, right)
+        scores.append(sum(ImageStat.Stat(diff).mean) / 3)
+    return sum(scores) / len(scores)
 
 
 def compare(folder: Path) -> tuple[bool, str]:
@@ -40,7 +67,12 @@ def compare(folder: Path) -> tuple[bool, str]:
             errors.append(f"{name}: chưa đạt mức chuyển động của đối thủ")
         if not meta.get("word"):
             errors.append(f"{name}: thiếu từ để so với tiêu đề đối thủ")
-        lines.append(f"{name}: {duration:.1f}s, từ {meta.get('word')}, chuyển động {meta.get('motion')}")
+        score = _motion_score(video)
+        if score < MIN_MOTION:
+            errors.append(f"{name}: chuyển động {score:.1f} yếu hơn mức đối thủ đang dùng, hình và chữ phải đổi rõ")
+        lines.append(
+            f"{name}: {duration:.1f}s, từ {meta.get('word')}, chuyển động {meta.get('motion')}, mức đổi hình {score:.1f}"
+        )
     report = "\n".join(lines)
     if errors:
         return False, "CHƯA ĐẠT SO ĐỐI THỦ\n" + "\n".join(f"- {item}" for item in errors) + "\n" + report

@@ -30,13 +30,14 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
     layout = []
     for index, (speech, line, hint, lang) in enumerate(beats, start=1):
         boxes = None
-        for frame_i in range(24):
+        for frame_i in range(ve.FRAMES):
             image, boxes = ve.short_frame(lesson, line, hint, 0, "idle", frame_i, index)
             image.save(work / f"{index}-{frame_i}.png")
         mp3 = work / f"{index}.mp3"
         mp4 = work / f"{index}.mp4"
-        dung.speak(speech, mp3, lang)
-        dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=12)
+        if not mp3.exists() or mp3.stat().st_size < 500:
+            dung.speak(speech, mp3, lang)
+        dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=15)
         clips.append(mp4)
         layout.append({"beat": index, "boxes": boxes, "line": line})
     raw = work / "raw.mp4"
