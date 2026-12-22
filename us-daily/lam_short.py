@@ -1,6 +1,6 @@
-"""Dựng một Short dọc 1080x1920 mỗi ngày: một tin Mỹ nổi bật.
+"""Dựng hai Short dọc 1080x1920 mỗi ngày: tin Mỹ lúc 8:00 và tiền bạc lúc 16:00 giờ New York.
 
-Không cắt từ video dài. Short có lời riêng, dưới 58 giây. Short tiền theo lịch IRS đã dừng.
+Không cắt từ video dài. Mỗi Short có lời riêng, dưới 58 giây.
 
 Vùng chữ trên điện thoại:
 - 230 px trên cùng bị thanh tìm kiếm của YouTube che.
@@ -463,92 +463,14 @@ class Photo:
         return canvas
 
 
-class Card:
-    """Khung chữ tự dựng. Không dùng ảnh của tòa soạn."""
-
-    def __init__(self) -> None:
-        self.full = True
-        self.low_res = False
-        canvas = Image.new("RGB", (W, H), NAVY)
-        draw = ImageDraw.Draw(canvas)
-        draw.rectangle((0, 0, W, 18), fill=RED)
-        draw.rectangle((0, H - 18, W, H), fill=RED)
-        self.backdrop = canvas
-
-    def frame(self, share: float, flip: bool) -> Image.Image:
-        del share, flip
-        return self.backdrop.copy()
-
-
-SCENE_DIR = ROOT / "us-daily" / "static" / "scenes"
-SCENE_PICKS = (
-    (("chip", "chips", "nvidia", "semiconductor", "semiconductors"), "scene-chips.jpg"),
-    (("iran", "hormuz", "kuwait", "tehran"), "scene-iran.jpg"),
-    (("china", "chinese", "tariff", "tariffs", "trade"), "scene-trade.jpg"),
-    (("trump", "white house", "congress", "senate", "house", "vote", "votes"), "scene-washington.jpg"),
-)
-
-
-def _scene_path(story: dict) -> Path:
-    blob = _story_blob(story).lower()
-    for words, name in SCENE_PICKS:
-        if _mentions(blob, words):
-            path = SCENE_DIR / name
-            if path.exists():
-                return path
-    fallback = SCENE_DIR / "scene-washington.jpg"
-    if fallback.exists():
-        return fallback
-    return SCENE_DIR / "capitol.jpg"
-
-
 HOT_WORDS = (
     "trump", "biden", "congress", "senate", "house", "supreme court", "election", "vote",
     "war", "attack", "missile", "drone", "iran", "russia", "china", "israel", "ukraine",
-    "economy", "inflation", "jobs", "job", "hiring", "unemployment", "layoff", "layoffs", "strike",
-    "storm", "hurricane", "earthquake",
-    "shooting", "killed", "dead", "crash", "outbreak", "fed ", "interest rate", "tariff", "tariffs",
+    "economy", "inflation", "jobs", "layoff", "strike", "storm", "hurricane", "earthquake",
+    "shooting", "killed", "dead", "crash", "outbreak", "fed ", "interest rate", "tariff",
     "faa", "f.a.a", "airport", "flight", "ground stop", "airline", "delay", "cancel",
-    "evacuate", "bomb", "threat", "spacex", "rocket", "nvidia", "g20", "hormuz",
-    "immigrant", "immigration", "deport", "border", "refugee",
-    "vote", "votes", "chip", "chips", "ai", "a.i.", "taiwan", "chinese",
-    "nvidia", "pentagon", "military",
+    "evacuate", "bomb", "threat", "spacex", "rocket",
 )
-WIN_WORDS = (
-    "trump", "china", "chinese", "chip", "chips", "nvidia", "iran", "taiwan",
-    "hormuz", "war", "missile", "senate", "congress", "g20", "tariff", "tariffs",
-)
-BEATS = (
-    ("chip", "chips", "nvidia", "semiconductor", "semiconductors"),
-    ("iran", "hormuz", "kuwait", "tehran"),
-    ("ukraine", "crimea", "russia"),
-    ("taiwan",),
-)
-COLD_STARTS = ("why is ", "what is ", "how is ")
-UNSAFE = (
-    "rape", "raped", "sexual assault", "molest", "child abuse", "abusing her children",
-    "abused her children", "child sexual",
-)
-
-
-def _unsafe(item: dict) -> bool:
-    text = " ".join(part for part in (item.get("title"), item.get("brief"), item.get("spoken"), item.get("summary")) if part).lower()
-    return any(word in text for word in UNSAFE)
-
-
-def _mentions(text: str, words: tuple[str, ...]) -> bool:
-    """Khớp cả từ. Tránh 'rate' dính vào Celebrate, 'house' dính vào White House."""
-    lower = text.lower()
-    for word in words:
-        token = word.strip().lower()
-        if not token:
-            continue
-        if " " in token or "." in token:
-            if token in lower:
-                return True
-        elif re.search(rf"\b{re.escape(token)}\b", lower):
-            return True
-    return False
 
 
 def _story_words(item: dict) -> tuple[str, str]:
@@ -559,69 +481,38 @@ def _story_words(item: dict) -> tuple[str, str]:
     spoken = re.sub(r"That is [^.]+\.", "", spoken)
     spoken = re.sub(r"[A-Z][A-Za-z ]+ is also reporting this\.", "", spoken)
     brief = " ".join(spoken.split())
-    if len(brief.split()) > 48:
-        brief = " ".join(brief.split()[:48]).rstrip(",;") + "."
+    if len(brief.split()) > 24:
+        brief = " ".join(brief.split()[:24]).rstrip(",;") + "."
     return headline, brief
-
-
-def _story_blob(item: dict) -> str:
-    return " ".join(
-        part for part in (item.get("title"), item.get("brief"), item.get("headline"), item.get("summary"), item.get("spoken")) if part
-    )
-
-
-def _vote_count(item: dict) -> str:
-    match = re.search(r"\b(\d{2,3})\s*(?:[-–]|to)\s*(\d{1,3})\b", _story_blob(item), re.I)
-    if not match:
-        return ""
-    return f"{match.group(1)}-{match.group(2)}"
-
-
-def _display_title(item: dict) -> str:
-    """Giữ nguyên tiêu đề của báo. Không viết lại headline."""
-    return item["title"].strip().rstrip(".")
-
-
-def _same_beat(left: dict, right: dict) -> bool:
-    a, b = left["title"].lower(), right["title"].lower()
-    return any(_mentions(a, beat) and _mentions(b, beat) for beat in BEATS)
 
 
 def _story_score(item: dict) -> float:
     """Xếp bài nổi bật trong ngày: hai nguồn, chữ nóng, có số, tiêu đề rõ."""
     title = item["title"].lower()
-    blob = _story_blob(item).lower()
     score = 0.0
     if item.get("confirmed"):
         score += 4
-    score += sum(2 for word in HOT_WORDS if _mentions(title, (word,)))
-    score += sum(3 for word in WIN_WORDS if _mentions(title, (word,)))
-    if re.search(r"\d", title) or _vote_count(item):
+    score += sum(2 for word in HOT_WORDS if word in title)
+    if re.search(r"\d", title):
         score += 1.5
-    if _mentions(title, ("why", "how", "what", "faces", "threat", "warn")):
+    if any(word in title for word in ("why", "how", "what", "faces", "threat", "warn")):
         score += 1
     score += min(2.0, len(title.split()) / 8)
-    if title.startswith(COLD_STARTS) and not _mentions(title, HOT_WORDS):
-        score -= 4
-    if title.startswith("watch:"):
-        score -= 12
-    if any(phrase in title for phrase in ("year-end", "year end", "here's what", "what to know", "in pictures")):
-        score -= 6
-    if _mentions(title, ("chip", "chips", "nvidia")) and _mentions(title, ("house", "senate", "congress", "vote", "votes", "china", "trump")):
-        score += 4
-    if _mentions(blob, ("jobs", "job", "hiring", "unemployment")) and not _mentions(title, WIN_WORDS):
-        score -= 2
     return score
 
 
 def _hook_line(stories: list[dict]) -> str:
     lead = stories[0]
-    outlet = lead.get("outlet") or "the newsroom"
-    return f"According to {outlet}: {_display_title(lead)}."
+    short = _ahead_words(lead["title"], 8)
+    if re.search(r"\d", lead["title"]):
+        return f"Start with this: {short}."
+    if lead.get("confirmed"):
+        return f"The story U.S. outlets are chasing: {short}."
+    return f"Today's top U.S. story: {short}."
 
 
-def _ahead_words(title: str, limit: int = 12) -> str:
-    text = title.rstrip(".")
+def _ahead_words(title: str, limit: int = 8) -> str:
+    text = title.rstrip(".").split(",")[0]
     words = text.split()
     weak = {"the", "a", "an", "of", "to", "in", "on", "for", "after", "and", "as", "with"}
     if len(words) > limit:
@@ -632,114 +523,80 @@ def _ahead_words(title: str, limit: int = 12) -> str:
 
 
 def _why_line(story: dict) -> str:
-    """Re-hook chỉ dùng tóm tắt RSS của báo. Không thêm nhận định."""
-    outlet = story.get("outlet") or "the newsroom"
-    brief = " ".join((story.get("brief") or story.get("summary") or "").split())
-    if brief:
-        return f"According to {outlet}: {brief}"
-    return f"According to {outlet}: {_display_title(story)}."
+    title = story["title"].lower()
+    if any(word in title for word in ("election", "vote", "senate", "congress", "house")):
+        return "Why it matters: it can change who writes the next U.S. law."
+    if any(word in title for word in ("war", "attack", "missile", "drone", "iran", "russia", "china", "israel", "ukraine")):
+        return "Why it matters: it can move U.S. security and markets the same day."
+    if any(word in title for word in ("economy", "inflation", "jobs", "layoff", "fed", "rate", "tariff")):
+        return "Why it matters: it hits paychecks, prices, or both."
+    if any(word in title for word in ("storm", "hurricane", "earthquake", "outbreak", "crash", "shooting", "bomb", "evacuate")):
+        return "Why it matters: people and money are already on the line."
+    if any(word in title for word in ("faa", "f.a.a", "airport", "flight", "ground stop", "airline")):
+        return "Why it matters: delayed flights hit paychecks, trips, and whole cities at once."
+    if story.get("confirmed"):
+        return "Why it matters: more than one major newsroom is chasing it."
+    return "Why it matters: this is the story U.S. viewers are waking up to."
 
 
-def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict], list[dict]]:
+def news_parts(when: datetime, folder: Path) -> tuple[list[dict], list[dict]]:
     run = _load("run")
     groups, _errors = run._load_news()
     _text, ready = run.news_script(when, groups, folder)
-    ranked = sorted((item for item in ready if not _unsafe(item)), key=_story_score, reverse=True)
+    ranked = sorted(ready, key=_story_score, reverse=True)
     stories = []
     for item in ranked:
-        score = _story_score(item)
-        if stories and item["title"].lower().startswith(COLD_STARTS) and not _mentions(item["title"], HOT_WORDS):
-            continue
-        if stories and _same_beat(stories[0], item):
-            continue
         headline, brief = _story_words(item)
-        packed = {**item, "headline": headline, "brief": brief, "score": score}
-        stories.append(packed)
-        if len(stories) == limit:
+        stories.append({**item, "headline": headline, "brief": brief, "score": _story_score(item)})
+        if len(stories) == 3:
             break
     return stories, ready
 
 
-def _cite_spoken(story: dict) -> str:
-    outlet = story.get("outlet") or "the newsroom"
-    author = " ".join((story.get("author") or "").split())
-    if author and len(author) <= 70:
-        return f"That is {outlet}, {author}."
-    return f"That is {outlet}."
-
-
-def _also_spoken(story: dict) -> str:
-    others = story.get("others") or []
-    if not others:
-        return ""
-    other = others[0]
-    outlet = other.get("outlet") or "Another newsroom"
-    title = (other.get("title") or "").strip().rstrip(".")
-    if title:
-        return f"{outlet} also reported: {title}."
-    return f"{outlet} is also reporting this."
-
-
-def _cite_description(story: dict) -> list[str]:
-    author = " ".join((story.get("author") or "").split())
-    who = f"{story['outlet']}, {author}" if author else story["outlet"]
-    lines = [f"1. {who}: {story['title']}", story["link"]]
-    for other in story.get("others") or []:
-        title = (other.get("title") or "").strip()
-        link = (other.get("link") or "").strip()
-        if title and link:
-            lines.append(f"Also reported by {other.get('outlet', 'another newsroom')}: {title}")
-            lines.append(link)
-    return lines
-
-
-def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
-    """Hook → re-hook → một câu chuyện → đóng vòng. Chỉ dùng chữ của báo."""
-    story = stories[0]
+def _news_texts(stories: list[dict]) -> list[str]:
+    """Hook → re-hook → 3 câu chuyện nổi bật → đóng vòng."""
     hook = _hook_line(stories)
-    rehook = _why_line(story)
+    rehook = _why_line(stories[0])
     texts = [hook, rehook]
-    body = " ".join(part for part in (_cite_spoken(story), _also_spoken(story)) if part)
-    texts.append(body)
-    close = (
-        "Subscribe for tomorrow's top U.S. story. Not advice about your vote or your money."
-        if lead
-        else "Subscribe for more top U.S. stories. Not advice about your vote or your money."
-    )
-    texts.append(close)
+    for index, story in enumerate(stories):
+        label = "Lead story." if index == 0 else f"Next."
+        body = " ".join(part for part in (label, story["headline"], story["brief"], f"That is {story['outlet']}.") if part)
+        texts.append(body)
+    texts.append("That's today's U.S. briefing. Follow for tomorrow's top story. Not advice about your vote or your money.")
     return texts
 
 
-def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, stem: str = "short-tin", lead: bool = True) -> dict:
+def build_news(when: datetime, folder: Path) -> dict:
     work = folder / "anh"
     work.mkdir(parents=True, exist_ok=True)
-    if stories is None:
-        stories, _ready = news_parts(when, folder, limit=1)
-    if len(stories) < 1:
-        raise RuntimeError("không có bài tin nào kèm ảnh")
+    stories, _ready = news_parts(when, folder)
+    if len(stories) < 2:
+        raise RuntimeError(f"chỉ có {len(stories)} bài có ảnh, cần ít nhất 2")
     while True:
-        texts = _news_texts(stories, lead=lead)
-        parts = speak(texts, work, stem)
+        texts = _news_texts(stories)
+        parts = speak(texts, work, "tin")
         seconds = sum(part["seconds"] for part in parts) + GAP * (len(parts) - 1) + TAIL
         if seconds <= MAX_SECONDS:
             break
+        # Giữ hook và re-hook. Rút brief trước, rồi bỏ bài kém nổi bật nhất.
         longest = max(stories, key=lambda story: len(story["brief"].split()))
-        words = longest["brief"].split()
-        if len(words) > 8:
-            longest["brief"] = " ".join(words[: max(8, len(words) - 8)]).rstrip(",;") + "."
+        if longest["brief"]:
+            longest["brief"] = ""
+        elif len(stories) > 2:
+            stories.pop()  # danh sách đã xếp theo điểm, phần tử cuối kém nhất
         else:
-            raise RuntimeError(f"Short tin vẫn dài {seconds:.1f}s sau khi rút gọn")
-    audio = work / f"{stem}.wav"
+            raise RuntimeError(f"bản tin vẫn dài {seconds:.1f}s sau khi rút gọn")
+    audio = work / "tin.wav"
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(_scene_path(story)) for story in stories]
+    photos = [Photo(Path(story["image"])) for story in stories]
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
     total = len(stories)
     head = font("bold", 34)
-    hook_board = _ahead_words(_display_title(stories[0]), 12).upper()
-    why_board = _ahead_words(stories[0].get("brief") or _display_title(stories[0]), 12).upper()
+    hook_board = _ahead_words(stories[0]["title"], 7).upper()
+    why_board = _why_line(stories[0]).replace("Why it matters: ", "").upper()
 
     def frames():
         previous = None
@@ -756,28 +613,26 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 canvas = photo.frame(share, False)
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD, NAVY, layout, "badge", right=TOP_ZONE[2])
+                pill(draw, "TOP STORY", head, 0, 240, GOLD, NAVY, layout, "badge", right=TOP_ZONE[2])
                 board = hook_board if scene == 0 else why_board
-                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
+                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 3, stroke=5, layout=layout)
                 block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
-                face, lines = fit(f"SOURCE: {stories[0]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
+                face, lines = fit(f"PHOTO + STORY: {stories[0]['outlet'].upper()}", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             elif 0 <= story_index < total:
                 photo = photos[story_index]
                 canvas = photo.frame(share, bool(story_index % 2))
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                label = "TOP STORY" if lead else "NEXT STORY"
+                label = "1 LEAD" if story_index == 0 else f"{story_index + 1}/{total}"
                 pill(draw, label, head, 0, 240, (0, 0, 0, 170), WHITE, layout, "counter", right=TOP_ZONE[2])
-                face, lines = fit(hook_board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
-                block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW, stroke=5)
-                face, lines = fit(f"SOURCE: {stories[story_index]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
+                face, lines = fit(f"PHOTO + STORY: {stories[story_index]['outlet'].upper()}", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             else:
                 canvas = ImageEnhance.Brightness(photos[-1].backdrop).enhance(0.7)
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                face, lines = fit("Today's top U.S. story" if lead else "The next U.S. story", "black", 96, 64, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
+                face, lines = fit(f"Today's {total} U.S. stories", "black", 96, 64, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], 400, layout, "end-title", stroke=4)
                 outlets = []
                 for story in stories:
@@ -785,7 +640,7 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                         outlets.append(story["outlet"])
                 face, lines = fit("Sources: " + " · ".join(outlets), "bold", 40, 30, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], y + 30, layout, "end-sources", fill=GREY)
-                face, lines = fit("Subscribe for tomorrow's top story", "black", 60, 44, LOW_ZONE[2] - LOW_ZONE[0], 2, layout=layout)
+                face, lines = fit("Follow for tomorrow's top story", "black", 60, 44, LOW_ZONE[2] - LOW_ZONE[0], 2, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 900, layout, "end-follow", fill=YELLOW, stroke=4)
             draw_caption(draw, chunks, second, layout)
             progress(draw, second, seconds)
@@ -798,12 +653,12 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 previous = canvas
             yield canvas
 
-    dest = folder / f"{stem}.mp4"
+    dest = folder / "short-tin.mp4"
     encode(frames(), audio, dest, seconds)
     marks = [(start + end) / 2 for start, end in spans]
-    contact_sheet(dest, folder / f"xem-{stem}.jpg", seconds, marks)
+    contact_sheet(dest, folder / "xem-short-tin.jpg", seconds, marks)
     layout.dump(
-        folder / f"{stem}.layout.json",
+        folder / "short-tin.layout.json",
         {
             "seconds": seconds,
             "scenes": [
@@ -812,7 +667,7 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
             ],
         },
     )
-    (folder / f"{stem}.txt").write_text("\n\n".join(_news_texts(stories, lead=lead)) + "\n", encoding="utf-8")
+    (folder / "short-tin.txt").write_text("\n\n".join(_news_texts(stories)) + "\n", encoding="utf-8")
     return {"file": dest, "seconds": seconds, "stories": stories}
 
 
@@ -1106,30 +961,33 @@ def build_money(when: datetime, folder: Path) -> dict:
 
 # ---------- tiêu đề và lịch ----------
 
-def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | None, news2: dict | None = None) -> None:
+def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | None) -> None:
     job = _load("job")
     lich = _load("lich")
     times = lich.public_times(when)
     items = []
     blocks = [
         f"Ngày New York: {when.strftime('%Y-%m-%d')}",
-        "Mỗi ngày 2 Short tin Mỹ, mỗi Short một câu chuyện. Thứ Tư và Chủ nhật thêm video dài. Đăng công khai ngay.",
+        "Hai Short dọc mỗi ngày: tin Mỹ 8:00 và tiền bạc 16:00 giờ miền Đông (20:00 và 04:00 giờ Việt Nam mùa đông).",
         "",
     ]
     if news:
         lead = news["stories"][0]["headline"]
-        title = job._title(lead, when, 100)
+        title = job._title(lead, when, 70) + " #Shorts"
         lines = [
             lead,
             "",
-            "One U.S. story. Sourced from the newsroom named below.",
+            "Today's lead story first. Then two supporting U.S. stories.",
             "",
             "In this Short:",
         ]
-        lines += _cite_description(news["stories"][0])
+        for index, story in enumerate(news["stories"], start=1):
+            mark = "LEAD — " if index == 1 else ""
+            lines.append(f"{index}. {mark}{story['outlet']}: {story['title']}")
+            lines.append(story["link"])
         lines += [
             "",
-            "Headlines and summaries belong to the newsrooms named in the video. On-screen pictures are original channel graphics.",
+            "Pictures and headlines belong to the newsrooms named in the video.",
             "This is not advice about your vote or your money.",
             "",
             job._tags(" ".join(story["title"] for story in news["stories"]), "news") + " #Shorts",
@@ -1137,25 +995,6 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
         description = "\n".join(lines)
         items.append({"file": str(news["file"]), "title": title, "description": description, "publish_at": times["short-tin"].isoformat(), "category": "25"})
         blocks += ["===== SHORT TIN =====", f"File: {news['file']}", f"Giờ công khai: {times['short-tin'].strftime('%Y-%m-%d %H:%M %Z')}", f"Dài {news['seconds']:.1f}s", title, "", description, ""]
-    if news2:
-        lead = news2["stories"][0]["headline"]
-        title = job._title(lead, when, 100)
-        lines = [
-            lead,
-            "",
-            "One U.S. story. Sourced from the newsroom named below.",
-            "",
-            "In this Short:",
-            *_cite_description(news2["stories"][0]),
-            "",
-            "Headlines and summaries belong to the newsrooms named in the video. On-screen pictures are original channel graphics.",
-            "This is not advice about your vote or your money.",
-            "",
-            job._tags(news2["stories"][0]["title"], "news") + " #Shorts",
-        ]
-        description = "\n".join(lines)
-        items.append({"file": str(news2["file"]), "title": title, "description": description, "publish_at": times["short-tin-2"].isoformat(), "category": "25"})
-        blocks += ["===== SHORT TIN 2 =====", f"File: {news2['file']}", f"Giờ công khai: {times['short-tin-2'].strftime('%Y-%m-%d %H:%M %Z')}", f"Dài {news2['seconds']:.1f}s", title, "", description, ""]
     if money:
         item = money["item"]
         title = job._title(item["title"], when, 92) + " #Shorts"
@@ -1176,9 +1015,7 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
         rebuilt = {Path(item["file"]).name for item in items}
         kept = [
             item for item in json.loads(manifest.read_text(encoding="utf-8"))
-            if Path(item["file"]).name not in rebuilt
-            and Path(item["file"]).name not in {"short-tien.mp4", "short-tin-2.mp4"}
-            and Path(item["file"]).exists()
+            if Path(item["file"]).name not in rebuilt and Path(item["file"]).exists()
         ]
         items = sorted(kept + items, key=lambda item: item["publish_at"])
     manifest.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1195,30 +1032,23 @@ def main() -> int:
         when = datetime.strptime(args.day, "%Y-%m-%d").replace(tzinfo=NY, hour=6)
     folder = OUT / when.strftime("%Y-%m-%d")
     folder.mkdir(parents=True, exist_ok=True)
-    news = news2 = money = None
+    news = money = None
     failed = 0
     if args.only in ("", "tin"):
         try:
-            ranked, _ready = news_parts(when, folder, limit=2)
-            news = build_news(when, folder, stories=ranked[:1], stem="short-tin", lead=True)
+            news = build_news(when, folder)
             print(f"Short tin: {news['file']} ({news['seconds']:.1f}s)")
-            if len(ranked) > 1:
-                news2 = build_news(when, folder, stories=ranked[1:2], stem="short-tin-2", lead=False)
-                print(f"Short tin 2: {news2['file']} ({news2['seconds']:.1f}s)")
-            else:
-                for leftover in folder.glob("short-tin-2.*"):
-                    leftover.unlink()
         except Exception as exc:
             failed += 1
             print(f"Chưa dựng được Short tin: {exc}")
-    if args.only == "tien":
+    if args.only in ("", "tien"):
         try:
             money = build_money(when, folder)
             print(f"Short tiền: {money['file']} ({money['seconds']:.1f}s)")
         except Exception as exc:
             failed += 1
             print(f"Chưa dựng được Short tiền: {exc}")
-    write_posts(folder, when, news, money, news2)
+    write_posts(folder, when, news, money)
     print(folder / "lich.json")
     return 1 if failed else 0
 
