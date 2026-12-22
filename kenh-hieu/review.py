@@ -44,6 +44,14 @@ def build() -> str:
 
 
 def main() -> int:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    stamp = Path(__file__).resolve().parent / "ngay-review.txt"
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%Y-%m-%d")
+    if "--mail" in sys.argv and "--lai" not in sys.argv and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == today:
+        print(f"Review ngày {today} đã gửi. Không gửi lại.")
+        return 0
     text = build()
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "review.txt"
@@ -51,6 +59,7 @@ def main() -> int:
     print(text)
     if "--mail" in sys.argv:
         print(mail.send_mail(f"[REVIEW] Kênh {NAME}", text))
+        stamp.write_text(today + "\n", encoding="utf-8")
     return 0
 
 
