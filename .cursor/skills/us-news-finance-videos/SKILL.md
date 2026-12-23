@@ -28,10 +28,11 @@ Built by `us-daily/lam_short.py` and `us-daily/lam_dai.py`. Verified by `us-dail
 
 Automation (Vietnam time):
 
-- Cloud is the primary host. GitHub Actions `us-daily.yml` on `main` runs at 18:00, 20:00, and Sunday 21:00 Vietnam.
-- 18:00 daily: `chay_cloud.py dang` builds, checks, publishes.
-- 20:00 daily: `chay_cloud.py kenh` measures the channel, replies to unreplied comments on our videos, updates playlist `Top U.S. stories` with the newest unique news Shorts plus the highest-view news Shorts.
-- Sunday 21:00: `chay_cloud.py tuan` does the same loop and emails the review.
+- Cloud is the primary host. GitHub Actions `us-daily.yml` on `main` retries every 30 minutes because scheduled runs can start hours late.
+- Publish only from 6:00 AM New York: `chay_cloud.py lich` builds, checks, publishes. Skip if it is earlier or today's slot is already done.
+- From 8:00 AM New York: measure the channel, reply to unreplied comments, update playlist `Top U.S. stories`.
+- Sunday from 9:00 AM New York: weekly review and email.
+- Do not publish at noon New York just because a delayed job finally started.
 - When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`).
 - Home PC scheduled tasks stay disabled so the local machine does not open jobs or pop windows. A manual local run may still claim a slot in `ca-lam.json` on branch `trang-thai`; cloud then skips that slot.
 

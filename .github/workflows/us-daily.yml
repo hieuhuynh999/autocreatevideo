@@ -2,16 +2,14 @@ name: us-daily
 
 on:
   schedule:
-    # 18:00 Vietnam = 11:00 UTC. Cloud là máy chính.
-    - cron: "0 11 * * *"
-    # 20:00 Vietnam = 13:00 UTC
-    - cron: "0 13 * * *"
-    # Sunday 21:00 Vietnam = 14:00 UTC
-    - cron: "0 14 * * 0"
+    # Mỗi 30 phút từ 11:07 tối đến 3:37 chiều New York.
+    # Job chỉ đăng từ 6:00 sáng New York, bỏ qua nếu chưa tới giờ hoặc đã xong.
+    # Tránh phút 00 vì GitHub hay trễ các lịch đúng giờ.
+    - cron: "7,37 4-20 * * *"
   workflow_dispatch:
     inputs:
       job:
-        description: dang, kenh, tuan, cong, or thu
+        description: dang, kenh, tuan, lich, cong, or thu
         required: true
         default: cong
 
@@ -36,12 +34,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 11 * * *" ]; then
-            echo "mode=dang" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
-            echo "mode=tuan" >> "$GITHUB_OUTPUT"
           else
-            echo "mode=kenh" >> "$GITHUB_OUTPUT"
+            echo "mode=lich" >> "$GITHUB_OUTPUT"
           fi
       - name: Run channel job
         env:

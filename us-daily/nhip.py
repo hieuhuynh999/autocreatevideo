@@ -1,8 +1,7 @@
-"""Nhịp máy nhà: ghi 5 phút trước giờ làm. Cloud kiểm tra ngay sau đó.
+"""Trạng thái ca làm trên cloud. Không in token.
 
-Không in token. File trạng thái nằm trên nhánh trang-thai, không chứa secret.
-Máy nhà ghi nhịp lúc 17:55, 19:55, Chủ nhật 20:55, và khi job bắt đầu.
-Cloud kiểm tra lúc 17:58, 19:58, Chủ nhật 20:58. Không thấy máy nhà thì chạy luôn.
+File trạng thái nằm trên nhánh trang-thai, không chứa secret.
+Ngày ca làm theo giờ New York.
 
     python us-daily/nhip.py ghi
     python us-daily/nhip.py xem
@@ -27,6 +26,7 @@ CLAIM_FILE = "ca-lam.json"
 ONLINE_FOR = timedelta(minutes=12)
 SLOTS = {"dang", "kenh", "tuan"}
 VN = timezone(timedelta(hours=7))
+NY = timezone(timedelta(hours=-5))
 GH = Path(r"C:\Users\henry.hieu\AppData\Local\gh-cli\bin\gh.exe")
 
 
@@ -159,7 +159,12 @@ def write() -> dict:
 
 
 def _today() -> str:
-    return datetime.now(VN).strftime("%Y-%m-%d")
+    try:
+        from zoneinfo import ZoneInfo
+
+        return datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    except Exception:
+        return datetime.now(NY).strftime("%Y-%m-%d")
 
 
 def read_claim() -> dict:
@@ -174,6 +179,33 @@ def claimed_by(slot: str) -> str:
         raise ValueError(f"Ca không hợp lệ: {slot}")
     host = ((read_claim().get(slot) or {}).get("host") or "").strip()
     return host
+
+
+def slot_done(slot: str) -> bool:
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    return bool((read_claim().get(slot) or {}).get("done"))
+
+
+def mark_done(slot: str, host: str) -> None:
+    if slot not in SLOTS:
+        raise ValueError(f"Ca không hợp lệ: {slot}")
+    for _ in range(3):
+        data, sha = _read_file(CLAIM_FILE)
+        today = _today()
+        if data.get("day") != today:
+            data = {"day": today}
+        current = data.get(slot) or {}
+        current["host"] = host
+        current["done"] = True
+        current["at"] = datetime.now(VN).isoformat(timespec="seconds")
+        data[slot] = current
+        try:
+            _write_file(CLAIM_FILE, data, f"Xong ca {slot}", sha)
+            return
+        except RuntimeError:
+            continue
+    raise RuntimeError(f"Không ghi được ca {slot} đã xong.")
 
 
 def claim(slot: str, host: str) -> bool:

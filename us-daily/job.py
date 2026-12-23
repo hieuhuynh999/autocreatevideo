@@ -1,6 +1,6 @@
 """Dựng một Short tin Mỹ (một câu chuyện), thứ Tư và Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
 
-Máy nhà chạy lúc 18:00 giờ Việt Nam, tức 6:00 sáng New York vào mùa đông.
+Cloud đăng từ 6:00 sáng New York. Lịch GitHub chạy lại nhiều lần vì hay bị trễ.
 Luôn kiểm định local trước. Cờ --dang mới mở Studio sau khi ĐẠT — đăng Công khai ngay, không lên lịch.
 """
 
