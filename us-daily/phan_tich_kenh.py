@@ -8,11 +8,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import youtube_api
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "us-daily"
@@ -26,12 +30,73 @@ ADS_SHORTS = 10_000_000
 
 def _kind(title: str) -> str:
     text = title.lower()
-    if any(token in text for token in ("dollar", "401", "ira", "paycheck", "mortgage", "percent", "%")):
+    if "%" in text or re.search(r"\b(dollar|401k?|ira|paycheck|mortgage|percent)\b", text):
         return "tien"
     return "tin"
 
 
+def _collect_api() -> tuple[list[dict], int | None]:
+    token = youtube_api.access_token()
+    channels = youtube_api.get(token, "channels", {"part": "statistics,contentDetails", "mine": "true"})
+    items = channels.get("items") or []
+    if not items:
+        return [], None
+    stats = items[0].get("statistics") or {}
+    subs = int(stats["subscriberCount"]) if stats.get("subscriberCount") is not None else None
+    uploads = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+    if not uploads:
+        return [], subs
+    ids: list[str] = []
+    page = ""
+    for _ in range(4):
+        params = {"part": "contentDetails", "playlistId": uploads, "maxResults": "50"}
+        if page:
+            params["pageToken"] = page
+        payload = youtube_api.get(token, "playlistItems", params)
+        for row in payload.get("items") or []:
+            vid = (row.get("contentDetails") or {}).get("videoId")
+            if vid:
+                ids.append(vid)
+        page = payload.get("nextPageToken") or ""
+        if not page:
+            break
+    rows = []
+    for start in range(0, len(ids), 50):
+        chunk = ids[start : start + 50]
+        details = youtube_api.get(
+            token,
+            "videos",
+            {"part": "snippet,contentDetails,statistics,status", "id": ",".join(chunk)},
+        )
+        for row in details.get("items") or []:
+            if ((row.get("status") or {}).get("privacyStatus") or "") != "public":
+                continue
+            seconds = youtube_api.duration_seconds((row.get("contentDetails") or {}).get("duration") or "")
+            if seconds <= 0 or seconds > 60:
+                continue
+            title = ((row.get("snippet") or {}).get("title") or "")
+            published = ((row.get("snippet") or {}).get("publishedAt") or "")[:10].replace("-", "")
+            stats_row = row.get("statistics") or {}
+            rows.append(
+                {
+                    "id": row.get("id"),
+                    "title": title,
+                    "views": int(stats_row.get("viewCount") or 0),
+                    "likes": int(stats_row.get("likeCount") or 0),
+                    "comments": int(stats_row.get("commentCount") or 0),
+                    "duration": seconds,
+                    "upload_date": published,
+                    "subs": subs,
+                    "kind": _kind(title),
+                }
+            )
+    return rows, subs
+
+
 def collect() -> dict:
+    if youtube_api.ready():
+        rows, subs = _collect_api()
+        return _report(rows, subs)
     import yt_dlp
 
     flat_opts = {"quiet": True, "extract_flat": True, "skip_download": True, "playlistend": 120}
@@ -59,10 +124,14 @@ def collect() -> dict:
                     "kind": _kind(title),
                 }
             )
+    subs = next((row["subs"] for row in rows if row.get("subs") is not None), None)
+    return _report(rows, subs)
+
+
+def _report(rows: list[dict], subs: int | None) -> dict:
     views = [row["views"] for row in rows]
     tin = [row for row in rows if row["kind"] == "tin"]
     tien = [row for row in rows if row["kind"] == "tien"]
-    subs = next((row["subs"] for row in rows if row.get("subs") is not None), None)
     report = {
         "when": datetime.now(NY).isoformat(),
         "subs": subs,
@@ -108,7 +177,7 @@ def render(report: dict) -> str:
     lines += [
         "",
         "Hướng đang chạy: 2 Short tin/ngày (mỗi Short một câu chuyện) + video dài thứ Tư và Chủ nhật.",
-        "Tự động: 18:00 đăng video, 20:00 trả lời bình luận và cập nhật playlist, Chủ nhật 21:00 review + mail.",
+        "Tự động: từ 6:00 sáng New York đăng video, từ 8:00 sáng New York trả lời bình luận và cập nhật playlist, Chủ nhật từ 9:00 sáng New York review + mail.",
         "Video cũ giữ lại vì view vẫn tính vào 90 ngày. Chỉ ẩn bản đăng trùng gần như không ai xem.",
         "",
         "Mốc 30 ngày từ 22/12/2026 đến 21/01/2027:",

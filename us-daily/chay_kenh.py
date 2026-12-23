@@ -25,12 +25,31 @@ def _run(python: Path, script: str, extra: list[str], log) -> int:
         [str(python), "-u", str(ROOT / "us-daily" / script), *extra],
         cwd=ROOT,
         env=env,
-        stdout=log,
+        stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
+    output = proc.stdout or ""
+    log.write(output)
     log.write(f"\n{script} exit={proc.returncode}\n")
+    if os.environ.get("US_DAILY_HOST") == "cloud" or sys.stdout.isatty() or os.environ.get("GITHUB_ACTIONS"):
+        print(output, end="" if output.endswith("\n") else "\n")
+        print(f"{script} exit={proc.returncode}")
     return proc.returncode
+
+
+def _heartbeat(python: Path) -> None:
+    if os.environ.get("US_DAILY_HOST") == "cloud" or os.environ.get("GITHUB_ACTIONS"):
+        return
+    subprocess.run(
+        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
+        cwd=ROOT,
+        env=dict(os.environ, PYTHONUTF8="1"),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
 
 
 def main() -> int:
@@ -46,23 +65,14 @@ def main() -> int:
     if not nhip.claim(slot, host):
         print("Ca này hôm nay đã có máy khác nhận.")
         return 0
-    subprocess.run(
-        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
-        cwd=ROOT,
-        env=dict(os.environ, PYTHONUTF8="1"),
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    _heartbeat(python)
     with log_path.open("w", encoding="utf-8", errors="replace") as handle:
         code |= _run(python, "phan_tich_kenh.py", mail, handle)
         code |= _run(python, "tuong_tac.py", [], handle)
         code |= _run(python, "playlist.py", [], handle)
         handle.write(f"\nexit={code}\n")
-    subprocess.run(
-        [str(python), "-u", str(ROOT / "us-daily" / "nhip.py"), "ghi"],
-        cwd=ROOT,
-        env=dict(os.environ, PYTHONUTF8="1"),
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    _heartbeat(python)
+    print(f"Nhật ký tương tác: {log_path.name}. exit={code}")
     return code
 
 

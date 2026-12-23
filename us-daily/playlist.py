@@ -36,13 +36,15 @@ def _same_story(left: str, right: str) -> bool:
     return len(shorter) >= 28 and longer.startswith(shorter)
 
 
-def _wanted(limit: int = 8) -> list[dict]:
-    report_path = OUT / "kenh-tuan.json"
-    if not report_path.exists():
-        return []
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    rows = [row for row in report.get("rows") or [] if row.get("kind") == "tin" and row.get("id")]
-    newest = sorted(rows, key=lambda row: str(row.get("upload_date") or ""), reverse=True)
+def _money_title(title: str) -> bool:
+    text = (title or "").lower()
+    if "%" in text:
+        return True
+    return bool(re.search(r"\b(dollar|401k?|ira|paycheck|mortgage|percent)\b", text))
+
+
+def _pick(rows: list[dict], limit: int) -> list[dict]:
+    newest = sorted(rows, key=lambda row: str(row.get("upload_date") or row.get("published") or ""), reverse=True)
     hottest = sorted(rows, key=lambda row: -int(row.get("views") or 0))
     picked, seen = [], set()
     for row in [*newest[:2], *hottest]:
@@ -54,6 +56,68 @@ def _wanted(limit: int = 8) -> list[dict]:
         if len(picked) >= limit:
             break
     return picked
+
+
+def _wanted_api(limit: int = 8) -> list[dict]:
+    token = youtube_api.access_token()
+    channels = youtube_api.get(token, "channels", {"part": "contentDetails", "mine": "true"})
+    items = channels.get("items") or []
+    if not items:
+        return []
+    uploads = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+    if not uploads:
+        return []
+    ids: list[str] = []
+    page = ""
+    for _ in range(4):
+        params = {"part": "snippet,contentDetails", "playlistId": uploads, "maxResults": "50"}
+        if page:
+            params["pageToken"] = page
+        payload = youtube_api.get(token, "playlistItems", params)
+        for row in payload.get("items") or []:
+            vid = ((row.get("snippet") or {}).get("resourceId") or {}).get("videoId") or (row.get("contentDetails") or {}).get("videoId")
+            if vid:
+                ids.append(vid)
+        page = payload.get("nextPageToken") or ""
+        if not page:
+            break
+    rows = []
+    for start in range(0, len(ids), 50):
+        chunk = ids[start : start + 50]
+        details = youtube_api.get(
+            token,
+            "videos",
+            {"part": "snippet,contentDetails,statistics,status", "id": ",".join(chunk)},
+        )
+        for row in details.get("items") or []:
+            status = (row.get("status") or {}).get("privacyStatus") or ""
+            title = ((row.get("snippet") or {}).get("title") or "")
+            seconds = youtube_api.duration_seconds((row.get("contentDetails") or {}).get("duration") or "")
+            if status != "public" or seconds <= 0 or seconds > 60 or _money_title(title):
+                continue
+            rows.append(
+                {
+                    "id": row.get("id"),
+                    "title": title,
+                    "views": int((row.get("statistics") or {}).get("viewCount") or 0),
+                    "published": ((row.get("snippet") or {}).get("publishedAt") or ""),
+                    "kind": "tin",
+                }
+            )
+    return _pick(rows, limit)
+
+
+def _wanted(limit: int = 8) -> list[dict]:
+    if youtube_api.ready():
+        rows = _wanted_api(limit)
+        if rows:
+            return rows
+    report_path = OUT / "kenh-tuan.json"
+    if not report_path.exists():
+        return []
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    rows = [row for row in report.get("rows") or [] if row.get("kind") == "tin" and row.get("id")]
+    return _pick(rows, limit)
 
 
 def _current_ids(page) -> set[str]:
@@ -156,6 +220,8 @@ def _playlist_ids(token: str) -> set[str]:
 
 def _run_api() -> dict:
     wanted = _wanted()
+    if not wanted:
+        raise RuntimeError("Không chọn được Short tin để đưa vào playlist.")
     token = youtube_api.access_token()
     have = _playlist_ids(token)
     added, failed, skipped = [], [], []
@@ -183,6 +249,8 @@ def _run_api() -> dict:
     have = _playlist_ids(token)
     failed = [vid for vid in failed if vid not in have]
     added = [vid for vid in added if vid in have]
+    missing = [row.get("id") for row in wanted[:2] if row.get("id") and row.get("id") not in have]
+    failed.extend(vid for vid in missing if vid not in failed)
     result = {
         "playlist": PLAYLIST,
         "wanted": [row.get("id") for row in wanted],
@@ -243,11 +311,17 @@ def run() -> dict:
 
 
 def main() -> int:
-    result = run()
+    try:
+        result = run()
+    except Exception as exc:
+        print(f"Playlist lỗi ({exc.__class__.__name__}): {exc}")
+        return 1
     print(
         f"Playlist {PLAYLIST}: thêm {len(result['added'])}, "
         f"đã có {len(result['skipped'])}, lỗi {len(result['failed'])}."
     )
+    if result.get("wanted"):
+        print("Playlist muốn:", ", ".join(result["wanted"]))
     return 1 if result["failed"] else 0
 
 

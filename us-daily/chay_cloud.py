@@ -30,9 +30,9 @@ NY = ZoneInfo("America/New_York")
 DANG_HOUR = 6
 DANG_LAST_HOUR = 11
 KENH_HOUR = 8
-KENH_LAST_HOUR = 14
+KENH_LAST_HOUR = 17
 TUAN_HOUR = 9
-TUAN_LAST_HOUR = 14
+TUAN_LAST_HOUR = 17
 
 
 def _run(script: str, extra: list[str]) -> int:
@@ -49,7 +49,7 @@ def _now_ny() -> datetime:
     return datetime.now(NY)
 
 
-def _published_today() -> int:
+def _today_uploads() -> list[dict]:
     sys.path.insert(0, str(ROOT / "us-daily"))
     import youtube_api
 
@@ -57,25 +57,53 @@ def _published_today() -> int:
     channels = youtube_api.get(token, "channels", {"part": "contentDetails", "mine": "true"})
     items = channels.get("items") or []
     if not items:
-        return 0
+        return []
     uploads = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
     if not uploads:
-        return 0
+        return []
     payload = youtube_api.get(
         token,
         "playlistItems",
-        {"part": "snippet", "playlistId": uploads, "maxResults": "10"},
+        {"part": "snippet,contentDetails", "playlistId": uploads, "maxResults": "15"},
     )
     today = _now_ny().date()
-    count = 0
+    ids = []
+    stamps = {}
     for row in payload.get("items") or []:
-        stamp = ((row.get("snippet") or {}).get("publishedAt") or "").replace("Z", "+00:00")
-        if not stamp:
+        snippet = row.get("snippet") or {}
+        stamp = (snippet.get("publishedAt") or "").replace("Z", "+00:00")
+        vid = ((snippet.get("resourceId") or {}).get("videoId")) or (row.get("contentDetails") or {}).get("videoId")
+        if not stamp or not vid:
             continue
         when = datetime.fromisoformat(stamp).astimezone(NY)
         if when.date() == today:
-            count += 1
-    return count
+            ids.append(vid)
+            stamps[vid] = when
+    if not ids:
+        return []
+    details = youtube_api.get(token, "videos", {"part": "contentDetails,snippet", "id": ",".join(ids)})
+    rows = []
+    for row in details.get("items") or []:
+        vid = row.get("id") or ""
+        rows.append(
+            {
+                "id": vid,
+                "title": ((row.get("snippet") or {}).get("title") or ""),
+                "seconds": youtube_api.duration_seconds((row.get("contentDetails") or {}).get("duration") or ""),
+                "when": stamps.get(vid),
+            }
+        )
+    return rows
+
+
+def _pack_ready(rows: list[dict], when: datetime) -> bool:
+    shorts = [row for row in rows if 0 < int(row.get("seconds") or 0) <= 60]
+    longs = [row for row in rows if int(row.get("seconds") or 0) > 60]
+    if len(shorts) < 2:
+        return False
+    if when.weekday() in {2, 6} and not longs:
+        return False
+    return True
 
 
 def _dry_run() -> int:
@@ -146,13 +174,15 @@ def _run_slot(mode: str, force: bool) -> int:
 def _schedule() -> int:
     now = _now_ny()
     print(f"Giờ New York: {now.strftime('%Y-%m-%d %H:%M')}.")
-    published = 0
+    uploads = []
     try:
-        published = _published_today()
-        print(f"Video đã đăng trong ngày New York: {published}.")
+        uploads = _today_uploads()
+        shorts = sum(1 for row in uploads if 0 < int(row.get("seconds") or 0) <= 60)
+        longs = sum(1 for row in uploads if int(row.get("seconds") or 0) > 60)
+        print(f"Video đã đăng trong ngày New York: {len(uploads)} (Short {shorts}, dài {longs}).")
     except Exception as exc:
         print(f"Không đếm được video hôm nay ({exc.__class__.__name__}).")
-    if published >= 2 and not nhip.slot_done("dang"):
+    if _pack_ready(uploads, now) and not nhip.slot_done("dang"):
         nhip.mark_done("dang", "cloud")
     if now.hour < DANG_HOUR:
         print("Chưa tới 6:00 sáng New York. Chưa đăng.")
@@ -164,14 +194,14 @@ def _schedule() -> int:
     if now.hour < KENH_HOUR:
         print("Đã đăng. Chưa tới 8:00 sáng New York để tương tác.")
         return 0
-    if now.hour >= 16:
+    if now.hour >= KENH_LAST_HOUR:
         print("Đã qua chiều New York. Không chạy tương tác ban đêm.")
         return 0
     if not nhip.slot_done("kenh"):
         code = _run_slot("kenh", False)
         if code:
             return code
-    if now.weekday() == 6 and TUAN_HOUR <= now.hour < 16 and not nhip.slot_done("tuan"):
+    if now.weekday() == 6 and TUAN_HOUR <= now.hour < TUAN_LAST_HOUR and not nhip.slot_done("tuan"):
         return _run_slot("tuan", False)
     print("Các ca trong ngày New York đã xong hoặc chưa tới giờ.")
     return 0
