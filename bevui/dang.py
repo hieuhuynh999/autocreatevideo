@@ -24,8 +24,35 @@ OUT = ROOT / "output" / "bevui"
 CDP = "http://127.0.0.1:9399"
 
 
+LIMIT = re.compile(
+    r"giới hạn tải(?: video)? lên hằng ngày|đã đạt đến giới hạn tải lên|daily upload limit",
+    re.I,
+)
+
+# Bản chữ chuyển động đã công khai. Không đăng lại các từ này.
+PUBLIC_MOTION = {
+    "Hello": "https://youtube.com/shorts/J8M8aIxC7vE",
+    "Goodbye": "https://youtube.com/shorts/1LVjKSV0Ft8",
+    "Apple": "https://youtube.com/shorts/6vuWEEZiTLk",
+    "Banana": "https://youtube.com/shorts/ujmqc6e35wg",
+}
+
+
 def limited(page) -> bool:
-    return page.get_by_text(re.compile(r"giới hạn tải video lên hằng ngày|daily upload limit", re.I)).count() > 0
+    try:
+        text = page.inner_text("body")
+    except Exception:
+        text = ""
+    return bool(LIMIT.search(text))
+
+
+def studio_page(browser):
+    for context in browser.contexts:
+        for page in context.pages:
+            if "studio.youtube.com" in page.url or "youtube.com" in page.url:
+                return page
+    context = browser.contexts[0]
+    return context.pages[0] if context.pages else context.new_page()
 
 
 def close_dialogs(page) -> None:
@@ -142,38 +169,71 @@ def upload_one(page, folder: Path, item: dict) -> str:
 
 
 def already_posted(folder: Path) -> set[str]:
+    posted = set(PUBLIC_MOTION)
     path = folder / "da-dang.txt"
     if not path.exists():
-        return set()
-    posted = set()
+        return posted
     for line in path.read_text(encoding="utf-8").splitlines():
-        if "\t" in line:
-            posted.add(line.split("\t", 1)[0])
+        if "\t" not in line:
+            continue
+        key = line.split("\t", 1)[0]
+        posted.add(key)
+        if key == "short-1.mp4":
+            meta = folder / "short-1.json"
+        elif key == "short-2.mp4":
+            meta = folder / "short-2.json"
+        else:
+            meta = None
+        if meta and meta.exists():
+            word = json.loads(meta.read_text(encoding="utf-8")).get("word")
+            if word:
+                posted.add(word)
     return posted
 
 
-def publish(day: str) -> tuple[bool, str]:
+def ensure_pack(day: str) -> Path:
     folder = OUT / day
+    if (folder / "short-1.mp4").exists() and (folder / "short-2.mp4").exists():
+        return folder
+    import subprocess
+
+    subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_short.py"), "--day", day], cwd=ROOT, check=True)
+    when = giao_an.today()
+    if day == when.isoformat() and when.weekday() == 6:
+        subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_dai.py"), "--day", day], cwd=ROOT, check=True)
+    return folder
+
+
+def publish(day: str) -> tuple[bool, str]:
+    folder = ensure_pack(day)
     passed, verdict = kiem_dinh.check(folder)
     if not passed:
         return False, verdict
     rival_ok, rival_report = so_sanh.compare(folder)
     if not rival_ok:
         return False, rival_report
-    from playwright.sync_api import sync_playwright
-
     posted = already_posted(folder)
     lines = [f"Ngày Việt Nam: {day}", verdict, rival_report, ""]
+    pending = []
+    for name in ("short-1", "short-2"):
+        meta = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+        word = meta["word"]
+        if word in posted or name in posted or f"{name}.mp4" in posted:
+            link = PUBLIC_MOTION.get(word, "")
+            lines.append(f"{word}: đã đăng trước đó, không đăng lại. {link}".strip())
+            continue
+        pending.append((name, meta))
+    long_pending = (folder / "dai-tuan.json").exists() and "dai-tuan" not in posted
+    if not pending and not long_pending:
+        return True, "\n".join(lines)
+    from playwright.sync_api import sync_playwright
+
     playwright = sync_playwright().start()
     try:
         browser = playwright.chromium.connect_over_cdp(CDP)
-        page = browser.contexts[0].pages[0]
-        for name in ("short-1", "short-2"):
-            meta = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+        page = studio_page(browser)
+        for name, meta in pending:
             word = meta["word"]
-            if word in posted:
-                lines.append(f"{word}: đã đăng trước đó, không đăng lại.")
-                continue
             link = upload_one(page, folder, meta)
             posted.add(word)
             with (folder / "da-dang.txt").open("a", encoding="utf-8") as handle:
