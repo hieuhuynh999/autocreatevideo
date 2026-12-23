@@ -2,10 +2,10 @@ name: us-daily
 
 on:
   schedule:
-    # Mỗi 30 phút từ 11:07 tối đến 3:37 chiều New York.
+    # Mỗi 30 phút từ 11:07 tối đến 4:37 chiều New York.
     # Job chỉ đăng từ 6:00 sáng New York, bỏ qua nếu chưa tới giờ hoặc đã xong.
     # Tránh phút 00 vì GitHub hay trễ các lịch đúng giờ.
-    - cron: "7,37 4-20 * * *"
+    - cron: "7,37 4-21 * * *"
   workflow_dispatch:
     inputs:
       job:

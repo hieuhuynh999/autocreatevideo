@@ -190,7 +190,7 @@ def main() -> int:
     started = datetime.now(VN).strftime("%Y-%m-%d %H:%M")
     done = folder / "da-dang.txt"
     posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
-    needed = {"short-tin.mp4"}
+    needed = {"short-tin.mp4", "short-tin-2.mp4"}
     if when.weekday() in {2, 6}:
         needed.add("dai-tuan.mp4")
     if needed <= posted_before:

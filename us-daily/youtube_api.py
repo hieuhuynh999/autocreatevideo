@@ -62,6 +62,31 @@ def request(token: str, method: str, url: str, payload: dict | None = None, time
     return json.loads(raw) if raw else {}
 
 
+def duration_seconds(iso: str) -> int:
+    text = (iso or "").strip().upper()
+    if not text.startswith("PT"):
+        return 0
+    hours = minutes = seconds = 0
+    number = ""
+    for char in text[2:]:
+        if char.isdigit():
+            number += char
+            continue
+        if not number:
+            return 0
+        value = int(number)
+        number = ""
+        if char == "H":
+            hours = value
+        elif char == "M":
+            minutes = value
+        elif char == "S":
+            seconds = value
+        else:
+            return 0
+    return hours * 3600 + minutes * 60 + seconds
+
+
 def get(token: str, path: str, params: dict) -> dict:
     url = "https://www.googleapis.com/youtube/v3/" + path + "?" + urllib.parse.urlencode(params)
     return request(token, "GET", url)

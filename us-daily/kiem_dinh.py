@@ -31,10 +31,11 @@ RIVALS = {
 }
 RULES = {
     "short-tin": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
+    "short-tin-2": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
     "short-tien": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
     "dai-tuan": {"shape": (1280, 720), "min": 120, "max": 900, "fps": 23},
 }
-REQUIRED = {"short-tin"}
+REQUIRED = {"short-tin", "short-tin-2"}
 OUTLETS = ("PBS", "NPR", "New York Times")
 LUFS_RANGE = (-20.0, -9.0)
 BENCHMARK = Path(__file__).with_name("doi_thu_short.json")
@@ -187,6 +188,8 @@ def _slot(item: dict) -> str:
     name = Path(item["file"]).name
     if name.startswith("dai-tuan"):
         return "dai-tuan"
+    if name.startswith("short-tin-2"):
+        return "short-tin-2"
     return "short-tien" if name.startswith("short-tien") else "short-tin"
 
 
@@ -234,11 +237,13 @@ def check(folder: Path) -> tuple[bool, str]:
                 layout_bad, layout_warn = _layout_problems(path)
                 bad += layout_bad
                 warn += layout_warn
-            mark = {} if slot == "dai-tuan" else (bench.get("tin" if slot == "short-tin" else "tien") or {})
+            mark = {} if slot == "dai-tuan" else (bench.get("tin" if slot in {"short-tin", "short-tin-2"} else "tien") or {})
             if mark.get("duration_median"):
                 low, high = mark["duration_low"], mark["duration_high"]
                 if length > high + 10 or length < low - 10:
-                    warn.append(f"dài {length:.0f}s, Short đối thủ {low:.0f}–{high:.0f}s (trung vị {mark['duration_median']:.0f}s)")
+                    warn.append(f"dài {length:.0f}s, ngoài khoảng Short đối thủ {low:.0f}–{high:.0f}s (trung vị {mark['duration_median']:.0f}s)")
+                elif length < low or length > high:
+                    warn.append(f"dài {length:.0f}s, sát khoảng Short đối thủ {low:.0f}–{high:.0f}s (trung vị {mark['duration_median']:.0f}s)")
                 else:
                     warn.append(f"dài {length:.0f}s, trong khoảng Short đối thủ {low:.0f}–{high:.0f}s")
             if loud is not None and mark.get("lufs_median") is not None:
@@ -252,7 +257,7 @@ def check(folder: Path) -> tuple[bool, str]:
                 bad.append("tiêu đề bài tiền không có chữ số")
             if "not personal financial advice" not in description.lower():
                 bad.append("mô tả thiếu câu not personal financial advice")
-        if slot == "short-tin" and not any(name in description for name in OUTLETS):
+        if slot in {"short-tin", "short-tin-2"} and not any(name in description for name in OUTLETS):
             bad.append("mô tả Short tin không nêu PBS, NPR hay New York Times")
         if slot != "dai-tuan" and "#Shorts" not in title + description:
             bad.append("Short thiếu #Shorts")
@@ -261,11 +266,11 @@ def check(folder: Path) -> tuple[bool, str]:
         script = path.with_suffix(".txt")
         if script.exists():
             spoken = script.read_text(encoding="utf-8").lower()
-            if slot == "short-tin" and not spoken.startswith("according to "):
+            if slot in {"short-tin", "short-tin-2"} and not spoken.startswith("according to "):
                 bad.append("Short tin thiếu câu hook trích dẫn nguồn báo")
-            if slot == "short-tin" and spoken.count("according to ") < 2:
+            if slot in {"short-tin", "short-tin-2"} and spoken.count("according to ") < 2:
                 bad.append("Short tin thiếu câu re-hook trích dẫn tóm tắt của báo")
-            if slot == "short-tin" and "that is " not in spoken:
+            if slot in {"short-tin", "short-tin-2"} and "that is " not in spoken:
                 bad.append("Short tin thiếu câu ghi tên báo và tác giả")
             if slot == "short-tien":
                 first = spoken.strip().split("\n\n", 1)[0].strip()
@@ -281,7 +286,7 @@ def check(folder: Path) -> tuple[bool, str]:
                     bad.append("Short tiền thiếu câu hook mở đầu")
                 if "this week" not in spoken:
                     bad.append("Short tiền thiếu việc làm trong tuần")
-        rival = None if slot == "dai-tuan" else board.get("tin" if slot == "short-tin" else "tien")
+        rival = None if slot == "dai-tuan" else board.get("tin" if slot in {"short-tin", "short-tin-2"} else "tien")
         if rival:
             plain = len(title.replace(" #Shorts", ""))
             if plain < rival["low"] or plain > rival["high"]:
