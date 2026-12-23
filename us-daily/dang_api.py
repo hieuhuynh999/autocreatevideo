@@ -78,6 +78,31 @@ def _upload(token: str, item: dict) -> str:
     return f"https://youtu.be/{video_id}"
 
 
+def _live_titles(token: str) -> set[str]:
+    channels = youtube_api.get(token, "channels", {"part": "contentDetails", "mine": "true"})
+    items = channels.get("items") or []
+    if not items:
+        return set()
+    uploads = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+    if not uploads:
+        return set()
+    found: set[str] = set()
+    page = ""
+    for _ in range(3):
+        params = {"part": "snippet", "playlistId": uploads, "maxResults": "50"}
+        if page:
+            params["pageToken"] = page
+        payload = youtube_api.get(token, "playlistItems", params)
+        for row in payload.get("items") or []:
+            title = ((row.get("snippet") or {}).get("title") or "").strip()
+            if title:
+                found.add(title)
+        page = payload.get("nextPageToken") or ""
+        if not page:
+            break
+    return found
+
+
 def upload_day(folder: Path) -> int:
     manifest = folder / "lich.json"
     done = folder / "da-dang.txt"
@@ -102,7 +127,15 @@ def upload_day(folder: Path) -> int:
     _require_local_pass(folder)
     print("Kiểm định local ĐẠT. Đăng bằng YouTube API, công khai ngay.")
     token = youtube_api.access_token()
+    live_titles = _live_titles(token)
     for item in items:
+        title = (item.get("title") or "").strip()
+        if title and title in live_titles:
+            name = Path(item["file"]).name
+            with done.open("a", encoding="utf-8") as handle:
+                handle.write(name + "\n")
+            print(f"Đã có trên kênh, không đăng lại: {title}")
+            continue
         link = _upload(token, item)
         name = Path(item["file"]).name
         with done.open("a", encoding="utf-8") as handle:
