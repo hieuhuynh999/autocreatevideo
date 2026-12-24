@@ -383,6 +383,77 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
             points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
         draw.polygon(points, fill=(255, 200, 40), outline=INK)
         draw.line(points + [points[0]], fill=INK, width=5)
+    elif slug == "mom":
+        wave = int(math.sin(phase / 1.6) * 12)
+        skin = (255, 214, 186)
+        hair = (92, 52, 36)
+        draw.ellipse(box(-78, -124, 78, 18), fill=hair, outline=INK, width=4)
+        draw.ellipse(box(-92, -36, -46, 78), fill=hair, outline=INK, width=3)
+        draw.ellipse(box(46, -36, 92, 78), fill=hair, outline=INK, width=3)
+        draw.polygon(
+            [
+                (cx - int(30 * s), cy + int(22 * s)),
+                (cx + int(30 * s), cy + int(22 * s)),
+                (cx + int(74 * s), cy + int(122 * s)),
+                (cx - int(74 * s), cy + int(122 * s)),
+            ],
+            fill=(232, 92, 140),
+            outline=INK,
+        )
+        draw.ellipse(box(-104, 28, -46, 74), fill=skin, outline=INK, width=3)
+        draw.ellipse(box(42, 10 + wave, 112, 56 + wave), fill=skin, outline=INK, width=3)
+        draw.ellipse(box(-56, -96, 56, 28), fill=skin, outline=INK, width=4)
+        draw.pieslice(box(-56, -108, 56, -18), 200, 340, fill=hair)
+        draw.ellipse(box(-28, -42, -10, -22), fill=INK)
+        draw.ellipse(box(10, -42, 28, -22), fill=INK)
+        draw.ellipse(box(-24, -38, -16, -30), fill=WHITE)
+        draw.ellipse(box(14, -38, 22, -30), fill=WHITE)
+        draw.ellipse(box(-36, -16, -20, -2), fill=(255, 168, 176))
+        draw.ellipse(box(20, -16, 36, -2), fill=(255, 168, 176))
+        draw.arc(box(-18, -8, 18, 16), 20, 160, fill=INK, width=3)
+    elif slug == "dad":
+        wave = int(math.sin(phase / 1.6) * 12)
+        skin = (255, 214, 186)
+        hair = (62, 48, 40)
+        draw.rounded_rectangle(box(-58, 18, 58, 92), radius=int(16 * s), fill=(46, 122, 196), outline=INK, width=4)
+        draw.rectangle(box(-22, 88, -4, 124), fill=(52, 64, 92), outline=INK, width=3)
+        draw.rectangle(box(4, 88, 22, 124), fill=(52, 64, 92), outline=INK, width=3)
+        draw.ellipse(box(-108, 28, -48, 74), fill=skin, outline=INK, width=3)
+        draw.ellipse(box(44, 8 + wave, 114, 54 + wave), fill=skin, outline=INK, width=3)
+        draw.ellipse(box(-54, -92, 54, 30), fill=skin, outline=INK, width=4)
+        draw.pieslice(box(-56, -108, 56, -28), 190, 350, fill=hair)
+        draw.ellipse(box(-26, -40, -8, -20), fill=INK)
+        draw.ellipse(box(8, -40, 26, -20), fill=INK)
+        draw.ellipse(box(-22, -36, -14, -28), fill=WHITE)
+        draw.ellipse(box(12, -36, 20, -28), fill=WHITE)
+        draw.arc(box(-16, -6, 16, 18), 20, 160, fill=INK, width=3)
+    elif slug == "eyes":
+        blink = phase % 14 < 2
+        gaze = int(math.sin(phase / 2.4) * 8)
+        for dx in (-54, 54):
+            draw.ellipse(box(dx - 50, -42, dx + 50, 58), fill=WHITE, outline=INK, width=6)
+            if blink:
+                draw.arc(box(dx - 36, -8, dx + 36, 28), 200, 340, fill=INK, width=6)
+            else:
+                draw.ellipse(box(dx - 26 + gaze, -18, dx + 26 + gaze, 36), fill=(70, 130, 210))
+                draw.ellipse(box(dx - 12 + gaze, -4, dx + 12 + gaze, 22), fill=INK)
+                draw.ellipse(box(dx - 6 + gaze, -2, dx + 4 + gaze, 8), fill=WHITE)
+    elif slug == "hands":
+        gap = 10 if phase % 6 < 3 else 30
+        skin = (255, 214, 170)
+        for side in (-1, 1):
+            ox = side * (52 + gap)
+            draw.rounded_rectangle(box(ox - 36, -8, ox + 36, 78), radius=int(18 * s), fill=skin, outline=INK, width=4)
+            for finger, height in ((-28, 78), (-10, 96), (8, 90), (26, 68)):
+                draw.rounded_rectangle(
+                    box(ox + finger - 8, -height, ox + finger + 10, 4),
+                    radius=int(8 * s),
+                    fill=skin,
+                    outline=INK,
+                    width=3,
+                )
+            thumb_x = ox - side * 42
+            draw.ellipse(box(thumb_x - 16, 8, thumb_x + 16, 42), fill=skin, outline=INK, width=3)
     elif slug == "bird":
         wing = int(math.sin(phase / 1.5) * 16)
         draw.ellipse(box(-84, -36, 70, 58), fill=(70, 156, 230), outline=INK, width=5)
