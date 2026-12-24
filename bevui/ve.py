@@ -75,10 +75,10 @@ WORD_ACTION = {
 
 
 def pose_for(lesson: dict, beat: int) -> str:
-    """Mỗi nhịp một động tác. Nhân vật diễn từ, không đứng yên."""
+    """Mỗi nhịp một động tác. Hai giây đầu nhân vật đã diễn đúng từ."""
     action = WORD_ACTION.get(lesson.get("slug"), "point")
     return {
-        1: "look",
+        1: action,
         2: action,
         3: "point",
         4: "hop",
@@ -156,14 +156,15 @@ def rabbit(
     draw.ellipse(box(-28, 8, -12, 22), fill=(255, 196, 206))
     draw.ellipse(box(12, 8, 28, 22), fill=(255, 196, 206))
     blink = phase % 12 == 0
+    gaze = 5 if pose in {"look", "eat", "hold", "point"} else 0
     if blink:
-        draw.arc(box(-26, -10, -6, 8), 200, 340, fill=INK, width=3)
-        draw.arc(box(6, -10, 26, 8), 200, 340, fill=INK, width=3)
+        draw.arc(box(-26 + gaze, -10, -6 + gaze, 8), 200, 340, fill=INK, width=3)
+        draw.arc(box(6 + gaze, -10, 26 + gaze, 8), 200, 340, fill=INK, width=3)
     else:
-        draw.ellipse(box(-24, -12, -8, 8), fill=INK)
-        draw.ellipse(box(8, -12, 24, 8), fill=INK)
-        draw.ellipse(box(-20, -10, -14, -4), fill=WHITE)
-        draw.ellipse(box(12, -10, 18, -4), fill=WHITE)
+        draw.ellipse(box(-24 + gaze, -12, -8 + gaze, 8), fill=INK)
+        draw.ellipse(box(8 + gaze, -12, 24 + gaze, 8), fill=INK)
+        draw.ellipse(box(-20 + gaze, -10, -14 + gaze, -4), fill=WHITE)
+        draw.ellipse(box(12 + gaze, -10, 18 + gaze, -4), fill=WHITE)
     draw.ellipse(box(-8, 12, 8, 26), fill=PINK)
     if talking and phase % 2 == 0:
         draw.ellipse(box(-12, 28, 12, 46), fill=(180, 60, 80), outline=INK, width=2)
@@ -410,23 +411,35 @@ def short_frame(
     rabbit(draw, 230 + walk, 760, 1.72, pose, phase, talking=True)
     letter_boxes = _letter_row(image, lesson["word"], phase, beat)
     draw = ImageDraw.Draw(image)
-    show_icon = beat != 3 or phase >= 16
-    if show_icon:
-        pop = 1.0
-        if beat == 3:
-            pop = min(1.22, 0.28 + (phase - 16) * 0.18)
-        icon_x = 760
-        icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
-        if beat in {2, 5} and pose_for(lesson, beat) == "eat":
-            icon_x = 560 + walk
-            icon_y = 850
-        elif beat == 5:
-            icon_x = 620 + walk
-            icon_y = 820
-        scale = 1.35 * max(0.35, pop)
-        icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
-        if beat == 3 and phase >= 16:
-            _spark(draw, icon_x, icon_y, phase)
+    action = pose_for(lesson, beat)
+    pop = 1.0
+    if beat == 3:
+        pop = min(1.22, 0.72 + phase * 0.02)
+    icon_x = 760
+    icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
+    if action == "eat":
+        icon_x = 560 + walk
+        icon_y = 850
+    elif action == "hold":
+        icon_x = 640 + walk
+        icon_y = 830
+    elif beat == 5:
+        icon_x = 620 + walk
+        icon_y = 820
+    scale = 1.35 * max(0.35, pop)
+    icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
+    if action == "eat":
+        bite = 16 if phase % 6 < 3 else 0
+        s = 1.72
+        hx, hy = 230 + walk, 760
+        draw.ellipse(
+            (hx + int(8 * s), hy + int((8 + bite) * s), hx + int(70 * s), hy + int((62 + bite) * s)),
+            fill=WHITE,
+            outline=INK,
+            width=3,
+        )
+    if beat == 3 and phase >= 16:
+        _spark(draw, icon_x, icon_y, phase)
     draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
     draw.rounded_rectangle((300, 248, 780, 332), radius=28, fill=CREAM)
     boxes = []
@@ -434,7 +447,8 @@ def short_frame(
     boxes.append(list(_center(draw, lesson["word"], 1110, font(120), INK, width)))
     boxes.extend(letter_boxes)
     boxes.append(list(_center(draw, lesson["meaning"], 1250, font(56), (90, 70, 80), width)))
-    boxes.append(list(_center(draw, line, 1334, font(44), BLUE, width)))
+    if line.strip().lower() != lesson["word"].strip().lower():
+        boxes.append(list(_center(draw, line, 1334, font(44), BLUE, width)))
     boxes.append(list(_center(draw, hint, 1410, font(34, bold=False), (110, 90, 96), width)))
     return image, boxes
 

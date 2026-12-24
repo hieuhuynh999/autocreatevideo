@@ -118,10 +118,9 @@ def title_for(lesson: dict) -> str:
 
 def description_for(lesson: dict) -> str:
     return (
-        f"Bé Vui English — Thỏ thầy dạy bé từ 1 đến 6 tuổi.\n\n"
-        f"Hôm nay bé học từ: {lesson['word']}\n"
-        f"Nghĩa tiếng Việt: {lesson['meaning']}\n"
-        f"Câu bé nhắc lại: {lesson['sentence']}\n\n"
+        f"{lesson['word']} — {lesson['meaning']}\n"
+        f"Bé nhắc lại: {lesson['sentence']}\n\n"
+        f"Bé Vui English — Thỏ thầy dạy bé từ 1 đến 6 tuổi.\n"
         f"Ba mẹ mở video, chỉ vào chữ to trên màn hình, và đọc cùng bé.\n"
         f"Video dành cho trẻ em. Nội dung học mà chơi, không có đường link ngoài.\n\n"
         f"#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhMamNon #Shorts"

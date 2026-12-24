@@ -80,8 +80,9 @@ def build(day: str) -> Path:
     words = ", ".join(lesson["word"] for lesson in lessons)
     title = f"Bé ôn tiếng Anh cả tuần với Thỏ thầy | Bé Vui English"[:100]
     description = (
-        "Bé Vui English — video dài Chủ nhật để bé ôn từ đã học trong tuần.\n\n"
-        f"Các từ trong video: {words}.\n\n"
+        f"English words: {words}.\n"
+        "Bé ôn lại các từ tiếng Anh đã học trong tuần.\n\n"
+        "Bé Vui English — video dài Chủ nhật để bé ôn từ với Thỏ thầy.\n"
         "Ba mẹ xem cùng bé. Video dành cho trẻ em.\n\n"
         "#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhMamNon"
     )
