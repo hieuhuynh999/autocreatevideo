@@ -115,6 +115,20 @@ PLAYLIST_FOR = {
     "Sit": "Hành động | Bé Vui English",
     "Hat": "Đồ dùng | Bé Vui English",
     "Shoes": "Đồ dùng | Bé Vui English",
+    "J": "Chữ cái | Bé Vui English",
+    "K": "Chữ cái | Bé Vui English",
+    "Juice": "Đồ ăn | Bé Vui English",
+    "Cake": "Đồ ăn | Bé Vui English",
+    "Seven": "Số đếm | Bé Vui English",
+    "Eight": "Số đếm | Bé Vui English",
+    "Horse": "Con vật | Bé Vui English",
+    "Sheep": "Con vật | Bé Vui English",
+    "Flower": "Thiên nhiên | Bé Vui English",
+    "Cloud": "Thiên nhiên | Bé Vui English",
+    "Walk": "Hành động | Bé Vui English",
+    "Drink": "Hành động | Bé Vui English",
+    "Book": "Đồ dùng | Bé Vui English",
+    "Cup": "Đồ dùng | Bé Vui English",
 }
 
 
