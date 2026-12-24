@@ -33,6 +33,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 4. Retention export is read only when a Studio CSV exists. Do not invent a retention curve.
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
+7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
 
 ## Mỗi lần chạy
 
