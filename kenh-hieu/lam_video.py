@@ -22,15 +22,22 @@ from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ky_nang
+from kenh import playlist_footer
+import mo_phong
 import noi_dung
+import phat_am
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "kenh-hieu"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 VOICE = "vi-VN-NamMinhNeural"
+VOICE_EN = "en-US-GuyNeural"
 FPS = 30
 GAP = 0.18
+SHORT_GAP = 0.10
 TAIL = 0.55
+SWITCH = 0.05
 
 BG = (8, 22, 28)
 PANEL = (14, 42, 48)
@@ -41,15 +48,21 @@ MUTED = (176, 196, 194)
 INK = (6, 12, 14)
 CODE_BG = (6, 16, 20)
 
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
+FONT_DIR = Path("/usr/share/fonts/truetype/noto")
+MONO_DIR = Path("/usr/share/fonts/truetype/dejavu")
 _fonts: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
 
 def font(kind: str, size: int) -> ImageFont.FreeTypeFont:
     key = (kind, size)
     if key not in _fonts:
-        name = "DejaVuSans-Bold.ttf" if kind == "bold" else "DejaVuSansMono.ttf" if kind == "mono" else "DejaVuSans.ttf"
-        path = FONT_DIR / name
+        if kind == "mono":
+            path = MONO_DIR / "DejaVuSansMono.ttf"
+        else:
+            name = "NotoSans-Bold.ttf" if kind == "bold" else "NotoSans-Regular.ttf"
+            path = FONT_DIR / name
+            if not path.exists():
+                path = MONO_DIR / ("DejaVuSans-Bold.ttf" if kind == "bold" else "DejaVuSans.ttf")
         _fonts[key] = ImageFont.truetype(str(path), size) if path.exists() else ImageFont.load_default(size)
     return _fonts[key]
 
@@ -67,6 +80,8 @@ class Layout:
         self.caption_min = caption_min
         self.items: dict[tuple, dict] = {}
         self.warnings: list[str] = []
+        self.stage = None
+        self.caption_band = None
 
     def add(self, kind: str, text: str, size: int, box) -> None:
         box = [int(round(value)) for value in box]
@@ -89,6 +104,8 @@ class Layout:
                     "caption_min": self.caption_min,
                     "elements": list(self.items.values()),
                     "warnings": self.warnings,
+                    "stage": list(self.stage) if self.stage else None,
+                    "caption_band": list(self.caption_band) if self.caption_band else None,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -140,16 +157,16 @@ def draw_text(draw: ImageDraw.ImageDraw, xy, text: str, face, fill, layout: Layo
     return box
 
 
-async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+async def _speak_clip(text: str, voice: str, dest: Path) -> list[tuple[float, float, str]]:
     import edge_tts
 
     last_error: Exception | None = None
     for attempt in range(7):
-        voice = edge_tts.Communicate(text, VOICE, rate="-4%", boundary="WordBoundary")
+        communicate = edge_tts.Communicate(text, voice, rate="-4%", boundary="WordBoundary")
         audio = bytearray()
         words: list[tuple[float, float, str]] = []
         try:
-            async for chunk in voice.stream():
+            async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
                     audio.extend(chunk["data"])
                 elif chunk["type"] == "WordBoundary":
@@ -168,6 +185,85 @@ async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
         last_error = RuntimeError("no audio")
         await asyncio.sleep(8 * (attempt + 1))
     raise RuntimeError("không nhận được giọng đọc") from last_error
+
+
+def _caption_words(tokens: list[str], bounds: list[tuple[float, float, str]], seconds: float) -> list[tuple[float, float, str]]:
+    if not tokens:
+        return []
+    if len(bounds) == len(tokens):
+        return [(start, end, token) for (start, end, _heard), token in zip(bounds, tokens)]
+    step = seconds / len(tokens)
+    return [(index * step, (index + 1) * step, token) for index, token in enumerate(tokens)]
+
+
+async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+    """Đọc tiếng Việt bằng NamMinh, từ tiếng Anh và mã chữ bằng giọng Anh."""
+    pieces = phat_am.segments(text)
+    if not pieces:
+        raise RuntimeError("câu đọc trống")
+    wavs = []
+    words: list[tuple[float, float, str]] = []
+    clock = 0.0
+    for index, piece in enumerate(pieces):
+        voice = VOICE if piece["lang"] == "vi" else VOICE_EN
+        mp3 = dest.with_name(f"{dest.stem}-s{index:02d}.mp3")
+        bounds = await _speak_clip(piece["text"], voice, mp3)
+        wav = _to_wav(mp3)
+        bounds = _trim_silence(wav, bounds)
+        seconds = _wav_seconds(wav)
+        for start, end, token in _caption_words(piece["tokens"], bounds, seconds):
+            words.append((clock + start, clock + end, token))
+        wavs.append(wav)
+        clock += seconds
+        if index != len(pieces) - 1:
+            clock += SWITCH
+    with wave.open(str(dest), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(48000)
+        gap = b"\x00\x00" * int(48000 * SWITCH)
+        for index, wav in enumerate(wavs):
+            with wave.open(str(wav)) as handle:
+                out.writeframes(handle.readframes(handle.getnframes()))
+            if index != len(wavs) - 1:
+                out.writeframes(gap)
+    return words
+
+
+def _trim_silence(path: Path, words: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:
+    """Cắt khoảng lặng đầu và cuối mỗi câu. Mốc từ phải dịch theo phần đã cắt."""
+    with wave.open(str(path)) as handle:
+        rate = handle.getframerate()
+        width = handle.getsampwidth()
+        channels = handle.getnchannels()
+        frames = handle.readframes(handle.getnframes())
+    if width != 2 or channels != 1 or not frames:
+        return words
+    samples = memoryview(frames).cast("h")
+    threshold = 400
+    start = 0
+    while start < len(samples) and abs(samples[start]) < threshold:
+        start += 1
+    end = len(samples) - 1
+    while end > start and abs(samples[end]) < threshold:
+        end -= 1
+    pad = int(rate * 0.04)
+    start = max(0, start - pad)
+    end = min(len(samples) - 1, end + pad)
+    if start <= 0 and end >= len(samples) - 1:
+        return words
+    trimmed = frames[start * width : (end + 1) * width]
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(trimmed)
+    shift = start / rate
+    kept = (end + 1 - start) / rate
+    adjusted = []
+    for word_start, word_end, token in words:
+        adjusted.append((max(0.0, word_start - shift), min(kept, max(0.0, word_end - shift)), token))
+    return adjusted
 
 
 def _to_wav(source: Path) -> Path:
@@ -191,18 +287,18 @@ def speak(texts: list[str], folder: Path, stem: str) -> list[dict]:
     async def voices() -> list[list[tuple[float, float, str]]]:
         timed = []
         for index, text in enumerate(texts):
-            timed.append(await _speak_timed(text, folder / f"{stem}-{index:02d}.mp3"))
+            timed.append(await _speak_timed(text, folder / f"{stem}-{index:02d}.wav"))
         return timed
 
     words = asyncio.run(voices())
     parts = []
     for index, timed in enumerate(words):
-        wav = _to_wav(folder / f"{stem}-{index:02d}.mp3")
+        wav = folder / f"{stem}-{index:02d}.wav"
         parts.append({"wav": wav, "seconds": _wav_seconds(wav), "words": timed})
     return parts
 
 
-def join_audio(parts: list[dict], dest: Path) -> list[tuple[float, float]]:
+def join_audio(parts: list[dict], dest: Path, gap: float = GAP) -> list[tuple[float, float]]:
     spans = []
     clock = 0.0
     with wave.open(str(dest), "wb") as out:
@@ -212,7 +308,7 @@ def join_audio(parts: list[dict], dest: Path) -> list[tuple[float, float]]:
         for index, part in enumerate(parts):
             with wave.open(str(part["wav"])) as handle:
                 out.writeframes(handle.readframes(handle.getnframes()))
-            pause = TAIL if index == len(parts) - 1 else GAP
+            pause = TAIL if index == len(parts) - 1 else gap
             out.writeframes(b"\x00\x00" * int(48000 * pause))
             spans.append((clock, clock + part["seconds"] + pause))
             clock += part["seconds"] + pause
@@ -229,15 +325,16 @@ def caption_chunks(parts: list[dict], spans: list[tuple[float, float]]) -> list[
                 text = " ".join(item[2] for item in current + [word])
                 gap = word[0] - current[-1][1]
                 pause = gap > 0.35 or re.search(r"[.!?,;:]$", current[-1][2])
-                if len(current) >= 5 or len(text) > 28 or pause:
+                if len(current) >= 7 or len(text) > 42 or pause:
                     chunks.append({"words": current})
                     current = []
             current.append(word)
         if current:
             chunks.append({"words": current})
-    for chunk in chunks:
+    for index, chunk in enumerate(chunks):
         chunk["start"] = chunk["words"][0][0]
-        chunk["end"] = chunk["words"][-1][1] + 0.08
+        next_start = chunks[index + 1]["words"][0][0] if index + 1 < len(chunks) else chunk["words"][-1][1] + 0.45
+        chunk["end"] = next_start
         chunk["text"] = " ".join(item[2] for item in chunk["words"])
     return chunks
 
@@ -281,74 +378,59 @@ def _caption(draw, chunks: list[dict], second: float, box, layout: Layout, max_s
         layout.add("caption", line, face.size, draw.textbbox((x, y), line, font=face, stroke_width=2))
 
 
+LONG_STAGE = (40, 108, 1240, 548)
+LONG_CAPTION = (64, 560, 1216, 684)
+SHORT_STAGE = (48, 430, 1032, 1188)
+SHORT_CAPTION = (64, 1210, 900, 1468)
+
+
+def _title_band(draw, beat: dict, layout: Layout, box, title_size: int, kicker_size: int) -> None:
+    x0, y0, x1, _y1 = box
+    draw_text(draw, (x0, y0), beat["kicker"], font("bold", kicker_size), TEAL, layout, "kicker")
+    title_face = font("bold", title_size)
+    width = x1 - x0
+    title_lines = wrap(beat["title"], title_face, width)
+    while title_face.size > 28 and (len(title_lines) > 1 or any(title_face.getlength(line) > width for line in title_lines)):
+        title_face = font("bold", title_face.size - 2)
+        title_lines = wrap(beat["title"], title_face, width)
+    draw_text(draw, (x0, y0 + kicker_size + 6), title_lines[0], title_face, WHITE, layout, "title")
+    source = beat.get("source") or "Nguồn: tài liệu gốc"
+    source_face = font("text", 20 if title_size < 40 else 24)
+    source_w = source_face.getlength(source)
+    draw_text(draw, (x1 - source_w, y0), source, source_face, MUTED, layout, "source")
+
+
 def draw_long(beat: dict, second: float, total: float, chunks: list[dict], layout: Layout) -> Image.Image:
     image = Image.new("RGB", (1280, 720), BG)
     draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, 1280, 10), fill=TEAL)
-    draw.rounded_rectangle((48, 36, 1232, 500), radius=28, fill=PANEL)
-    draw_text(draw, (80, 60), beat["kicker"], font("bold", 28), TEAL, layout, "kicker")
-    title_face = font("bold", 52)
-    title_lines = wrap(beat["title"], title_face, 1120)
-    while title_face.size > 36 and (len(title_lines) > 2 or any(title_face.getlength(line) > 1120 for line in title_lines)):
-        title_face = font("bold", title_face.size - 2)
-        title_lines = wrap(beat["title"], title_face, 1120)
-    y = 110
-    for line in title_lines:
-        draw_text(draw, (80, y), line, title_face, WHITE, layout, "title")
-        y += int(title_face.size * 1.22)
-    y += 18
-    for index, line in enumerate(beat["lines"], start=1):
-        draw.ellipse((84, y + 8, 112, y + 36), fill=TEAL)
-        draw_text(draw, (90, y + 8), str(index), font("bold", 20), INK, layout, "step")
-        draw_text(draw, (128, y), line, font("bold", 36), WHITE, layout, "body")
-        y += 56
-    if beat.get("code"):
-        draw.rounded_rectangle((80, 392, 1200, 456), radius=16, fill=CODE_BG)
-        code_face = font("mono", 28)
-        code_lines = wrap(beat["code"], code_face, 1060)
-        draw_text(draw, (104, 408), code_lines[0], code_face, AMBER, layout, "code")
-    draw_text(draw, (80, 466), beat.get("source") or "Nguồn: tài liệu gốc", font("text", 22), MUTED, layout, "source")
-    _caption(draw, chunks, second, (80, 530, 1200, 680), layout, 40, 28)
+    draw.rectangle((0, 0, 1280, 8), fill=TEAL)
+    _title_band(draw, beat, layout, (48, 22, 1232, 100), 34, 22)
+    local = max(0.0, second - float(beat.get("start") or 0.0))
+    mo_phong.draw_scene(draw, LONG_STAGE, beat.get("lesson") or "", beat, local)
+    draw.rounded_rectangle((40, 552, 1240, 688), radius=16, fill=(6, 14, 16))
+    _caption(draw, chunks, second, LONG_CAPTION, layout, 36, 28)
     done = 48 + int(1184 * min(1.0, second / max(total, 0.1)))
-    draw.rounded_rectangle((48, 692, 1232, 704), radius=4, fill=(255, 255, 255, 40))
-    draw.rounded_rectangle((48, 692, max(60, done), 704), radius=4, fill=TEAL)
+    draw.rounded_rectangle((48, 700, 1232, 710), radius=4, fill=(255, 255, 255, 40))
+    draw.rounded_rectangle((48, 700, max(60, done), 710), radius=4, fill=TEAL)
+    layout.stage = LONG_STAGE
+    layout.caption_band = LONG_CAPTION
     return image
 
 
 def draw_short(beat: dict, second: float, total: float, chunks: list[dict], layout: Layout) -> Image.Image:
     image = Image.new("RGB", (1080, 1920), BG)
     draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, 1080, 16), fill=TEAL)
-    draw.rounded_rectangle((60, 250, 1020, 1120), radius=36, fill=PANEL)
-    draw_text(draw, (100, 290), beat["kicker"], font("bold", 36), TEAL, layout, "kicker")
-    title_face = font("bold", 64)
-    title_lines = wrap(beat["title"], title_face, 860)
-    while title_face.size > 40 and (len(title_lines) > 3 or any(title_face.getlength(line) > 860 for line in title_lines)):
-        title_face = font("bold", title_face.size - 2)
-        title_lines = wrap(beat["title"], title_face, 860)
-    y = 360
-    for line in title_lines:
-        draw_text(draw, (100, y), line, title_face, WHITE, layout, "title")
-        y += int(title_face.size * 1.22)
-    y += 28
-    for index, line in enumerate(beat["lines"], start=1):
-        draw.rounded_rectangle((100, y, 980, y + 88), radius=18, fill=CODE_BG)
-        draw.ellipse((124, y + 26, 164, y + 66), fill=TEAL)
-        draw_text(draw, (136, y + 30), str(index), font("bold", 24), INK, layout, "step")
-        body_face = font("bold", 36)
-        body_lines = wrap(line, body_face, 760)
-        draw_text(draw, (188, y + 22), body_lines[0], body_face, WHITE, layout, "body")
-        y += 108
-    if beat.get("code"):
-        draw.rounded_rectangle((100, 980, 980, 1070), radius=18, fill=CODE_BG)
-        code_face = font("mono", 32)
-        code_lines = wrap(beat["code"], code_face, 820)
-        draw_text(draw, (128, 1004), code_lines[0], code_face, AMBER, layout, "code")
-    draw_text(draw, (100, 1088), beat.get("source") or "Nguồn: tài liệu gốc", font("text", 28), MUTED, layout, "source")
-    _caption(draw, chunks, second, (60, 1190, 900, 1480), layout, 64, 48)
+    draw.rectangle((0, 0, 1080, 12), fill=TEAL)
+    _title_band(draw, beat, layout, (64, 236, 900, 410), 42, 28)
+    local = max(0.0, second - float(beat.get("start") or 0.0))
+    mo_phong.draw_scene(draw, SHORT_STAGE, beat.get("lesson") or "", beat, local)
+    draw.rounded_rectangle((48, 1200, 916, 1484), radius=18, fill=(6, 14, 16))
+    _caption(draw, chunks, second, SHORT_CAPTION, layout, 52, 40)
     done = 60 + int(840 * min(1.0, second / max(total, 0.1)))
-    draw.rounded_rectangle((60, 1492, 900, 1504), radius=4, fill=(255, 255, 255, 40))
-    draw.rounded_rectangle((60, 1492, max(72, done), 1504), radius=4, fill=TEAL)
+    draw.rounded_rectangle((60, 1500, 900, 1512), radius=4, fill=(255, 255, 255, 40))
+    draw.rounded_rectangle((60, 1500, max(72, done), 1512), radius=4, fill=TEAL)
+    layout.stage = SHORT_STAGE
+    layout.caption_band = SHORT_CAPTION
     return image
 
 
@@ -376,27 +458,40 @@ def encode(frames, audio: Path, dest: Path, size: tuple[int, int], seconds: floa
         raise RuntimeError(error[-800:])
 
 
-def render(beats: list[dict], folder: Path, stem: str, size: tuple[int, int], safe, caption_min: int, drawer) -> Path:
+def render(beats: list[dict], folder: Path, stem: str, size: tuple[int, int], safe, caption_min: int, drawer) -> tuple[Path, list[dict], list[tuple[float, float]]]:
     texts = [beat["spoken"] for beat in beats]
     parts = speak(texts, folder, stem)
     audio = folder / f"{stem}.wav"
-    spans = join_audio(parts, audio)
+    spans = join_audio(parts, audio, SHORT_GAP if size[1] > size[0] else GAP)
     chunks = caption_chunks(parts, spans)
     seconds = spans[-1][1]
     layout = Layout(size, safe, caption_min)
     dest = folder / f"{stem}.mp4"
 
+    timed = []
+    for beat, (start, _end) in zip(beats, spans):
+        row = dict(beat)
+        row["start"] = start
+        timed.append(row)
+
     def frames():
         total_frames = int(round(seconds * FPS))
         for index in range(total_frames):
             second = index / FPS
-            beat = beats[_active_beat(spans, second)]
+            beat = timed[_active_beat(spans, second)]
             yield drawer(beat, second, seconds, chunks, layout)
 
     encode(frames(), audio, dest, size, seconds)
     layout.dump(dest.with_suffix(".layout.json"))
     (folder / f"{stem}.txt").write_text("\n\n".join(texts) + "\n", encoding="utf-8")
-    return dest
+    cues = []
+    for part, text, (start, _end) in zip(parts, texts, spans):
+        words = part["words"]
+        if not words:
+            continue
+        cues.append((start + words[0][0], start + words[-1][1], text))
+    (folder / f"{stem}.cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
+    return dest, timed, spans
 
 
 def contact_sheet(video: Path, dest: Path, marks: list[float]) -> None:
@@ -420,11 +515,36 @@ def contact_sheet(video: Path, dest: Path, marks: list[float]) -> None:
     sheet.save(dest, quality=88)
 
 
-def _stamp(beats: list[dict], source: str) -> list[dict]:
+def draw_thumb(dest: Path, words: str, size: tuple[int, int]) -> None:
+    image = Image.new("RGB", size, BG)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, size[0], 16), fill=TEAL)
+    board_x = 48 if size[0] > size[1] else 80
+    board_y = 80 if size[0] > size[1] else 280
+    mo_phong.draw_board(draw, board_x, board_y, 1.15 if size[0] > size[1] else 1.4, 1.0)
+    face = font("bold", 72 if size[0] > size[1] else 84)
+    text = words.strip().upper()
+    width = face.getlength(text)
+    x = (size[0] - width) / 2 if size[1] > size[0] else size[0] * 0.42
+    y = size[1] * 0.48 if size[1] > size[0] else size[1] * 0.42
+    draw.text((x, y), text, font=face, fill=AMBER, stroke_width=3, stroke_fill=INK)
+    image.save(dest, quality=90)
+
+
+def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str) -> list[dict]:
     stamped = []
-    for beat in beats:
+    for index, beat in enumerate(beats):
         row = dict(beat)
         row["source"] = source
+        row["lesson"] = lesson_id
+        row["scene"] = mo_phong.scene_for(lesson_id, row)
+        lead = mo_phong.picture_lead(row["scene"])
+        spoken = row["spoken"]
+        if not spoken.startswith("Trên hình"):
+            row["spoken"] = f"{lead} {spoken}"
+        if index == 0:
+            row["spoken"] = f"{hook} {row['spoken']}"
+            row["hook"] = hook
         stamped.append(row)
     return stamped
 
@@ -432,31 +552,44 @@ def _stamp(beats: list[dict], source: str) -> list[dict]:
 def build(folder: Path, lesson_id: str = "") -> list[dict]:
     folder.mkdir(parents=True, exist_ok=True)
     lesson = noi_dung.next_lesson(lesson_id or os.environ.get("KENH_HIEU_LESSON", ""))
-    long_path = render(
-        _stamp(lesson["long_beats"], lesson["source_label"]),
+    pack = noi_dung.packaging(lesson["id"])
+    long_path, long_beats, long_spans = render(
+        _stamp(lesson["long_beats"], lesson["source_label"], lesson["id"], pack["long_hook"]),
         folder,
         "dai-iot",
         (1280, 720),
-        (48, 36, 1232, 680),
+        (40, 18, 1240, 712),
         28,
         draw_long,
     )
-    short_path = render(
-        _stamp(lesson["short_beats"], lesson["source_label"]),
+    short_path, _short_beats, _short_spans = render(
+        _stamp(lesson["short_beats"], lesson["source_label"], lesson["id"], pack["short_hook"]),
         folder,
         "short-iot",
         (1080, 1920),
-        (60, 230, 1020, 1500),
+        (48, 220, 1032, 1512),
         48,
         draw_short,
     )
     contact_sheet(long_path, folder / "dai-iot.jpg", [1.0, 20.0, 40.0])
     contact_sheet(short_path, folder / "short-iot.jpg", [1.0, 8.0, 16.0])
+    draw_thumb(folder / "dai-iot-thumb.jpg", pack["long_thumb"], (1280, 720))
+    draw_thumb(folder / "short-iot-thumb.jpg", pack["short_thumb"], (1080, 1920))
+    chapters = ky_nang.chapters_from_beats(long_beats, long_spans)
+    (folder / "dai-iot.chapters.txt").write_text(chapters["text"] + "\n", encoding="utf-8")
+    long_description = lesson["long_description"]
+    if chapters["valid"]:
+        long_description = long_description + "\n\nChương:\n" + chapters["text"]
+    long_description = long_description + "\n" + playlist_footer(lesson["id"], "long")
+    short_description = lesson["short_description"] + "\n" + playlist_footer(lesson["id"], "short")
     items = [
         {
             "file": str(long_path),
             "title": lesson["long_title"],
-            "description": lesson["long_description"],
+            "description": long_description,
+            "thumb": pack["long_thumb"],
+            "thumb_file": str(folder / "dai-iot-thumb.jpg"),
+            "hook": pack["long_hook"],
             "category": "28",
             "language": "vi",
             "sources": list(lesson["sources"]),
@@ -466,7 +599,10 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
         {
             "file": str(short_path),
             "title": lesson["short_title"],
-            "description": lesson["short_description"],
+            "description": short_description,
+            "thumb": pack["short_thumb"],
+            "thumb_file": str(folder / "short-iot-thumb.jpg"),
+            "hook": pack["short_hook"],
             "category": "28",
             "language": "vi",
             "sources": list(lesson["sources"]),

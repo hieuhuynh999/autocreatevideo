@@ -1,0 +1,55 @@
+---
+name: hieu-iot-youtube
+description: >-
+  Builds and reviews Hiếu IoT ESP32 videos with the copied YouTube agent
+  skills: scored Vietnamese hook, title and thumbnail pairing, chapters,
+  dead-air check, and rival ranking by each channel's own median. Use when
+  making, checking, or reviewing Hiếu IoT videos.
+---
+
+# Hiếu IoT YouTube skills
+
+Reply to the user in Vietnamese.
+
+This channel is Hiếu IoT only. Do not mix AMERICAN DATA DAILY into this work.
+
+The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-skill` under the MIT license in `kenh-hieu/youtube-agent/LICENSE`. Read `kenh-hieu/youtube-agent/voice.md` before writing a script.
+
+## Before a video
+
+1. Write five hooks, score them with `python kenh-hieu/ky_nang.py --hook "..."`, keep the best one that is at least WORKABLE.
+2. The first 15 seconds confirm the title, open one question, and show the board doing the thing.
+3. No channel greeting. No invented measurement.
+4. Title and thumbnail text are one pairing. Thumbnail has at most 3 words and does not repeat the title.
+5. Every beat names what is on screen. Picture, spoken line, and caption describe the same step.
+6. Vietnamese sentences use the Vietnamese voice. English words use an English voice. Letter codes such as ESP32, GPIO, and SSID are spelled in English. Captions keep the source spelling.
+7. Captions stay outside the simulation stage.
+
+## After a video
+
+1. `python kenh-hieu/kiem_dinh.py output/kenh-hieu/YYYY-MM-DD` must print `ĐẠT` before upload.
+2. Long videos get chapters only when the list starts at `00:00`, has at least 3 chapters, and each chapter is at least 10 seconds.
+3. Review ranks rival videos by multiple over that channel's own median, and says the formula label is about the title words, not the cause of the views.
+4. Retention export is read only when a Studio CSV exists. Do not invent a retention curve.
+5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
+6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
+7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
+8. YouTube does not make URLs in a Short description clickable. The last spoken line of each Short must say the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
+
+## Mỗi lần chạy
+
+Mục tiêu cố định: làm video hay hơn và tiến tới kiếm tiền. Không bịa số.
+
+1. Đọc YouTube Studio: người đăng ký, giờ xem, và trang Kiếm tiền. Chỉ dùng giờ xem đủ điều kiện và lượt xem Shorts đủ điều kiện trên trang Kiếm tiền. Lượt xem công khai không thay cho hai số đó.
+2. Mỗi video thử một cải tiến cụ thể so với bài trước: hook, thao tác trên hình, hoặc cách Short dẫn sang bài dài. Ghi cải tiến đó vào mail.
+3. So với đối thủ cùng ngách bằng số đo được. Nói rõ công thức là về chữ trên tiêu đề, không phải nguyên nhân của lượt xem.
+4. Mail và câu trả lời cho chủ kênh gồm: số liệu thật, việc đã cải thiện, và bước tiếp theo.
+
+Mốc trên trang Kiếm tiền, khi Studio còn hiện các ngưỡng này:
+- Tài trợ sớm: 500 người đăng ký, 3 video công khai trong 90 ngày, và 3.000 giờ xem đủ điều kiện trong 12 tháng hoặc 3 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
+- Quảng cáo: 1.000 người đăng ký, và 4.000 giờ xem đủ điều kiện trong 12 tháng hoặc 10 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
+Giờ xem Shorts trên Trang Shorts không tính vào ngưỡng giờ xem video dài.
+
+## What the original pack does not do here
+
+The original skills stop before publishing. This channel's upload job still waits for local `ĐẠT`. A high hook score is not a promise of views.
