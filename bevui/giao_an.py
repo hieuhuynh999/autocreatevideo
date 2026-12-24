@@ -41,6 +41,38 @@ LESSONS = (
     ("thankyou", "chao-hoi", "Thank you", "Cảm ơn", "Thank you!", (230, 255, 236)),
     ("green", "mau-sac", "Green", "Màu xanh lá", "Green. This is green.", (214, 245, 214)),
     ("bird", "con-vat", "Bird", "Con chim", "This is a bird.", (220, 240, 255)),
+    ("fish", "con-vat", "Fish", "Con cá", "This is a fish.", (206, 236, 255)),
+    ("duck", "con-vat", "Duck", "Con vịt", "This is a duck.", (255, 244, 196)),
+    ("grapes", "trai-cay", "Grapes", "Chùm nho", "I see grapes.", (236, 220, 255)),
+    ("milk", "do-an", "Milk", "Sữa", "This is milk.", (240, 246, 255)),
+    ("pink", "mau-sac", "Pink", "Màu hồng", "Pink. This is pink.", (255, 220, 232)),
+    ("black", "mau-sac", "Black", "Màu đen", "Black. This is black.", (230, 230, 234)),
+    ("four", "so-dem", "Four", "Số bốn", "Four. I see four.", (226, 242, 214)),
+    ("five", "so-dem", "Five", "Số năm", "Five. I see five.", (220, 238, 220)),
+    ("d", "chu-cai", "D", "Chữ D", "D. D is for duck.", (255, 244, 196)),
+    ("e", "chu-cai", "E", "Chữ E", "E. E is for egg.", (255, 246, 220)),
+    ("triangle", "hinh-khoi", "Triangle", "Hình tam giác", "This is a triangle.", (255, 232, 210)),
+    ("rectangle", "hinh-khoi", "Rectangle", "Hình chữ nhật", "This is a rectangle.", (214, 232, 255)),
+    ("baby", "gia-dinh", "Baby", "Em bé", "This is a baby.", (255, 232, 220)),
+    ("grandma", "gia-dinh", "Grandma", "Bà", "This is grandma.", (244, 228, 255)),
+    ("nose", "co-the", "Nose", "Mũi", "This is my nose.", (255, 228, 220)),
+    ("ears", "co-the", "Ears", "Đôi tai", "These are my ears.", (255, 236, 214)),
+    ("f", "chu-cai", "F", "Chữ F", "F. F is for fish.", (206, 236, 255)),
+    ("g", "chu-cai", "G", "Chữ G", "G. G is for grapes.", (236, 220, 255)),
+    ("water", "do-an", "Water", "Nước", "This is water.", (214, 236, 255)),
+    ("bread", "do-an", "Bread", "Bánh mì", "This is bread.", (255, 236, 196)),
+    ("white", "mau-sac", "White", "Màu trắng", "White. This is white.", (236, 240, 246)),
+    ("brown", "mau-sac", "Brown", "Màu nâu", "Brown. This is brown.", (244, 228, 210)),
+    ("mouth", "co-the", "Mouth", "Miệng", "This is my mouth.", (255, 228, 220)),
+    ("feet", "co-the", "Feet", "Đôi chân", "These are my feet.", (255, 236, 214)),
+    ("grandpa", "gia-dinh", "Grandpa", "Ông", "This is grandpa.", (226, 236, 248)),
+    ("brother", "gia-dinh", "Brother", "Anh trai", "This is my brother.", (220, 236, 255)),
+    ("sun", "thien-nhien", "Sun", "Mặt trời", "This is the sun.", (255, 244, 196)),
+    ("moon", "thien-nhien", "Moon", "Mặt trăng", "This is the moon.", (226, 232, 255)),
+    ("jump", "hanh-dong", "Jump", "Nhảy", "Jump! Jump!", (226, 245, 214)),
+    ("run", "hanh-dong", "Run", "Chạy", "Run! Run!", (255, 236, 214)),
+    ("happy", "cam-xuc", "Happy", "Vui", "I am happy.", (255, 244, 196)),
+    ("sad", "cam-xuc", "Sad", "Buồn", "I am sad.", (220, 232, 248)),
 )
 
 
@@ -91,11 +123,17 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
     meaning = lesson["meaning"]
     if slug in {"hello", "bye", "please", "thankyou"}:
         show = f"{word}!"
-    elif slug in {"red", "blue", "yellow", "green"}:
+    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown"}:
         show = f"This is {word.lower()}."
-    elif slug in {"one", "two", "three"}:
+    elif slug in {"one", "two", "three", "four", "five"}:
         show = f"I see {word.lower()}."
-    elif slug in {"a", "b", "c"}:
+    elif slug in {
+        "a", "b", "c", "d", "e", "f", "g",
+        "grapes", "milk", "water", "bread",
+        "nose", "ears", "mouth", "feet",
+        "mom", "dad", "grandma", "grandpa", "brother", "sun", "moon",
+        "jump", "run", "happy", "sad",
+    }:
         show = lesson["sentence"]
     else:
         article = "an" if word[:1].lower() in "aeiou" else "a"
