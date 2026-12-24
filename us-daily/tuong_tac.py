@@ -100,6 +100,62 @@ def _submit_reply(page, reply: str) -> bool:
     )
 
 
+def _seed_recent_shorts(token: str) -> list[str]:
+    """Thả 1 bình luận mở thảo luận cho Short mới (trong 48 giờ) chưa có bình luận nào."""
+    from datetime import datetime, timedelta, timezone
+
+    seeded: list[str] = []
+    channels = youtube_api.get(token, "channels", {"part": "contentDetails", "mine": "true"})
+    items = channels.get("items") or []
+    if not items:
+        return seeded
+    uploads = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+    if not uploads:
+        return seeded
+    pl = youtube_api.get(token, "playlistItems", {"part": "snippet,contentDetails", "playlistId": uploads, "maxResults": "6"})
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
+    ids = []
+    for row in pl.get("items") or []:
+        sn = row.get("snippet") or {}
+        stamp = (sn.get("publishedAt") or "").replace("Z", "+00:00")
+        vid = ((sn.get("resourceId") or {}).get("videoId")) or (row.get("contentDetails") or {}).get("videoId")
+        if not stamp or not vid:
+            continue
+        if datetime.fromisoformat(stamp) >= cutoff:
+            ids.append(vid)
+    if not ids:
+        return seeded
+    vids = youtube_api.get(token, "videos", {"part": "contentDetails,statistics,status", "id": ",".join(ids[:3])})
+    for row in vids.get("items") or []:
+        if ((row.get("status") or {}).get("privacyStatus") or "") != "public":
+            continue
+        secs = youtube_api.duration_seconds((row.get("contentDetails") or {}).get("duration") or "")
+        comments = int((row.get("statistics") or {}).get("commentCount") or 0)
+        vid = row.get("id") or ""
+        if not vid or secs <= 0 or secs > 60 or comments > 0:
+            continue
+        try:
+            youtube_api.post(
+                token,
+                "commentThreads",
+                {"part": "snippet"},
+                {
+                    "snippet": {
+                        "videoId": vid,
+                        "topLevelComment": {
+                            "snippet": {
+                                "textOriginal": "What's your take on this story? Full newsroom source is linked in the description."
+                            }
+                        },
+                    }
+                },
+            )
+            seeded.append(vid)
+        except Exception:
+            continue
+    return seeded
+
+
 def _run_api() -> dict:
     token = youtube_api.access_token()
     replied, skipped, failed = [], [], []
@@ -155,7 +211,8 @@ def _run_api() -> dict:
         page_token = payload.get("nextPageToken") or ""
         if not page_token or seen >= 100:
             break
-    result = {"replied": replied, "skipped": skipped, "failed": failed, "seen": seen, "via": "api"}
+    seeded = _seed_recent_shorts(token)
+    result = {"replied": replied, "skipped": skipped, "failed": failed, "seeded": seeded, "seen": seen, "via": "api"}
     LOG.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
 

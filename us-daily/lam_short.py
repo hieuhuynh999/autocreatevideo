@@ -504,18 +504,19 @@ def _scene_path(story: dict) -> Path:
     return SCENE_DIR / "capitol.jpg"
 
 
-def _generate_scene(story: dict, work: Path, stem: str) -> Path:
+def _generate_scene(story: dict, work: Path, stem: str, angle: str = "wide cinematic establishing shot") -> Path:
     """Tạo ảnh minh họa 9:16 riêng theo từng tin. Lỗi mạng thì dùng ảnh cảnh cục bộ."""
     dest = work / f"{stem}-scene.jpg"
     if dest.exists() and dest.stat().st_size > 15_000:
         return dest
-    headline = re.sub(r"[^A-Za-z0-9 ,'-]+", " ", story.get("title") or "").strip()[:140]
+    raw_text = (story.get("title") or "") if "wide" in angle else (story.get("brief") or story.get("title") or "")
+    headline = re.sub(r"[^A-Za-z0-9 ,'-]+", " ", raw_text).strip()[:140]
     if headline:
         import urllib.parse
         import urllib.request
 
         prompt = (
-            f"editorial cinematic illustration representing: {headline}, "
+            f"editorial cinematic illustration, {angle}, representing: {headline}, "
             "news documentary style, dramatic lighting, rich depth, vertical 9:16 composition, "
             "no text, no words, no letters, no watermark, no newsroom logo"
         )
@@ -769,13 +770,14 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(_generate_scene(story, work, f"{stem}-{idx}")) for idx, story in enumerate(stories)]
+    photos = [Photo(_generate_scene(story, work, f"{stem}-{idx}", "wide cinematic establishing shot")) for idx, story in enumerate(stories)]
+    rehook_photo = Photo(_generate_scene(stories[0], work, f"{stem}-rehook", "dramatic close-up detail shot, contrasting lighting"))
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
     total = len(stories)
     head = font("bold", 34)
-    hook_board = _ahead_words(_display_title(stories[0]), 12).upper()
-    why_board = _ahead_words(stories[0].get("brief") or _display_title(stories[0]), 12).upper()
+    hook_board = _ahead_words(_display_title(stories[0]), 9).upper()
+    why_board = _ahead_words(stories[0].get("brief") or _display_title(stories[0]), 10).upper()
 
     def frames():
         previous = None
@@ -787,9 +789,9 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
             share = (second - start) / max(0.01, end - start)
             story_index = scene - 2
             if scene <= 1:
-                # Hook / re-hook: ảnh bài nổi bật + chữ lớn cho người xem tắt tiếng.
-                photo = photos[0]
-                canvas = photo.frame(share, False)
+                # Hook / re-hook: đổi cảnh ở giây 6-8 để giữ chân người xem + chữ lớn cho người xem tắt tiếng.
+                photo = photos[0] if scene == 0 else rehook_photo
+                canvas = photo.frame(share, scene == 1)
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD, NAVY, layout, "badge", right=TOP_ZONE[2])
