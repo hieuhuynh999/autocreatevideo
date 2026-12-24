@@ -73,6 +73,22 @@ LESSONS = (
     ("run", "hanh-dong", "Run", "Chạy", "Run! Run!", (255, 236, 214)),
     ("happy", "cam-xuc", "Happy", "Vui", "I am happy.", (255, 244, 196)),
     ("sad", "cam-xuc", "Sad", "Buồn", "I am sad.", (220, 232, 248)),
+    ("h", "chu-cai", "H", "Chữ H", "H. H is for hat.", (255, 232, 210)),
+    ("i", "chu-cai", "I", "Chữ I", "I. I is for ice cream.", (255, 236, 220)),
+    ("rice", "do-an", "Rice", "Cơm", "This is rice.", (255, 246, 220)),
+    ("egg", "do-an", "Egg", "Quả trứng", "This is an egg.", (255, 246, 220)),
+    ("purple", "mau-sac", "Purple", "Màu tím", "Purple. This is purple.", (236, 224, 255)),
+    ("six", "so-dem", "Six", "Số sáu", "Six. I see six.", (226, 242, 214)),
+    ("cow", "con-vat", "Cow", "Con bò", "This is a cow.", (236, 240, 230)),
+    ("pig", "con-vat", "Pig", "Con heo", "This is a pig.", (255, 228, 232)),
+    ("sister", "gia-dinh", "Sister", "Chị gái", "This is my sister.", (255, 228, 236)),
+    ("hair", "co-the", "Hair", "Tóc", "This is my hair.", (255, 236, 214)),
+    ("rain", "thien-nhien", "Rain", "Mưa", "This is rain.", (214, 228, 245)),
+    ("tree", "thien-nhien", "Tree", "Cái cây", "This is a tree.", (220, 242, 214)),
+    ("sleep", "hanh-dong", "Sleep", "Ngủ", "Sleep. Sleep.", (226, 232, 255)),
+    ("sit", "hanh-dong", "Sit", "Ngồi", "Sit! Sit!", (255, 236, 214)),
+    ("hat", "do-dung", "Hat", "Cái mũ", "This is a hat.", (255, 236, 196)),
+    ("shoes", "do-dung", "Shoes", "Đôi giày", "These are my shoes.", (230, 236, 248)),
 )
 
 
@@ -123,16 +139,17 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
     meaning = lesson["meaning"]
     if slug in {"hello", "bye", "please", "thankyou"}:
         show = f"{word}!"
-    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown"}:
+    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown", "purple"}:
         show = f"This is {word.lower()}."
-    elif slug in {"one", "two", "three", "four", "five"}:
+    elif slug in {"one", "two", "three", "four", "five", "six"}:
         show = f"I see {word.lower()}."
     elif slug in {
-        "a", "b", "c", "d", "e", "f", "g",
-        "grapes", "milk", "water", "bread",
-        "nose", "ears", "mouth", "feet",
-        "mom", "dad", "grandma", "grandpa", "brother", "sun", "moon",
-        "jump", "run", "happy", "sad",
+        "a", "b", "c", "d", "e", "f", "g", "h", "i",
+        "grapes", "milk", "water", "bread", "rice",
+        "nose", "ears", "mouth", "feet", "hair", "shoes",
+        "mom", "dad", "grandma", "grandpa", "brother", "sister",
+        "sun", "moon", "rain",
+        "jump", "run", "happy", "sad", "sleep", "sit",
     }:
         show = lesson["sentence"]
     else:

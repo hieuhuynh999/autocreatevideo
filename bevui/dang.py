@@ -99,6 +99,22 @@ PLAYLIST_FOR = {
     "Run": "Hành động | Bé Vui English",
     "Happy": "Cảm xúc | Bé Vui English",
     "Sad": "Cảm xúc | Bé Vui English",
+    "H": "Chữ cái | Bé Vui English",
+    "I": "Chữ cái | Bé Vui English",
+    "Rice": "Đồ ăn | Bé Vui English",
+    "Egg": "Đồ ăn | Bé Vui English",
+    "Purple": "Màu sắc | Bé Vui English",
+    "Six": "Số đếm | Bé Vui English",
+    "Cow": "Con vật | Bé Vui English",
+    "Pig": "Con vật | Bé Vui English",
+    "Sister": "Gia đình | Bé Vui English",
+    "Hair": "Cơ thể | Bé Vui English",
+    "Rain": "Thiên nhiên | Bé Vui English",
+    "Tree": "Thiên nhiên | Bé Vui English",
+    "Sleep": "Hành động | Bé Vui English",
+    "Sit": "Hành động | Bé Vui English",
+    "Hat": "Đồ dùng | Bé Vui English",
+    "Shoes": "Đồ dùng | Bé Vui English",
 }
 
 
