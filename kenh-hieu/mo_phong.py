@@ -76,6 +76,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
         },
         "wifi-scan": {
             "QUÉT": "scan",
+            "CHỜ": "serial",
             "BẮT ĐẦU": "scan",
             "BẤT ĐỒNG BỘ": "scan",
             "ĐỌC": "serial",

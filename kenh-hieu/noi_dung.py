@@ -192,7 +192,7 @@ LESSONS = [
         ],
         "short_beats": [
             _beat("QUÉT", "ESP32 quét mạng Wi-Fi", ["scanNetworks", "ssid", "RSSI"], "ESP32 gọi scanNetworks. Trên hình lần lượt hiện ssid và RSSI.", "WiFi.scanNetworks();"),
-            _beat("CHỜ", "Quét async thì gọi scanComplete", ["Đọc trạng thái lần quét"], "Nếu quét bất đồng bộ, gọi scanComplete để biết trạng thái."),
+            _beat("CHỜ", "Quét async thì gọi scanComplete", ["Đọc trạng thái lần quét"], "Nếu quét bất đồng bộ, gọi scanComplete để biết trạng thái.", "WiFi.scanComplete();"),
             _beat("ĐỌC", "getNetworkInfo lấy ssid và RSSI", ["Kèm kênh và kiểu mã hóa"], "getNetworkInfo lấy ssid, kiểu mã hóa, RSSI, BSSID và kênh của mạng đã quét.", "WiFi.getNetworkInfo(...);"),
             _beat("DỌN", "scanDelete xóa kết quả cũ", ["Xóa khỏi RAM"], "scanDelete xóa kết quả lần quét trước khỏi RAM."),
             _beat("NGUỒN", "Espressif Wi-Fi API", ["Bài dài: ESP32 quét mạng Wi-Fi xung quanh"], "Bài dài: ESP32 quét mạng Wi-Fi xung quanh."),
