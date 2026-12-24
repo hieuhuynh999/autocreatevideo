@@ -78,7 +78,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "QUÉT": "scan",
             "BẮT ĐẦU": "scan",
             "BẤT ĐỒNG BỘ": "scan",
-            "ĐỌC": "scan",
+            "ĐỌC": "serial",
             "DỌN": "serial",
             "VÍ DỤ": "code",
             "THAM SỐ": "code",
@@ -170,7 +170,7 @@ def picture_lead(scene: str) -> str:
         "wifi-off": "Trên hình, ESP32 đang ngắt kết nối Wi-Fi.",
         "wifi-retry": "Trên hình, ESP32 mất mạng rồi tự nối lại.",
         "wifi-modes": "Trên hình, ESP32 có hai cách làm việc với Wi-Fi.",
-        "scan": "Trên hình, ESP32 đang quét các mạng Wi-Fi gần đó.",
+        "scan": "Trên hình, ESP32 đang quét Wi-Fi và lần lượt hiện ssid, RSSI, channel.",
         "serial": "Trên hình là cửa sổ Serial của ESP32.",
         "cloud": "Trên hình, ESP32 gửi dữ liệu lên ThingSpeak.",
         "adc": "Trên hình, cảm biến analog nối vào chân ADC của ESP32.",
@@ -269,9 +269,10 @@ def draw_serial(draw, box, lines: list[str], t: float) -> None:
     _label(draw, (x0 + 16, y0 + 10), "Serial Monitor", 20, TEAL)
     shown = lines[: 1 + int((t * 1.6) % max(1, len(lines)))]
     face = _font(20)
+    limit = max(18, int((x1 - x0 - 32) / 11))
     y = y0 + 46
     for line in shown:
-        draw.text((x0 + 16, y), line[:42], font=face, fill=AMBER)
+        draw.text((x0 + 16, y), line[:limit], font=face, fill=AMBER)
         y += 28
         if y > y1 - 28:
             break
@@ -283,7 +284,8 @@ def draw_code(draw, box, code: str) -> None:
     _label(draw, (x0 + 16, y0 + 10), "Code", 20, AMBER)
     face = _font(20)
     text = code or "setup / loop"
-    draw.text((x0 + 16, y0 + 48), text[:46], font=face, fill=WHITE)
+    limit = max(18, int((x1 - x0 - 32) / 11))
+    draw.text((x0 + 16, y0 + 48), text[:limit], font=face, fill=WHITE)
 
 
 def draw_cloud(draw, x, y, t: float) -> tuple[int, int]:
@@ -338,9 +340,9 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
     x0, y0, x1, y1 = stage
     draw.rounded_rectangle(stage, radius=22, fill=PANEL)
     tall = (y1 - y0) > 560
-    scale = 1.28 if tall else 1.22
-    board_x = x0 + (56 if tall else 64)
-    board_y = y0 + (36 if tall else 22)
+    scale = 1.32 if tall else 1.0
+    board_x = x0 + (56 if tall else 48)
+    board_y = y0 + (78 if tall else 78)
     blink = 0.5 + 0.5 * math.sin(t * 4.0)
     pins = draw_board(draw, board_x, board_y, scale, blink)
     box = pins["box"]
@@ -408,10 +410,11 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             _label(draw, (rx, note_y), "STA: nối mạng có sẵn", 18, WHITE)
             _label(draw, (rx, note_y + 28), "AP: ESP32 tự phát mạng", 18, WHITE)
         elif scene == "scan":
-            names = ["mạng 1", "mạng 2", "mạng 3"]
+            fields = ["ssid", "RSSI", "channel"]
             shown = 1 + int(t) % 3
-            for i, name in enumerate(names[:shown]):
-                _label(draw, (rx, note_y + i * 26), name, 18, AMBER)
+            _label(draw, (rx, note_y), "Trường đọc sau khi quét", 18, WHITE)
+            for i, name in enumerate(fields[:shown]):
+                _label(draw, (rx, note_y + 26 + i * 26), name, 18, AMBER)
         elif scene == "softap":
             _label(draw, (rx, note_y), "ESP32 phát Wi-Fi", 18, WHITE)
         elif scene == "wifi-off":
@@ -441,13 +444,13 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
     elif scene == "serial":
         sx0 = x0 + 28 if tall else side_x - 10
         sy0 = below_y if tall else board_y + 16
-        sx1 = x1 - 28 if tall else min(x1 - 28, side_x + 340)
+        sx1 = x1 - 28
         sy1 = min(y1 - 70, sy0 + 230)
         draw_serial(draw, (sx0, sy0, sx1, sy1), _serial_lines(lesson_id, beat), t)
     elif scene == "code":
         sx0 = x0 + 28 if tall else side_x - 10
         sy0 = below_y if tall else board_y + 28
-        sx1 = x1 - 28 if tall else min(x1 - 28, side_x + 360)
+        sx1 = x1 - 28
         draw_code(draw, (sx0, sy0, sx1, sy0 + 130), beat.get("code") or "")
         if int(t * 2) % 2 == 0:
             draw.rectangle((sx0 + 18, sy0 + 78, sx0 + 28, sy0 + 104), fill=AMBER)
