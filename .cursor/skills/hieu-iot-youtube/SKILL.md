@@ -34,6 +34,20 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 
+## Mỗi lần chạy
+
+Mục tiêu cố định: làm video hay hơn và tiến tới kiếm tiền. Không bịa số.
+
+1. Đọc YouTube Studio: người đăng ký, giờ xem, và trang Kiếm tiền. Chỉ dùng giờ xem đủ điều kiện và lượt xem Shorts đủ điều kiện trên trang Kiếm tiền. Lượt xem công khai không thay cho hai số đó.
+2. Mỗi video thử một cải tiến cụ thể so với bài trước: hook, thao tác trên hình, hoặc cách Short dẫn sang bài dài. Ghi cải tiến đó vào mail.
+3. So với đối thủ cùng ngách bằng số đo được. Nói rõ công thức là về chữ trên tiêu đề, không phải nguyên nhân của lượt xem.
+4. Mail và câu trả lời cho chủ kênh gồm: số liệu thật, việc đã cải thiện, và bước tiếp theo.
+
+Mốc trên trang Kiếm tiền, khi Studio còn hiện các ngưỡng này:
+- Tài trợ sớm: 500 người đăng ký, 3 video công khai trong 90 ngày, và 3.000 giờ xem đủ điều kiện trong 12 tháng hoặc 3 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
+- Quảng cáo: 1.000 người đăng ký, và 4.000 giờ xem đủ điều kiện trong 12 tháng hoặc 10 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
+Giờ xem Shorts trên Trang Shorts không tính vào ngưỡng giờ xem video dài.
+
 ## What the original pack does not do here
 
 The original skills stop before publishing. This channel's upload job still waits for local `ĐẠT`. A high hook score is not a promise of views.
