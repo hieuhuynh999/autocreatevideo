@@ -197,9 +197,11 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         leaf = int(math.sin(phase / 2) * 6)
         draw.ellipse(box(-4, -100 + leaf, 52, -64 + leaf), fill=(56, 168, 72), outline=INK, width=3)
     elif slug == "banana":
-        sway = int(math.sin(phase / 2.4) * 10)
-        draw.pieslice(box(-120, -58 + sway, 120, 108 + sway), 200, 345, fill=(255, 214, 48), outline=INK, width=5)
-        draw.arc(box(-78, -18 + sway, 70, 78 + sway), 210, 330, fill=(230, 170, 30), width=6)
+        sway = int(math.sin(phase / 2.4) * 8)
+        draw.pieslice(box(-118, -36 + sway, 108, 92 + sway), 200, 20, fill=(255, 214, 48), outline=INK, width=5)
+        draw.pieslice(box(-78, -8 + sway, 78, 78 + sway), 205, 15, fill=(255, 236, 140))
+        draw.ellipse(box(-112, 18 + sway, -78, 52 + sway), fill=(120, 78, 32), outline=INK, width=3)
+        draw.ellipse(box(78, -28 + sway, 108, 4 + sway), fill=(120, 78, 32), outline=INK, width=3)
     elif slug == "orange":
         draw.ellipse(box(-90, -76, 90, 98), fill=(255, 146, 28), outline=INK, width=5)
         draw.ellipse(box(-46, -42, -10, -6), fill=(255, 196, 110))
@@ -453,26 +455,46 @@ def short_frame(
     return image, boxes
 
 
-def long_frame(lesson: dict, line: str, pose: str = "idle") -> tuple[Image.Image, list[list[int]]]:
+def long_frame(
+    lesson: dict,
+    line: str,
+    pose: str = "idle",
+    phase: int = 0,
+) -> tuple[Image.Image, list[list[int]]]:
     width, height = 1280, 720
     image = Image.new("RGB", (width, height), lesson["color"])
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((36, 36, 1244, 684), radius=36, fill=CREAM)
     boxes = []
     boxes.append(list(_center(draw, "Bé Vui English  ·  Ôn cả tuần", 60, font(40), BLUE, width)))
-    rabbit(draw, 250, 360, 1.15, pose, 2, talking=True)
-    face = font(110)
+    walk = int(math.sin(phase / 3) * 10)
+    rabbit(draw, 230 + walk, 390, 1.2, pose, phase, talking=True)
+    icon_x = 1040
+    icon_y = 400 - abs(int(math.sin(phase / 2) * 16))
+    icon(draw, lesson, icon_x, icon_y, phase, 0.82)
+    if pose == "eat":
+        bite = 16 if phase % 6 < 3 else 0
+        s = 1.2
+        hx, hy = 230 + walk, 390
+        draw.ellipse(
+            (hx + int(8 * s), hy + int((8 + bite) * s), hx + int(70 * s), hy + int((62 + bite) * s)),
+            fill=WHITE,
+            outline=INK,
+            width=3,
+        )
+    face = font(96)
     box = draw.textbbox((0, 0), lesson["word"], font=face)
-    x = 430
-    y = 220
+    x = 520
+    y = 180
     draw.text((x, y), lesson["word"], font=face, fill=INK)
     boxes.append([x, y, x + box[2] - box[0], y + box[3] - box[1]])
-    face2 = font(48)
-    draw.text((430, 370), lesson["meaning"], font=face2, fill=(90, 70, 80))
-    box2 = draw.textbbox((430, 370), lesson["meaning"], font=face2)
+    face2 = font(44)
+    draw.text((520, 300), lesson["meaning"], font=face2, fill=(90, 70, 80))
+    box2 = draw.textbbox((520, 300), lesson["meaning"], font=face2)
     boxes.append([box2[0], box2[1], box2[2], box2[3]])
-    face3 = font(40)
-    draw.text((430, 460), line, font=face3, fill=BLUE)
-    box3 = draw.textbbox((430, 460), line, font=face3)
-    boxes.append([box3[0], box3[1], box3[2], box3[3]])
+    if line.strip().lower() not in {lesson["word"].strip().lower(), lesson["meaning"].strip().lower()}:
+        face3 = font(36)
+        draw.text((520, 380), line, font=face3, fill=BLUE)
+        box3 = draw.textbbox((520, 380), line, font=face3)
+        boxes.append([box3[0], box3[1], box3[2], box3[3]])
     return image, boxes
