@@ -85,7 +85,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "IN DANH SÁCH": "serial",
             "SỰ KIỆN": "scan",
             "LƯU Ý": "code",
-            "NGUỒN": "board",
+            "NGUỒN": "scan",
         },
         "adc": {
             "ADC": "adc",
@@ -170,7 +170,7 @@ def picture_lead(scene: str) -> str:
         "wifi-off": "Trên hình, ESP32 đang ngắt kết nối Wi-Fi.",
         "wifi-retry": "Trên hình, ESP32 mất mạng rồi tự nối lại.",
         "wifi-modes": "Trên hình, ESP32 có hai cách làm việc với Wi-Fi.",
-        "scan": "Trên hình, ESP32 đang quét Wi-Fi và lần lượt hiện ssid, RSSI, channel.",
+        "scan": "Trên hình, ESP32 đang quét Wi-Fi.",
         "serial": "Trên hình là cửa sổ Serial của ESP32.",
         "cloud": "Trên hình, ESP32 gửi dữ liệu lên ThingSpeak.",
         "adc": "Trên hình, cảm biến analog nối vào chân ADC của ESP32.",
