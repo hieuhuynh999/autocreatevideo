@@ -455,18 +455,46 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
             thumb_x = ox - side * 42
             draw.ellipse(box(thumb_x - 16, 8, thumb_x + 16, 42), fill=skin, outline=INK, width=3)
     elif slug == "bird":
-        wing = int(math.sin(phase / 1.5) * 16)
-        draw.ellipse(box(-84, -36, 70, 58), fill=(70, 156, 230), outline=INK, width=5)
+        flap = int(math.sin(phase / 1.4) * 26)
+        body = (64, 148, 230)
+        wing = (120, 190, 245)
+        belly = (186, 224, 255)
         draw.polygon(
-            [(cx + int(52 * s), cy), (cx + int(118 * s), cy - int(16 * s)), (cx + int(52 * s), cy + int(22 * s))],
-            fill=(255, 170, 40),
-        )
-        draw.polygon(
-            [(cx - int(10 * s), cy), (cx - int(70 * s), cy - int(40 * s) - wing), (cx + int(16 * s), cy + int(8 * s))],
-            fill=(120, 190, 245),
+            [
+                (cx - int(70 * s), cy + int(8 * s)),
+                (cx - int(128 * s), cy - int(18 * s)),
+                (cx - int(118 * s), cy + int(16 * s)),
+                (cx - int(132 * s), cy + int(42 * s)),
+                (cx - int(62 * s), cy + int(36 * s)),
+            ],
+            fill=(40, 110, 196),
             outline=INK,
         )
-        draw.ellipse(box(-28, -16, -8, 6), fill=INK)
+        draw.ellipse(box(-78, -28, 62, 78), fill=body, outline=INK, width=5)
+        draw.ellipse(box(-48, 8, 36, 68), fill=belly)
+        draw.ellipse(box(8, -92, 92, -8), fill=body, outline=INK, width=5)
+        draw.polygon(
+            [
+                (cx + int(78 * s), cy - int(58 * s)),
+                (cx + int(128 * s), cy - int(42 * s)),
+                (cx + int(78 * s), cy - int(28 * s)),
+            ],
+            fill=(255, 170, 40),
+            outline=INK,
+        )
+        # Cánh lớn, vỗ lên xuống. Nét cũ quá mảnh, bé không thấy cánh.
+        draw.ellipse(box(-36, -18 - flap, 52, 46 - flap // 3), fill=wing, outline=INK, width=5)
+        draw.arc(box(-22, -6 - flap, 38, 34 - flap // 3), 200, 20, fill=(70, 140, 210), width=4)
+        blink = phase % 14 < 2
+        if blink:
+            draw.arc(box(36, -62, 68, -40), 200, 340, fill=INK, width=4)
+        else:
+            draw.ellipse(box(40, -64, 64, -38), fill=INK)
+            draw.ellipse(box(46, -60, 56, -50), fill=WHITE)
+        draw.line((cx - int(8 * s), cy + int(74 * s), cx - int(8 * s), cy + int(98 * s)), fill=(232, 140, 36), width=max(4, int(5 * s)))
+        draw.line((cx + int(18 * s), cy + int(74 * s), cx + int(18 * s), cy + int(98 * s)), fill=(232, 140, 36), width=max(4, int(5 * s)))
+        draw.line((cx - int(22 * s), cy + int(98 * s), cx + int(4 * s), cy + int(98 * s)), fill=(232, 140, 36), width=max(4, int(5 * s)))
+        draw.line((cx + int(6 * s), cy + int(98 * s), cx + int(32 * s), cy + int(98 * s)), fill=(232, 140, 36), width=max(4, int(5 * s)))
     else:
         draw.ellipse(box(-90, -90, 90, 90), fill=WHITE, outline=BLUE, width=8)
         draw.text((cx - 22, cy - 36), "♪", font=font(84), fill=BLUE)
