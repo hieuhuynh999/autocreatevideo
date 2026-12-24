@@ -116,6 +116,11 @@ def title_for(lesson: dict) -> str:
     return title[:100]
 
 
+def tags_for(lesson: dict) -> list[str]:
+    """Thẻ ngắn để phụ huynh gõ đúng từ. Không nhồi thẻ."""
+    return [lesson["word"], lesson["meaning"], "tiếng Anh cho bé"]
+
+
 def description_for(lesson: dict) -> str:
     return (
         f"{lesson['word']} — {lesson['meaning']}\n"
