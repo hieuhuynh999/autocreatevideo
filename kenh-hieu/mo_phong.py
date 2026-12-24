@@ -1,0 +1,467 @@
+"""Mô phỏng board ESP32, dây nối và thao tác cho video Hiếu IoT.
+
+Hình nằm trong vùng sân khấu. Nhãn đặt cạnh linh kiện, không đè lên board.
+Không bịa số đo: giá trị trên hình chỉ là trạng thái minh họa của bước đang nói.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PIL import ImageDraw, ImageFont
+
+INK = (8, 16, 18)
+PCB = (18, 92, 62)
+PCB_EDGE = (12, 64, 44)
+SHIELD = (168, 176, 180)
+PIN = (212, 176, 64)
+WIRE_RED = (220, 64, 64)
+WIRE_BLACK = (36, 40, 44)
+WIRE_YELLOW = (232, 188, 48)
+WIRE_BLUE = (64, 140, 220)
+LED_OFF = (90, 36, 36)
+LED_ON = (255, 72, 64)
+WHITE = (245, 248, 247)
+MUTED = (186, 206, 202)
+TEAL = (46, 196, 182)
+AMBER = (255, 196, 72)
+PANEL = (10, 28, 32)
+
+
+def scene_for(lesson_id: str, beat: dict) -> str:
+    key = (beat.get("kicker") or "").upper()
+    table = {
+        "thingspeak": {
+            "BÀI 1": "cloud",
+            "KÊNH": "cloud",
+            "KHÓA GHI": "cloud",
+            "GIỚI HẠN": "serial",
+            "ĐO WI-FI": "wifi",
+            "THƯ VIỆN": "code",
+            "KẾT NỐI": "wifi",
+            "GỬI POST": "cloud",
+            "CÁCH GET": "cloud",
+            "KẾT QUẢ": "serial",
+            "WOKWI": "wifi",
+            "LỖI HAY GẶP": "cloud",
+            "NGUỒN": "board",
+        },
+        "gpio": {
+            "GPIO": "board",
+            "HAI CHẾ ĐỘ": "button-led",
+            "PINMODE": "code",
+            "ĐIỆN TRỞ": "pullup",
+            "GHI": "led",
+            "ĐỌC": "button",
+            "VÍ DỤ": "button-led",
+            "GIỚI HẠN": "board",
+            "NGUỒN": "board",
+            "NÚT": "button",
+            "PULLUP": "pullup",
+        },
+        "wifi-sta": {
+            "WI-FI": "wifi-modes",
+            "STA": "wifi",
+            "THƯ VIỆN": "code",
+            "CHỜ": "wifi",
+            "IP": "serial",
+            "TÊN MÁY": "board",
+            "IP TĨNH": "serial",
+            "MẤT MẠNG": "wifi-retry",
+            "NGẮT": "wifi-off",
+            "NHIỀU MẠNG": "scan",
+            "BEGIN": "code",
+            "NGUỒN": "board",
+        },
+        "wifi-scan": {
+            "QUÉT": "scan",
+            "BẮT ĐẦU": "scan",
+            "BẤT ĐỒNG BỘ": "scan",
+            "ĐỌC": "scan",
+            "DỌN": "serial",
+            "VÍ DỤ": "code",
+            "THAM SỐ": "code",
+            "IN DANH SÁCH": "serial",
+            "SỰ KIỆN": "scan",
+            "LƯU Ý": "code",
+            "NGUỒN": "board",
+        },
+        "adc": {
+            "ADC": "adc",
+            "ONESHOT": "adc",
+            "THÔ": "adc",
+            "MILLIVOLT": "adc",
+            "ĐỘ PHÂN GIẢI": "adc",
+            "SUY HAO": "adc",
+            "VÍ DỤ": "serial",
+            "BIT": "adc",
+            "MV": "adc",
+            "NGUỒN": "board",
+        },
+        "ledc": {
+            "LEDC": "pwm",
+            "KÊNH": "board",
+            "GẮN": "code",
+            "BIT": "pwm",
+            "GHI": "pwm",
+            "MỜ": "pwm",
+            "VÍ DỤ": "pwm",
+            "ANALOGWRITE": "pwm",
+            "BÁO XONG": "pwm",
+            "ÂM THANH": "pwm",
+            "ĐỔI VÀ GỠ": "code",
+            "PWM": "pwm",
+            "NGUỒN": "board",
+        },
+        "softap": {
+            "AP": "softap",
+            "DÙNG": "softap",
+            "BẬT": "code",
+            "IP": "serial",
+            "ĐẾM": "softap",
+            "TÊN": "softap",
+            "TẮT": "softap",
+            "MẬT KHẨU": "softap",
+            "IP TĨNH": "serial",
+            "VÍ DỤ": "softap",
+            "SỰ KIỆN": "softap",
+            "NGUỒN": "board",
+        },
+        "interrupt": {
+            "NGẮT": "button",
+            "GẮN": "code",
+            "CHẾ ĐỘ": "button",
+            "THAM SỐ": "code",
+            "VÍ DỤ": "button",
+            "ĐẾM": "serial",
+            "GỠ": "button",
+            "KÉO LÊN": "pullup",
+            "HÀM NGẮT": "code",
+            "FALLING": "button",
+            "NGUỒN": "board",
+        },
+        "gioi-thieu": {
+            "ESP32": "board",
+            "IOT": "wifi",
+            "NGUỒN": "board",
+            "THỨC": "board",
+            "CÔNG SUẤT": "wifi",
+            "DẠNG": "board",
+            "CORE": "code",
+            "CHIP": "board",
+            "MÁY TÍNH": "code",
+            "VÍ DỤ": "code",
+            "LƯU Ý": "board",
+            "NGỦ": "board",
+        },
+    }
+    return table.get(lesson_id, {}).get(key, "board")
+
+
+def picture_lead(scene: str) -> str:
+    return {
+        "board": "Trên hình là board ESP32.",
+        "led": "Trên hình, đèn LED nối với ESP32 đang đổi sáng tối.",
+        "button": "Trên hình, nút nhấn nối với ESP32 đang được nhấn rồi thả.",
+        "button-led": "Trên hình, nhấn nút thì đèn LED đổi trạng thái.",
+        "pullup": "Trên hình là nút nhấn và điện trở kéo lên của ESP32.",
+        "wifi": "Trên hình, ESP32 đang nối vào bộ phát Wi-Fi.",
+        "wifi-off": "Trên hình, ESP32 đang ngắt kết nối Wi-Fi.",
+        "wifi-retry": "Trên hình, ESP32 mất mạng rồi tự nối lại.",
+        "wifi-modes": "Trên hình, ESP32 có hai cách làm việc với Wi-Fi.",
+        "scan": "Trên hình, ESP32 đang quét các mạng Wi-Fi gần đó.",
+        "serial": "Trên hình là cửa sổ Serial của ESP32.",
+        "cloud": "Trên hình, ESP32 gửi dữ liệu lên ThingSpeak.",
+        "adc": "Trên hình, cảm biến analog nối vào chân ADC của ESP32.",
+        "pwm": "Trên hình, đèn LED đổi độ sáng theo xung PWM.",
+        "softap": "Trên hình, ESP32 tự phát một mạng Wi-Fi.",
+        "code": "Trên hình là board ESP32 và đoạn code của bước này.",
+    }.get(scene, "Trên hình là board ESP32.")
+
+
+def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    name = "NotoSans-Bold.ttf" if bold else "NotoSans-Regular.ttf"
+    path = Path("/usr/share/fonts/truetype/noto") / name
+    if not path.exists():
+        fallback = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+        path = Path("/usr/share/fonts/truetype/dejavu") / fallback
+    try:
+        return ImageFont.truetype(str(path), size)
+    except OSError:
+        return ImageFont.load_default(size)
+
+
+def _label(draw: ImageDraw.ImageDraw, xy, text: str, size: int = 22, fill=WHITE) -> None:
+    draw.text(xy, text, font=_font(size, True), fill=fill)
+
+
+def draw_board(draw: ImageDraw.ImageDraw, x: int, y: int, scale: float = 1.0, blink: float = 0.0) -> dict:
+    w, h = int(168 * scale), int(280 * scale)
+    draw.rounded_rectangle((x, y, x + w, y + h), radius=int(16 * scale), fill=PCB, outline=PCB_EDGE, width=3)
+    sx, sy = x + int(28 * scale), y + int(36 * scale)
+    sw, sh = int(112 * scale), int(92 * scale)
+    draw.rounded_rectangle((sx, sy, sx + sw, sy + sh), radius=8, fill=SHIELD)
+    _label(draw, (sx + int(18 * scale), sy + int(32 * scale)), "ESP32", max(16, int(22 * scale)), INK)
+    led_r = max(5, int(7 * scale))
+    lx, ly = x + w - int(22 * scale), y + int(16 * scale)
+    on = blink > 0.45
+    draw.ellipse((lx - led_r, ly - led_r, lx + led_r, ly + led_r), fill=(255, 72, 64) if on else (70, 28, 28))
+    usb_w, usb_h = int(46 * scale), int(18 * scale)
+    ux = x + (w - usb_w) // 2
+    draw.rounded_rectangle((ux, y + h - usb_h - 6, ux + usb_w, y + h - 4), radius=3, fill=(40, 44, 48))
+    pins = {}
+    for i in range(8):
+        py = y + int(28 * scale) + i * int(28 * scale)
+        draw.rectangle((x - int(10 * scale), py, x + int(8 * scale), py + int(12 * scale)), fill=PIN)
+        draw.rectangle((x + w - int(8 * scale), py, x + w + int(10 * scale), py + int(12 * scale)), fill=PIN)
+        pins[f"L{i}"] = (x - int(10 * scale), py + int(6 * scale))
+        pins[f"R{i}"] = (x + w + int(10 * scale), py + int(6 * scale))
+    pins["box"] = (x, y, x + w, y + h)
+    return pins
+
+
+def _wire(draw, a, b, color, width=5) -> None:
+    mid = ((a[0] + b[0]) // 2, a[1])
+    draw.line((a, mid, (mid[0], b[1]), b), fill=color, width=width)
+
+
+def draw_led(draw, x, y, on: float, scale: float = 1.0) -> tuple[int, int]:
+    r = int(22 * scale)
+    glow = int(10 + 16 * on)
+    if on > 0.15:
+        draw.ellipse((x - r - glow, y - r - glow, x + r + glow, y + r + glow), fill=(80, 24, 20))
+    color = tuple(int(LED_OFF[i] + (LED_ON[i] - LED_OFF[i]) * on) for i in range(3))
+    draw.ellipse((x - r, y - r, x + r, y + r), fill=color, outline=(255, 220, 180), width=2)
+    draw.rectangle((x - 4, y + r, x + 4, y + r + int(28 * scale)), fill=(180, 180, 180))
+    return (x, y + r + int(28 * scale))
+
+
+def draw_button(draw, x, y, pressed: bool, scale: float = 1.0) -> tuple[int, int]:
+    s = int(54 * scale)
+    draw.rounded_rectangle((x, y, x + s, y + s), radius=8, fill=(48, 52, 58), outline=(200, 200, 200), width=2)
+    inset = 8 if pressed else 4
+    cap = (70, 74, 80) if pressed else (210, 70, 64)
+    draw.ellipse((x + inset, y + inset, x + s - inset, y + s - inset), fill=cap)
+    return (x + s // 2, y + s)
+
+
+def draw_router(draw, x, y, scale: float = 1.0) -> tuple[int, int]:
+    w, h = int(120 * scale), int(46 * scale)
+    draw.rounded_rectangle((x, y, x + w, y + h), radius=8, fill=(32, 48, 72), outline=TEAL, width=2)
+    draw.rectangle((x + int(18 * scale), y - int(28 * scale), x + int(24 * scale), y), fill=(180, 190, 200))
+    draw.rectangle((x + int(70 * scale), y - int(28 * scale), x + int(76 * scale), y), fill=(180, 190, 200))
+    _label(draw, (x + 16, y + 10), "Wi-Fi", max(16, int(20 * scale)), WHITE)
+    return (x + w // 2, y)
+
+
+def draw_waves(draw, cx, cy, t: float, color=TEAL) -> None:
+    for i in range(3):
+        phase = (t * 1.4 + i * 0.33) % 1.0
+        r = int(18 + phase * 54)
+        alpha_color = color
+        draw.arc((cx - r, cy - r, cx + r, cy + r), 200, 340, fill=alpha_color, width=3)
+
+
+def draw_serial(draw, box, lines: list[str], t: float) -> None:
+    x0, y0, x1, y1 = box
+    draw.rounded_rectangle(box, radius=12, fill=(6, 12, 14), outline=TEAL, width=2)
+    _label(draw, (x0 + 16, y0 + 10), "Serial Monitor", 20, TEAL)
+    shown = lines[: 1 + int((t * 1.6) % max(1, len(lines)))]
+    face = _font(20)
+    y = y0 + 46
+    for line in shown:
+        draw.text((x0 + 16, y), line[:42], font=face, fill=AMBER)
+        y += 28
+        if y > y1 - 28:
+            break
+
+
+def draw_code(draw, box, code: str) -> None:
+    x0, y0, x1, y1 = box
+    draw.rounded_rectangle(box, radius=12, fill=(6, 12, 14), outline=AMBER, width=2)
+    _label(draw, (x0 + 16, y0 + 10), "Code", 20, AMBER)
+    face = _font(20)
+    text = code or "setup / loop"
+    draw.text((x0 + 16, y0 + 48), text[:46], font=face, fill=WHITE)
+
+
+def draw_cloud(draw, x, y, t: float) -> tuple[int, int]:
+    draw.ellipse((x, y + 18, x + 70, y + 70), fill=(40, 78, 110))
+    draw.ellipse((x + 36, y, x + 120, y + 64), fill=(52, 96, 132))
+    draw.ellipse((x + 80, y + 20, x + 150, y + 74), fill=(40, 78, 110))
+    _label(draw, (x + 28, y + 30), "ThingSpeak", 18, WHITE)
+    # điểm trên biểu đồ, không phải số đo thật
+    base_y = y + 150
+    draw.line((x, base_y, x + 150, base_y), fill=MUTED, width=2)
+    pts = []
+    for i in range(6):
+        px = x + 10 + i * 24
+        py = base_y - 16 - int(18 * abs(math.sin(t * 1.3 + i)))
+        pts.append((px, py))
+    if len(pts) > 1:
+        draw.line(pts, fill=AMBER, width=3)
+    return (x + 20, y + 40)
+
+
+def draw_sensor(draw, x, y, t: float) -> tuple[int, int]:
+    draw.rounded_rectangle((x, y, x + 70, y + 90), radius=8, fill=(36, 70, 64), outline=TEAL, width=2)
+    level = 0.35 + 0.45 * (0.5 + 0.5 * math.sin(t * 2.0))
+    top = y + 78 - int(60 * level)
+    draw.rectangle((x + 24, top, x + 46, y + 78), fill=AMBER)
+    _label(draw, (x - 6, y + 96), "Cảm biến", 18, WHITE)
+    return (x + 70, y + 40)
+
+
+def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
+    code = beat.get("code") or ""
+    lines = [beat.get("title") or "Serial"]
+    if code:
+        lines.append(code)
+    extra = {
+        "wifi-sta": ["WiFi.status()", "WL_CONNECTED", "WiFi.localIP()"],
+        "wifi-scan": ["ssid", "RSSI", "channel"],
+        "thingspeak": ["field1", "HTTP 200", "entry id"],
+        "gpio": ["digitalRead", "HIGH", "LOW"],
+        "adc": ["analogRead", "analogReadMilliVolts"],
+        "interrupt": ["pressed", "FALLING"],
+        "softap": ["softAPIP()", "station"],
+    }
+    for item in extra.get(lesson_id, []):
+        if item not in lines:
+            lines.append(item)
+    return lines[:5]
+
+
+def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: float) -> str:
+    scene = beat.get("scene") or scene_for(lesson_id, beat)
+    x0, y0, x1, y1 = stage
+    draw.rounded_rectangle(stage, radius=22, fill=PANEL)
+    tall = (y1 - y0) > 560
+    scale = 1.28 if tall else 1.22
+    board_x = x0 + (56 if tall else 64)
+    board_y = y0 + (36 if tall else 22)
+    blink = 0.5 + 0.5 * math.sin(t * 4.0)
+    pins = draw_board(draw, board_x, board_y, scale, blink)
+    box = pins["box"]
+    press = math.sin(t * 2.2) > 0.15
+    gap = 36
+    side_x = box[2] + (70 if tall else 90)
+    below_y = box[3] + 28
+    label = 22 if tall else 20
+
+    def place_button(x, y):
+        draw_button(draw, x, y, press, scale)
+        size = int(54 * scale)
+        _label(draw, (x, y + size + 8), "Nút nhấn", label, WHITE)
+        return (x + size // 2, y + size)
+
+    def place_led(x, y, on):
+        foot = draw_led(draw, x, y, on, scale)
+        _label(draw, (x - 18, foot[1] + 8), "LED", label, WHITE)
+        return foot
+
+    if scene in {"led", "pwm", "button-led"}:
+        on = blink if scene != "pwm" else (0.15 + 0.85 * (0.5 + 0.5 * math.sin(t * 1.6)))
+        if scene == "button-led":
+            on = 1.0 if press else 0.08
+            if tall:
+                btn = place_button(box[0] - 8, below_y + 16)
+                led = place_led(box[2] + 36, below_y + 52, on)
+                _wire(draw, (box[0] + 36, box[3]), (btn[0], btn[1] - int(18 * scale)), WIRE_YELLOW)
+                _wire(draw, (box[2] - 28, box[3]), led, WIRE_RED)
+            else:
+                btn = place_button(side_x, board_y + 18)
+                led = place_led(side_x + 210, board_y + 86, on)
+                _wire(draw, pins["R2"], (btn[0] - 8, btn[1] - int(28 * scale)), WIRE_YELLOW)
+                _wire(draw, pins["R4"], led, WIRE_RED)
+        else:
+            led_x = box[0] + 70 if tall else side_x + 40
+            led_y = below_y + 40 if tall else board_y + 90
+            led = place_led(led_x, led_y, on)
+            _wire(draw, pins["R3"], led, WIRE_RED)
+            _wire(draw, pins["R5"], (led[0] + 16, led[1]), WIRE_BLACK)
+    elif scene in {"button", "pullup"}:
+        btn_x = box[0] + 8 if tall else side_x + 20
+        btn_y = below_y + 12 if tall else board_y + 36
+        btn = place_button(btn_x, btn_y)
+        anchor = (box[0] + 40, box[3]) if tall else pins["R2"]
+        _wire(draw, anchor, (btn[0], btn[1] - int(18 * scale)), WIRE_YELLOW)
+        if scene == "pullup":
+            rx = btn_x + 150
+            ry = btn_y + 18
+            draw.rectangle((rx, ry, rx + 86, ry + 24), outline=AMBER, width=3)
+            _label(draw, (rx, ry + 32), "điện trở kéo lên", 18, AMBER)
+            _wire(draw, (btn[0] + int(28 * scale), btn_y + 20), (rx, ry + 12), WIRE_YELLOW)
+    elif scene in {"wifi", "wifi-modes", "scan", "softap", "wifi-off", "wifi-retry"}:
+        rx = box[0] + 20 if tall else side_x
+        ry = below_y + 36 if tall else board_y + 78
+        router = draw_router(draw, rx, ry, scale)
+        if scene != "wifi-off":
+            draw_waves(draw, router[0], ry - 8, t)
+            draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t + 0.4, AMBER)
+            _wire(draw, (box[2], board_y + 48), (rx, ry + 10), WIRE_BLUE, 3)
+        else:
+            _wire(draw, (box[2], board_y + 48), (rx, ry + 10), (90, 96, 100), 3)
+        note_y = ry + int(70 * scale)
+        if scene == "wifi-modes":
+            _label(draw, (rx, note_y), "STA: nối mạng có sẵn", 18, WHITE)
+            _label(draw, (rx, note_y + 28), "AP: ESP32 tự phát mạng", 18, WHITE)
+        elif scene == "scan":
+            names = ["mạng 1", "mạng 2", "mạng 3"]
+            shown = 1 + int(t) % 3
+            for i, name in enumerate(names[:shown]):
+                _label(draw, (rx, note_y + i * 26), name, 18, AMBER)
+        elif scene == "softap":
+            _label(draw, (rx, note_y), "ESP32 phát Wi-Fi", 18, WHITE)
+        elif scene == "wifi-off":
+            _label(draw, (rx, note_y), "đã ngắt Wi-Fi", 18, AMBER)
+        elif scene == "wifi-retry":
+            linked = math.sin(t * 1.2) > 0
+            _label(draw, (rx, note_y), "đã nối lại" if linked else "mất mạng", 18, TEAL if linked else AMBER)
+        else:
+            linked = math.sin(t * 1.5) > -0.2
+            _label(draw, (rx, note_y), "WL_CONNECTED" if linked else "đang chờ nối", 18, TEAL if linked else AMBER)
+    elif scene == "cloud":
+        cx = box[0] if tall else side_x
+        cy = below_y if tall else board_y + 8
+        cloud = draw_cloud(draw, cx, cy, t)
+        travel = (t * 0.45) % 1.0
+        start = (box[2], board_y + 60)
+        px = int(start[0] + (cloud[0] - start[0]) * travel)
+        py = int(start[1] + (cloud[1] - start[1]) * travel)
+        draw.ellipse((px - 8, py - 8, px + 8, py + 8), fill=AMBER)
+        _label(draw, (cx, cy + 168), "gói dữ liệu", 18, AMBER)
+    elif scene == "adc":
+        sx = box[0] + 30 if tall else side_x
+        sy = below_y if tall else board_y + 36
+        sensor = draw_sensor(draw, sx, sy, t)
+        _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
+        _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
+    elif scene == "serial":
+        sx0 = x0 + 28 if tall else side_x - 10
+        sy0 = below_y if tall else board_y + 16
+        sx1 = x1 - 28 if tall else min(x1 - 28, side_x + 340)
+        sy1 = min(y1 - 70, sy0 + 230)
+        draw_serial(draw, (sx0, sy0, sx1, sy1), _serial_lines(lesson_id, beat), t)
+    elif scene == "code":
+        sx0 = x0 + 28 if tall else side_x - 10
+        sy0 = below_y if tall else board_y + 28
+        sx1 = x1 - 28 if tall else min(x1 - 28, side_x + 360)
+        draw_code(draw, (sx0, sy0, sx1, sy0 + 130), beat.get("code") or "")
+        if int(t * 2) % 2 == 0:
+            draw.rectangle((sx0 + 18, sy0 + 78, sx0 + 28, sy0 + 104), fill=AMBER)
+        draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
+    else:
+        draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
+        lx = box[0] + 20 if tall else side_x
+        ly = below_y if tall else board_y + 48
+        _label(draw, (lx, ly), "GPIO", 22, TEAL)
+        _label(draw, (lx, ly + 34), "Wi-Fi", 22, TEAL)
+        _label(draw, (lx, ly + 68), "Bluetooth", 22, TEAL)
+
+    if beat.get("code") and scene != "code":
+        code_top = y1 - 58
+        draw.rounded_rectangle((x0 + 24, code_top, x1 - 24, y1 - 16), radius=10, fill=(6, 12, 14))
+        draw.text((x0 + 40, code_top + 12), beat["code"][:64], font=_font(20), fill=AMBER)
+    return scene

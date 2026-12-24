@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import ky_nang
 from kenh import PUBLIC, RIVALS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,10 +60,25 @@ def compare() -> dict:
         row = _channel(rival["url"], 12)
         row["handle"] = rival["handle"]
         rivals.append(row)
+    collected = []
+    for video in ours.get("videos") or []:
+        collected.append({
+            "channel": ours.get("name") or "Hiếu IoT",
+            "title": video.get("title") or "",
+            "views": video.get("views") or 0,
+        })
+    for rival in rivals:
+        for video in rival.get("videos") or []:
+            collected.append({
+                "channel": rival.get("name") or rival.get("handle") or "đối thủ",
+                "title": video.get("title") or "",
+                "views": video.get("views") or 0,
+            })
     report = {
         "when": datetime.now(VN).isoformat(),
         "ours": ours,
         "rivals": rivals,
+        "outliers": ky_nang.rank_outliers(collected),
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "doi-thu.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -83,6 +99,15 @@ def render(report: dict) -> str:
             if video.get("views") is None:
                 continue
             lines.append(f"  - {video['views']} view · {video['title']}")
+    outliers = (report.get("outliers") or {}).get("outliers") or []
+    lines.append("Video vượt trung vị của chính kênh đó:")
+    if not outliers:
+        lines.append("- Chưa có video nào đạt từ 1,5 lần trung vị, hoặc mẫu chưa đủ 4 video.")
+    for row in outliers[:8]:
+        lines.append(
+            f"- {row['multiple']}x · {row['views']} view · {row['channel']} · {row['title']} · công thức tiêu đề: {row['formula']}"
+        )
+    lines.append("Nhãn công thức chỉ nói về chữ trên tiêu đề, không nói vì sao video có view.")
     return "\n".join(lines)
 
 

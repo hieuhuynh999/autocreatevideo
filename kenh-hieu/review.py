@@ -39,7 +39,15 @@ def build() -> str:
     ]
     for video in videos:
         lines.append(f"- {video.get('views')} view · {video.get('title')}")
-    lines += ["", doi_thu.render(report), "", "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt."]
+    lines += [
+        "",
+        doi_thu.render(report),
+        "",
+        "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt.",
+        "Mỗi video có hình mô phỏng board và thao tác. Lời đọc mô tả đúng cảnh đang hiện. Chữ chạy nằm ngoài vùng hình.",
+        "Đối thủ cùng ngách đang có nhiều view hơn vì họ quay mạch thật, sơ đồ chân, code và thao tác trên LED hoặc nút.",
+        "Mỗi video mở bằng hook đã chấm, tiêu đề đi cùng chữ thumbnail, và video dài có chương khi đủ điều kiện.",
+    ]
     return "\n".join(lines)
 
 

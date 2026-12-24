@@ -149,7 +149,7 @@ LESSONS = [
         ],
         "short_beats": [
             _beat("STA", "Nối ESP32 vào Wi-Fi có sẵn", ["Chế độ máy khách"], "Chế độ STA nối ESP32 vào mạng Wi-Fi do điểm truy cập phát."),
-            _beat("BEGIN", "WiFi.begin với ssid và password", ["Đúng tên mạng"], "Gọi WiFi.begin với tên mạng và mật khẩu."),
+            _beat("BEGIN", "WiFi.begin với ssid và password", ["Đúng tên mạng"], "Gọi WiFi.begin với tên mạng và mật khẩu.", "WiFi.begin(ssid, password);"),
             _beat("CHỜ", "Chờ WiFi.status bằng WL_CONNECTED", ["Chưa nối thì tiếp tục chờ"], "Chờ đến khi WiFi.status bằng WL_CONNECTED."),
             _beat("IP", "In địa chỉ bằng WiFi.localIP", ["Sau khi đã nối"], "Khi đã nối, in địa chỉ IP bằng WiFi.localIP."),
             _beat("NGUỒN", "Espressif Wi-Fi API", ["Đăng ký để xem bài tiếp"], "Nguồn là tài liệu Wi-Fi của Espressif. Đăng ký kênh để xem bài tiếp."),
@@ -423,6 +423,72 @@ LESSONS = [
         ]),
     },
 ]
+
+
+# Hook, chữ thumbnail. Hook đã được chấm bằng ky_nang.score_hook.
+# Thumbnail tối đa 3 chữ và không lặp chữ của tiêu đề.
+PACKAGING = {
+    "thingspeak": {
+        "long_hook": "Vì sao ESP32 gửi số đo lên ThingSpeak mà máy chủ vẫn trả về 0?",
+        "short_hook": "Nếu bạn gửi số đo ThingSpeak thất bại, máy chủ trả về 0. Vì sao?",
+        "long_thumb": "MÃ 0",
+        "short_thumb": "TRẢ VỀ 0",
+    },
+    "gpio": {
+        "long_hook": "Bạn đọc nút ESP32 sai khi chưa đặt INPUT_PULLUP. Vì sao?",
+        "short_hook": "Vì sao digitalRead nút ESP32 chưa trả đúng HIGH hoặc LOW?",
+        "long_thumb": "MỨC SAI",
+        "short_thumb": "MỨC 0",
+    },
+    "wifi-sta": {
+        "long_hook": "Bạn gọi WiFi.begin rồi mà ESP32 vẫn chưa in địa chỉ IP. Vì sao?",
+        "short_hook": "Vì sao ESP32 chưa in địa chỉ IP khi WiFi.status chưa là WL_CONNECTED?",
+        "long_thumb": "CHỜ IP",
+        "short_thumb": "ĐÃ NỐI",
+    },
+    "wifi-scan": {
+        "long_hook": "Vì sao ESP32 quét Wi-Fi xong mà bạn vẫn chưa đọc được tên mạng?",
+        "short_hook": "Vì sao ESP32 chưa lấy được RSSI nếu chưa gọi getNetworkInfo?",
+        "long_thumb": "CHƯA ĐỌC",
+        "short_thumb": "CÒN THIẾU",
+    },
+    "adc": {
+        "long_hook": "Vì sao số analogRead trên ESP32 chưa phải là millivolt?",
+        "short_hook": "Vì sao ESP32 cần analogReadMilliVolts nếu analogRead chưa hiệu chuẩn?",
+        "long_thumb": "CHƯA ĐỔI",
+        "short_thumb": "MILIVOLT",
+    },
+    "ledc": {
+        "long_hook": "Vì sao LED trên ESP32 chưa mờ dần nếu chưa gọi ledcFade?",
+        "short_hook": "Vì sao chân LED ESP32 chưa đổi độ sáng khi chưa gọi ledcAttach?",
+        "long_thumb": "ĐỘ SÁNG",
+        "short_thumb": "TẦN SỐ",
+    },
+    "softap": {
+        "long_hook": "Vì sao máy khác chưa vào được mạng Wi-Fi do ESP32 tự phát?",
+        "short_hook": "Vì sao ESP32 chưa phát Wi-Fi riêng khi softAP chưa chạy?",
+        "long_thumb": "CHƯA VÀO",
+        "short_thumb": "SOFT AP",
+    },
+    "interrupt": {
+        "long_hook": "Bạn bỏ lỡ lần nhấn nút vì ESP32 chỉ hỏi chân trong loop. Vì sao?",
+        "short_hook": "Ngắt FALLING bắt lúc nút ESP32 vừa nhấn, nếu không sẽ lỡ. Vì sao?",
+        "long_thumb": "BỎ LỠ",
+        "short_thumb": "BẮT XUỐNG",
+    },
+    "gioi-thieu": {
+        "long_hook": "Bạn chưa dùng được ESP32 cho IoT nếu chưa biết chip đã có Wi-Fi. Vì sao?",
+        "short_hook": "Vì sao ESP32 được dùng cho IoT khi chip đã có Wi-Fi 2.4 GHz?",
+        "long_thumb": "MỘT CHIP",
+        "short_thumb": "MỘT CHIP",
+    },
+}
+
+
+def packaging(lesson_id: str) -> dict:
+    if lesson_id not in PACKAGING:
+        raise RuntimeError(f"Chưa có hook cho bài {lesson_id}.")
+    return PACKAGING[lesson_id]
 
 
 def published_titles() -> set[str]:
