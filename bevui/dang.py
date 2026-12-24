@@ -164,6 +164,52 @@ def video_id_of(link: str) -> str:
     return found.group(1) if found else ""
 
 
+def package_video(page, link: str, item: dict) -> None:
+    """Gắn thẻ, ngôn ngữ và danh mục Giáo dục sau khi đăng. Không đổi chế độ công khai."""
+    video_id = video_id_of(link)
+    if not video_id:
+        raise RuntimeError("Thiếu mã video để gắn thẻ.")
+    tags = item.get("tags") or [item.get("word") or "", "tiếng Anh cho bé"]
+    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2000)
+    more = page.get_by_text("Hiện thêm", exact=True)
+    if more.count():
+        more.first.click()
+        page.wait_for_timeout(500)
+    tag = page.locator('input[aria-label="Thẻ (từ khóa)"]').first
+    tag.click(timeout=10_000)
+    for word in tags:
+        if not word:
+            continue
+        page.keyboard.type(word, delay=10)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(120)
+    page.get_by_text("Ngôn ngữ video", exact=True).first.click()
+    page.wait_for_timeout(300)
+    if page.get_by_text("Tiếng Anh", exact=True).count() == 0:
+        page.get_by_text("Chọn", exact=True).first.click()
+        page.wait_for_timeout(300)
+    page.get_by_text("Tiếng Anh", exact=True).last.click()
+    page.wait_for_timeout(300)
+    page.get_by_text("Ngôn ngữ của tiêu đề và nội dung mô tả", exact=True).first.click()
+    page.wait_for_timeout(300)
+    if page.get_by_text("Tiếng Việt", exact=True).count() == 0:
+        page.get_by_text("Chọn", exact=True).last.click()
+        page.wait_for_timeout(300)
+    page.get_by_text("Tiếng Việt", exact=True).last.click()
+    page.wait_for_timeout(300)
+    current = page.get_by_text("Mọi người và blog", exact=True)
+    if current.count():
+        current.first.click()
+        page.wait_for_timeout(300)
+        page.get_by_text("Giáo dục", exact=True).last.click()
+        page.wait_for_timeout(300)
+    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
+    if save.count() and save.first.is_enabled():
+        save.first.click()
+        page.wait_for_timeout(2000)
+
+
 def add_to_playlist(page, link: str, word: str) -> str:
     """Gắn Short mới vào playlist đúng chủ đề. Không đổi chế độ công khai."""
     title = PLAYLIST_FOR.get(word)
@@ -315,6 +361,11 @@ def publish(day: str) -> tuple[bool, str]:
             remember(word, link)
             lines.append(f"{word}: {link}")
             try:
+                package_video(page, link, meta)
+                lines.append(f"{word}: đã gắn thẻ, tiếng Anh và danh mục Giáo dục")
+            except Exception as exc:
+                lines.append(f"{word}: chưa gắn thẻ ({exc.__class__.__name__})")
+            try:
                 playlist = add_to_playlist(page, link, word)
                 if playlist:
                     lines.append(f"{word}: đã vào playlist {playlist}")
@@ -327,6 +378,11 @@ def publish(day: str) -> tuple[bool, str]:
             with (folder / "da-dang.txt").open("a", encoding="utf-8") as handle:
                 handle.write(f"dai-tuan\t{link}\n")
             lines.append(f"Video dài: {link}")
+            try:
+                package_video(page, link, {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English"]})
+                lines.append("Video dài: đã gắn thẻ, tiếng Anh và danh mục Giáo dục")
+            except Exception as exc:
+                lines.append(f"Video dài: chưa gắn thẻ ({exc.__class__.__name__})")
     except Exception as exc:
         lines.append(f"Chưa đăng xong: {exc}")
         return False, "\n".join(lines)

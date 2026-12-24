@@ -20,6 +20,20 @@ import kiem_dinh
 import ve
 
 OUT = ROOT / "output" / "bevui"
+LONG_FRAMES = 15
+
+
+def render_clip(work: Path, name: str, lesson: dict, line: str, pose: str, speech: str) -> list[list[int]]:
+    boxes: list[list[int]] = []
+    for frame_i in range(LONG_FRAMES):
+        image, boxes = ve.long_frame(lesson, line, pose, frame_i)
+        image.save(work / f"{name}-{frame_i}.png")
+    mp3 = work / f"{name}.mp3"
+    mp4 = work / f"{name}.mp4"
+    if not mp3.exists() or mp3.stat().st_size < 500:
+        dung.speak(speech, mp3)
+    dung.frames_clip(work / f"{name}-%d.png", mp3, mp4, (1280, 720), fps=10)
+    return boxes
 
 
 def build(day: str) -> Path:
@@ -32,41 +46,24 @@ def build(day: str) -> Path:
     clips = []
     layout = []
     intro_lesson = lessons[0]
-    image, boxes = ve.long_frame(intro_lesson, "Ôn lại cùng Thỏ thầy", "wave")
-    # Khung mở đầu dùng bài đầu tuần, lời chào riêng.
-    png = work / "intro.png"
-    mp3 = work / "intro.mp3"
-    mp4 = work / "intro.mp4"
-    image.save(png)
-    dung.speak("Hello! Let's learn English with Bunny Teacher.", mp3)
-    dung.still_clip(png, mp3, mp4, (1280, 720))
-    clips.append(mp4)
+    boxes = render_clip(work, "intro", intro_lesson, "Ôn lại cùng Thỏ thầy", "wave", "Hello! Let's learn English with Bunny Teacher.")
+    clips.append(work / "intro.mp4")
     layout.append({"beat": "intro", "boxes": boxes})
     step = 1
     for lesson in lessons:
-        for speech, line in (
-            (f"{lesson['word']}.", lesson["word"]),
-            (lesson["sentence"], lesson["sentence"]),
-            (f"Say {lesson['word']}!", "Nhắc lại"),
+        action = ve.pose_for(lesson, 2)
+        for speech, line, pose in (
+            (f"{lesson['word']}.", lesson["word"], action),
+            (lesson["sentence"], lesson["sentence"], "point"),
+            (f"Say {lesson['word']}!", "Nhắc lại", "cheer"),
         ):
-            image, boxes = ve.long_frame(lesson, line, ve.pose_for(lesson, 2))
-            png = work / f"{step}.png"
-            mp3 = work / f"{step}.mp3"
-            mp4 = work / f"{step}.mp4"
-            image.save(png)
-            dung.speak(speech, mp3)
-            dung.still_clip(png, mp3, mp4, (1280, 720))
-            clips.append(mp4)
+            boxes = render_clip(work, str(step), lesson, line, pose, speech)
+            clips.append(work / f"{step}.mp4")
             layout.append({"beat": step, "word": lesson["word"], "boxes": boxes})
             step += 1
-    image, boxes = ve.long_frame(lessons[-1], "Goodbye!", "goodbye")
-    png = work / "end.png"
-    mp3 = work / "end.mp3"
-    mp4 = work / "end.mp4"
-    image.save(png)
-    dung.speak("Goodbye! See you tomorrow.", mp3)
-    dung.still_clip(png, mp3, mp4, (1280, 720))
-    clips.append(mp4)
+    boxes = render_clip(work, "end", lessons[-1], "Goodbye!", "goodbye", "Goodbye! See you tomorrow.")
+    clips.append(work / "end.mp4")
+    layout.append({"beat": "end", "boxes": boxes})
     raw = work / "raw.mp4"
     final = folder / "dai-tuan.mp4"
     dung.concat(clips, raw)
@@ -80,8 +77,9 @@ def build(day: str) -> Path:
     words = ", ".join(lesson["word"] for lesson in lessons)
     title = f"Bé ôn tiếng Anh cả tuần với Thỏ thầy | Bé Vui English"[:100]
     description = (
-        "Bé Vui English — video dài Chủ nhật để bé ôn từ đã học trong tuần.\n\n"
-        f"Các từ trong video: {words}.\n\n"
+        f"English words: {words}.\n"
+        "Bé ôn lại các từ tiếng Anh đã học trong tuần.\n\n"
+        "Bé Vui English — video dài Chủ nhật để bé ôn từ với Thỏ thầy.\n"
         "Ba mẹ xem cùng bé. Video dành cho trẻ em.\n\n"
         "#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhMamNon"
     )
@@ -91,11 +89,18 @@ def build(day: str) -> Path:
         "description": description,
         "words": [lesson["word"] for lesson in lessons],
         "made_for_kids": True,
+        "motion": "chu-bay-va-hoa",
         "layout": layout,
     }
     (folder / "dai-tuan.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    with (folder / "youtube.txt").open("a", encoding="utf-8") as handle:
-        handle.write(f"\n{final.name}\n{title}\n{description}\n")
+    lines = []
+    for name in ("short-1", "short-2"):
+        meta_path = folder / f"{name}.json"
+        if meta_path.exists():
+            short = json.loads(meta_path.read_text(encoding="utf-8"))
+            lines += [short["file"], short["title"], short["description"], ""]
+    lines += [final.name, title, description, ""]
+    (folder / "youtube.txt").write_text("\n".join(lines), encoding="utf-8")
     print(f"Đã dựng video dài {final}")
     return folder
 

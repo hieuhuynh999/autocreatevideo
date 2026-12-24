@@ -140,6 +140,10 @@ def _long_errors(folder: Path) -> list[str]:
         errors.append("dai-tuan: tiêu đề quá 100 ký tự")
     if "dành cho trẻ em" not in (meta.get("description") or "").lower():
         errors.append("dai-tuan: mô tả thiếu câu dành cho trẻ em")
+    if meta.get("motion") != "chu-bay-va-hoa":
+        errors.append("dai-tuan: nhân vật và hình của từ chưa chuyển động")
+    if not _frames_move(video):
+        errors.append("dai-tuan: các khung hình gần như đứng yên")
     return errors
 
 
