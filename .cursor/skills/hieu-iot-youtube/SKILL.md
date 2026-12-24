@@ -34,6 +34,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
+8. YouTube does not make URLs in a Short description clickable. The last spoken line of each Short must say the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
 
 ## Mỗi lần chạy
 
