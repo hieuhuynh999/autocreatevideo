@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ky_nang
+from kenh import playlist_footer
 import mo_phong
 import noi_dung
 import phat_am
@@ -579,6 +580,8 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
     long_description = lesson["long_description"]
     if chapters["valid"]:
         long_description = long_description + "\n\nChương:\n" + chapters["text"]
+    long_description = long_description + "\n" + playlist_footer(lesson["id"], "long")
+    short_description = lesson["short_description"] + "\n" + playlist_footer(lesson["id"], "short")
     items = [
         {
             "file": str(long_path),
@@ -596,7 +599,7 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
         {
             "file": str(short_path),
             "title": lesson["short_title"],
-            "description": lesson["short_description"],
+            "description": short_description,
             "thumb": pack["short_thumb"],
             "thumb_file": str(folder / "short-iot-thumb.jpg"),
             "hook": pack["short_hook"],

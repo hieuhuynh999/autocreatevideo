@@ -31,6 +31,8 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 2. Long videos get chapters only when the list starts at `00:00`, has at least 3 chapters, and each chapter is at least 10 seconds.
 3. Review ranks rival videos by multiple over that channel's own median, and says the formula label is about the title words, not the cause of the views.
 4. Retention export is read only when a Studio CSV exists. Do not invent a retention curve.
+5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
+6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 
 ## What the original pack does not do here
 
