@@ -216,7 +216,10 @@ def main() -> int:
     (OUT / "kenh-tuan.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
     if args.mail:
-        print(thu.send_mail(text, "[TUẦN] Đánh giá kênh Bé Vui English"))
+        note = thu.send_mail(text, "[TUẦN] Đánh giá kênh Bé Vui English")
+        print(note)
+        if not note.startswith("Đã gửi mail"):
+            return 1
     return 0
 
 

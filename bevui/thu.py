@@ -75,7 +75,7 @@ def send_mail(body: str, subject: str) -> str:
     password = secret("MAIL_APP_PASSWORD").replace(" ", "")
     sender = secret("MAIL_FROM") or kenh.MAIL_TO
     if not password:
-        return "Chưa gửi mail: file .env chưa có MAIL_APP_PASSWORD."
+        raise RuntimeError("Chưa gửi mail: file .env chưa có MAIL_APP_PASSWORD.")
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = sender

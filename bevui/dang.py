@@ -302,10 +302,19 @@ def main() -> int:
     ok, report = publish(day)
     print(report)
     subject = f"[{'OK' if ok else 'LỖI'}] Bé Vui English đăng {day}"
-    try:
-        print(thu.send_mail(report, subject))
-    except Exception as exc:
-        print(f"Chưa gửi mail: {exc.__class__.__name__}")
+    mailed = False
+    for _ in range(2):
+        try:
+            note = thu.send_mail(report, subject)
+        except Exception as exc:
+            note = f"Chưa gửi mail: {exc.__class__.__name__}"
+        print(note)
+        if note.startswith("Đã gửi mail"):
+            mailed = True
+            break
+    if not mailed:
+        print("Lượt đăng chưa gửi được mail kết quả.")
+        return 1
     return 0 if ok else 1
 
 

@@ -69,10 +69,18 @@ def main() -> int:
         body.append("Có cờ --dang nhưng lượt dựng 07:00 không mở Studio. Đăng lúc 19:00 giờ Việt Nam bằng bevui/dang.py.")
         print(body[-1])
     subject = f"[{'OK' if passed else 'LỖI'}] Bé Vui English {day}"
-    try:
-        print(thu.send_mail("\n".join(body), subject))
-    except Exception as exc:
-        print(f"Chưa gửi mail: {exc.__class__.__name__}")
+    mailed = False
+    for _ in range(2):
+        try:
+            note = thu.send_mail("\n".join(body), subject)
+        except Exception as exc:
+            note = f"Chưa gửi mail: {exc.__class__.__name__}"
+        print(note)
+        if note.startswith("Đã gửi mail"):
+            mailed = True
+            break
+    if not mailed:
+        return 1
     return 0 if passed else 1
 
 
