@@ -361,8 +361,13 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
             draw.ellipse(box(ax - radius // 2, 8, ax - radius // 6, 8 + radius // 2), fill=(255, 150, 150))
             draw.rectangle(box(ax - 6, -28, ax + 6, 0), fill=(90, 60, 30))
     elif slug == "b":
-        draw.ellipse(box(-96, -96, 96, 96), fill=(255, 120, 70), outline=INK, width=5)
-        draw.arc(box(-70, -20, 70, 70), 200, 340, fill=WHITE, width=8)
+        # Quả bóng rổ: đường kẻ cong, không vẽ mặt để khỏi giống quả cam.
+        draw.ellipse(box(-104, -104, 104, 104), fill=(232, 112, 36), outline=INK, width=5)
+        draw.arc(box(-104, -104, 104, 104), 200, 340, fill=INK, width=5)
+        draw.arc(box(-104, -104, 104, 104), 20, 160, fill=INK, width=5)
+        draw.arc(box(-70, -104, 70, 104), 70, 290, fill=INK, width=5)
+        draw.line((cx, cy - int(104 * s), cx, cy + int(104 * s)), fill=INK, width=5)
+        draw.ellipse(box(-58, -62, -18, -22), fill=(255, 186, 120))
     elif slug == "circle":
         draw.ellipse(box(-104, -104, 104, 104), outline=BLUE, width=18)
     elif slug == "square":
