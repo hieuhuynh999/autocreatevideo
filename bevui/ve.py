@@ -1,0 +1,464 @@
+"""Vẽ khung hình Bé Vui: chữ to bay nhảy, hình lớn, vùng an toàn điện thoại."""
+
+from __future__ import annotations
+
+import math
+import os
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+FONT_CANDIDATES = (
+    Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arialbd.ttf",
+    Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+)
+FONT_REG = (
+    Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arial.ttf",
+    Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+)
+
+INK = (42, 36, 48)
+WHITE = (255, 255, 255)
+PINK = (255, 168, 186)
+BLUE = (70, 130, 210)
+CREAM = (255, 250, 242)
+FRAMES = 30
+
+
+def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
+    for path in FONT_CANDIDATES if bold else FONT_REG:
+        if path.exists():
+            return ImageFont.truetype(str(path), size)
+    return ImageFont.load_default()
+
+
+def _center(draw: ImageDraw.ImageDraw, text: str, y: int, face, fill, width: int) -> tuple[int, int, int, int]:
+    box = draw.textbbox((0, 0), text, font=face)
+    tw, th = box[2] - box[0], box[3] - box[1]
+    x = (width - tw) // 2
+    draw.text((x, y), text, font=face, fill=fill)
+    return (x, y, x + tw, y + th)
+
+
+WORD_ACTION = {
+    "hello": "wave",
+    "bye": "goodbye",
+    "please": "hold",
+    "thankyou": "cheer",
+    "apple": "eat",
+    "banana": "eat",
+    "orange": "eat",
+    "a": "eat",
+    "cat": "hold",
+    "dog": "hold",
+    "rabbit": "hop",
+    "bird": "wave",
+    "c": "hold",
+    "red": "point",
+    "blue": "point",
+    "yellow": "point",
+    "green": "point",
+    "one": "hop",
+    "two": "hop",
+    "three": "hop",
+    "b": "point",
+    "circle": "point",
+    "square": "point",
+    "star": "cheer",
+    "mom": "wave",
+    "dad": "wave",
+    "eyes": "look",
+    "hands": "clap",
+}
+
+
+def pose_for(lesson: dict, beat: int) -> str:
+    """Mỗi nhịp một động tác. Nhân vật diễn từ, không đứng yên."""
+    action = WORD_ACTION.get(lesson.get("slug"), "point")
+    return {
+        1: "look",
+        2: action,
+        3: "point",
+        4: "hop",
+        5: action,
+        6: "wave",
+        7: "cheer",
+    }.get(beat, "idle")
+
+
+def rabbit(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    scale: float = 1.0,
+    pose: str = "idle",
+    phase: int = 0,
+    talking: bool = False,
+) -> None:
+    """Thỏ thầy có động tác: đứng, vẫy tay, nhảy, chỉ vào từ, chớp mắt, mở miệng."""
+    s = scale
+    hop = 0
+    if pose == "hop":
+        hop = -int((0, 22, 44, 56, 36, 10)[phase % 6] * s)
+    elif pose == "walk":
+        hop = -int(abs(math.sin(phase / 2)) * 14 * s)
+    cy = cy + hop
+
+    def box(x0, y0, x1, y1):
+        return (cx + int(x0 * s), cy + int(y0 * s), cx + int(x1 * s), cy + int(y1 * s))
+
+    ear_tilt = int(math.sin(phase / 2.4) * 7)
+    draw.ellipse(box(-40, -112 + ear_tilt, -8, -28), fill=WHITE, outline=INK, width=3)
+    draw.ellipse(box(8, -112 - ear_tilt, 40, -28), fill=WHITE, outline=INK, width=3)
+    draw.ellipse(box(-32, -98 + ear_tilt, -16, -42), fill=PINK)
+    draw.ellipse(box(16, -98 - ear_tilt, 32, -42), fill=PINK)
+    draw.ellipse(box(-28, 96, -6, 118), fill=WHITE, outline=INK, width=3)
+    draw.ellipse(box(6, 96, 28, 118), fill=WHITE, outline=INK, width=3)
+    draw.rounded_rectangle(box(-40, 46, 40, 108), radius=int(18 * s), fill=BLUE, outline=INK, width=3)
+    if pose == "wave":
+        lift = (0, -22, -40, -22, 0, -14)[phase % 6]
+        draw.ellipse(box(36, 36 + lift, 86, 78 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "point":
+        reach = 10 if phase % 4 < 2 else 0
+        draw.ellipse(box(28, 50, 96 + reach, 80), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "hold":
+        draw.ellipse(box(24, 62, 74, 100), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-74, 62, -24, 100), fill=WHITE, outline=INK, width=3)
+    elif pose == "clap":
+        gap = 6 if phase % 4 < 2 else 26
+        draw.ellipse(box(-18 - gap, 46, 10 - gap, 84), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-10 + gap, 46, 18 + gap, 84), fill=WHITE, outline=INK, width=3)
+    elif pose == "cheer":
+        lift = (0, -22, -46, -22)[phase % 4]
+        draw.ellipse(box(-96, -28 + lift, -42, 28 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(42, -28 + lift, 96, 28 + lift), fill=WHITE, outline=INK, width=3)
+    elif pose == "eat":
+        bite = 16 if phase % 6 < 3 else 0
+        draw.ellipse(box(8, 8 + bite, 70, 62 + bite), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "goodbye":
+        lift = (0, -28, -48, -20, 0, -24)[phase % 6]
+        draw.ellipse(box(34, 28 + lift, 92, 74 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "look":
+        tilt = int(math.sin(phase / 3) * 8)
+        draw.ellipse(box(-82, 56 + tilt, -38, 96 + tilt), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(38, 50 - tilt, 86, 90 - tilt), fill=WHITE, outline=INK, width=3)
+    else:
+        swing = int(math.sin(phase / 2) * 12)
+        draw.ellipse(box(-82, 56 + swing, -38, 96 + swing), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(38, 56 - swing, 82, 96 - swing), fill=WHITE, outline=INK, width=3)
+    draw.ellipse(box(-56, -50, 56, 58), fill=WHITE, outline=INK, width=4)
+    draw.ellipse(box(-28, 8, -12, 22), fill=(255, 196, 206))
+    draw.ellipse(box(12, 8, 28, 22), fill=(255, 196, 206))
+    blink = phase % 12 == 0
+    if blink:
+        draw.arc(box(-26, -10, -6, 8), 200, 340, fill=INK, width=3)
+        draw.arc(box(6, -10, 26, 8), 200, 340, fill=INK, width=3)
+    else:
+        draw.ellipse(box(-24, -12, -8, 8), fill=INK)
+        draw.ellipse(box(8, -12, 24, 8), fill=INK)
+        draw.ellipse(box(-20, -10, -14, -4), fill=WHITE)
+        draw.ellipse(box(12, -10, 18, -4), fill=WHITE)
+    draw.ellipse(box(-8, 12, 8, 26), fill=PINK)
+    if talking and phase % 2 == 0:
+        draw.ellipse(box(-12, 28, 12, 46), fill=(180, 60, 80), outline=INK, width=2)
+    else:
+        draw.arc(box(-16, 26, 16, 44), 20, 160, fill=INK, width=3)
+    draw.polygon(
+        [
+            (cx - int(16 * s), cy + int(40 * s)),
+            (cx + int(16 * s), cy + int(40 * s)),
+            (cx, cy + int(56 * s)),
+        ],
+        fill=(220, 60, 80),
+    )
+
+
+def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int = 0, scale: float = 1.0) -> None:
+    """Hình lớn đi cùng từ. Con vật chớp mắt, đuôi vẫy. Quả nảy và lắc lá."""
+    slug = lesson["slug"]
+    s = scale
+    bob = int(math.sin(phase / 2.2) * 10 * s)
+    cy = cy + bob
+
+    def box(x0, y0, x1, y1):
+        return (cx + int(x0 * s), cy + int(y0 * s), cx + int(x1 * s), cy + int(y1 * s))
+
+    if slug in {"apple", "a"}:
+        draw.ellipse(box(-92, -78, 92, 96), fill=(228, 42, 54), outline=INK, width=5)
+        draw.ellipse(box(-48, -48, -8, -8), fill=(255, 150, 150))
+        draw.rectangle(box(-8, -108, 8, -62), fill=(90, 60, 30))
+        leaf = int(math.sin(phase / 2) * 6)
+        draw.ellipse(box(-4, -100 + leaf, 52, -64 + leaf), fill=(56, 168, 72), outline=INK, width=3)
+    elif slug == "banana":
+        sway = int(math.sin(phase / 2.4) * 10)
+        draw.pieslice(box(-120, -58 + sway, 120, 108 + sway), 200, 345, fill=(255, 214, 48), outline=INK, width=5)
+        draw.arc(box(-78, -18 + sway, 70, 78 + sway), 210, 330, fill=(230, 170, 30), width=6)
+    elif slug == "orange":
+        draw.ellipse(box(-90, -76, 90, 98), fill=(255, 146, 28), outline=INK, width=5)
+        draw.ellipse(box(-46, -42, -10, -6), fill=(255, 196, 110))
+        draw.rectangle(box(-7, -104, 7, -60), fill=(90, 60, 30))
+        leaf = int(math.sin(phase / 2) * 6)
+        draw.ellipse(box(-4, -96 + leaf, 50, -62 + leaf), fill=(56, 168, 72), outline=INK, width=3)
+    elif slug in {"cat", "c"}:
+        tail = int(math.sin(phase / 1.8) * 18)
+        draw.arc(box(40, 10, 150, 110 + tail), 200, 40, fill=(232, 150, 48), width=14)
+        draw.ellipse(box(-108, 18, 96, 118), fill=(255, 186, 78), outline=INK, width=5)
+        draw.ellipse(box(-78, -62, 78, 78), fill=(255, 196, 92), outline=INK, width=5)
+        draw.polygon(
+            [(cx - int(58 * s), cy - int(28 * s)), (cx - int(92 * s), cy - int(118 * s)), (cx - int(8 * s), cy - int(52 * s))],
+            fill=(255, 196, 92),
+            outline=INK,
+        )
+        draw.polygon(
+            [(cx + int(58 * s), cy - int(28 * s)), (cx + int(92 * s), cy - int(118 * s)), (cx + int(8 * s), cy - int(52 * s))],
+            fill=(255, 196, 92),
+            outline=INK,
+        )
+        draw.polygon(
+            [(cx - int(50 * s), cy - int(36 * s)), (cx - int(74 * s), cy - int(96 * s)), (cx - int(18 * s), cy - int(52 * s))],
+            fill=PINK,
+        )
+        draw.polygon(
+            [(cx + int(50 * s), cy - int(36 * s)), (cx + int(74 * s), cy - int(96 * s)), (cx + int(18 * s), cy - int(52 * s))],
+            fill=PINK,
+        )
+        blink = phase % 14 < 2
+        if blink:
+            draw.arc(box(-42, -16, -10, 12), 200, 340, fill=INK, width=4)
+            draw.arc(box(10, -16, 42, 12), 200, 340, fill=INK, width=4)
+        else:
+            draw.ellipse(box(-40, -18, -12, 16), fill=INK)
+            draw.ellipse(box(12, -18, 40, 16), fill=INK)
+            draw.ellipse(box(-32, -12, -22, -2), fill=WHITE)
+            draw.ellipse(box(20, -12, 30, -2), fill=WHITE)
+        draw.polygon(
+            [(cx - int(12 * s), cy + int(18 * s)), (cx + int(12 * s), cy + int(18 * s)), (cx, cy + int(34 * s))],
+            fill=(230, 90, 110),
+        )
+        draw.arc(box(-28, 28, 0, 52), 20, 160, fill=INK, width=3)
+        draw.arc(box(0, 28, 28, 52), 20, 160, fill=INK, width=3)
+        for dx in (-1, 1):
+            draw.line((cx + int(18 * s * dx), cy + int(22 * s), cx + int(78 * s * dx), cy + int(8 * s)), fill=INK, width=3)
+            draw.line((cx + int(18 * s * dx), cy + int(30 * s), cx + int(82 * s * dx), cy + int(34 * s)), fill=INK, width=3)
+    elif slug == "dog":
+        draw.ellipse(box(-86, -48, 86, 92), fill=(206, 146, 78), outline=INK, width=5)
+        flap = int(math.sin(phase / 2) * 8)
+        draw.ellipse(box(-124, -18 + flap, -52, 58 + flap), fill=(168, 104, 52), outline=INK, width=4)
+        draw.ellipse(box(52, -18 - flap, 124, 58 - flap), fill=(168, 104, 52), outline=INK, width=4)
+        draw.ellipse(box(-28, -8, -8, 14), fill=INK)
+        draw.ellipse(box(8, -8, 28, 14), fill=INK)
+        draw.ellipse(box(-16, 22, 16, 48), fill=(70, 42, 32))
+    elif slug == "rabbit":
+        rabbit(draw, cx, cy + 10, 1.05 * s, "hop", phase)
+    elif slug in {"hello", "bye", "please", "thankyou"}:
+        wave = int(math.sin(phase / 1.6) * 18)
+        draw.rounded_rectangle(box(-70, -10, 78, 108), radius=36, fill=(255, 214, 170), outline=INK, width=5)
+        draw.rounded_rectangle(box(-62, -108, -28, -2), radius=16, fill=(255, 214, 170), outline=INK, width=4)
+        draw.rounded_rectangle(box(-22, -128, 12, -2), radius=16, fill=(255, 214, 170), outline=INK, width=4)
+        draw.rounded_rectangle(box(18, -118 + wave, 52, -2 + wave), radius=16, fill=(255, 214, 170), outline=INK, width=4)
+        draw.rounded_rectangle(box(54, -78 + wave, 92, 8 + wave), radius=16, fill=(255, 214, 170), outline=INK, width=4)
+        draw.ellipse(box(-78, 18, -28, 78), fill=(255, 214, 170), outline=INK, width=4)
+    elif slug in {"red", "blue", "yellow", "green"}:
+        color = {"red": (220, 48, 58), "blue": (50, 110, 220), "yellow": (250, 210, 40), "green": (50, 170, 80)}[slug]
+        draw.rounded_rectangle(box(-108, -96, 108, 96), radius=36, fill=color, outline=INK, width=5)
+    elif slug in {"one", "two", "three"}:
+        draw.ellipse(box(-108, -108, 108, 108), fill=WHITE, outline=BLUE, width=10)
+        label = {"one": "1", "two": "2", "three": "3"}[slug]
+        face = font(int(120 * s))
+        box_t = draw.textbbox((0, 0), label, font=face)
+        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(78 * s)), label, font=face, fill=INK)
+    elif slug == "b":
+        draw.ellipse(box(-96, -96, 96, 96), fill=(255, 120, 70), outline=INK, width=5)
+        draw.arc(box(-70, -20, 70, 70), 200, 340, fill=WHITE, width=8)
+    elif slug == "circle":
+        draw.ellipse(box(-104, -104, 104, 104), outline=BLUE, width=18)
+    elif slug == "square":
+        draw.rectangle(box(-96, -96, 96, 96), outline=(40, 150, 90), width=18)
+    elif slug == "star":
+        draw.regular_polygon((cx, cy, int(112 * s)), 5, rotation=90 + phase * 4, fill=(255, 200, 40), outline=INK)
+    elif slug == "bird":
+        wing = int(math.sin(phase / 1.5) * 16)
+        draw.ellipse(box(-84, -36, 70, 58), fill=(70, 156, 230), outline=INK, width=5)
+        draw.polygon(
+            [(cx + int(52 * s), cy), (cx + int(118 * s), cy - int(16 * s)), (cx + int(52 * s), cy + int(22 * s))],
+            fill=(255, 170, 40),
+        )
+        draw.polygon(
+            [(cx - int(10 * s), cy), (cx - int(70 * s), cy - int(40 * s) - wing), (cx + int(16 * s), cy + int(8 * s))],
+            fill=(120, 190, 245),
+            outline=INK,
+        )
+        draw.ellipse(box(-28, -16, -8, 6), fill=INK)
+    else:
+        draw.ellipse(box(-90, -90, 90, 90), fill=WHITE, outline=BLUE, width=8)
+        draw.text((cx - 22, cy - 36), "♪", font=font(84), fill=BLUE)
+
+
+def _sky(draw: ImageDraw.ImageDraw, color: tuple[int, int, int], phase: int) -> None:
+    top = tuple(min(255, channel + 18) for channel in color)
+    draw.rectangle((0, 0, 1080, 1040), fill=top)
+    draw.ellipse((790, 250, 1010, 470), fill=(255, 206, 64))
+    drift = (phase * 9) % 260
+    for x, y, w in ((40 + drift, 300, 180), (400 - drift // 2, 340, 210), (680 + drift // 3, 280, 160)):
+        draw.ellipse((x, y, x + w, y + 78), fill=WHITE)
+        draw.ellipse((x + 46, y - 28, x + w - 16, y + 54), fill=WHITE)
+    draw.rectangle((0, 980, 1080, 1920), fill=(92, 186, 78))
+    draw.ellipse((-100, 930, 460, 1120), fill=(74, 168, 64))
+    draw.ellipse((340, 920, 1040, 1140), fill=(84, 176, 70))
+    draw.ellipse((760, 940, 1220, 1120), fill=(66, 158, 58))
+
+
+LETTER_COLORS = (
+    (220, 64, 78),
+    (46, 122, 214),
+    (232, 146, 36),
+    (36, 158, 92),
+    (146, 78, 196),
+    (214, 78, 140),
+)
+
+
+def _paste_letter(image: Image.Image, char: str, cx: int, cy: int, size: int, color, angle: float) -> list[int]:
+    bubble = max(78, size + 28)
+    layer = Image.new("RGBA", (bubble + 24, bubble + 24), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    draw.ellipse((8, 10, bubble + 8, bubble + 12), fill=(255, 255, 255, 235), outline=color + (255,), width=6)
+    face = font(size)
+    box = draw.textbbox((0, 0), char, font=face)
+    tw, th = box[2] - box[0], box[3] - box[1]
+    draw.text(((bubble + 16 - tw) // 2, (bubble + 8 - th) // 2 - 4), char, font=face, fill=color + (255,))
+    rotated = layer.rotate(angle, expand=True, resample=Image.BICUBIC)
+    x = int(cx - rotated.width / 2)
+    y = int(cy - rotated.height / 2)
+    image.paste(rotated, (x, y), rotated)
+    return [x, y, x + rotated.width, y + rotated.height]
+
+
+def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[list[int]]:
+    """Chữ trong bong bóng bay vào, nhảy, rồi chụm lại hóa thành hình."""
+    letters = [char for char in word if char != " "]
+    count = max(1, len(letters))
+    bubble = 108 if count <= 5 else 92
+    gap = 10
+    total = count * bubble + (count - 1) * gap
+    start = max(56, (1080 - total) // 2)
+    boxes = []
+    morph = beat == 3
+    for index, char in enumerate(letters):
+        base_x = start + index * (bubble + gap) + bubble // 2
+        hop = int(math.sin((phase + index * 1.4) / 1.35) * 42)
+        fly = 0
+        if beat == 1:
+            fly = max(0, 70 - max(0, phase - index) * 12)
+        x = base_x
+        y = 500 + hop - fly
+        size = 72 if count <= 5 else 60
+        angle = math.sin((phase + index) / 2.2) * 14
+        if morph and phase >= 8:
+            pull = min(1.0, (phase - 7) / 8)
+            x = int(base_x + (760 - base_x) * pull)
+            y = int(y + (790 - y) * pull)
+            size = max(28, int(size * (1 - pull * 0.72)))
+            angle = angle + pull * 40
+        if morph and phase >= 16:
+            continue
+        color = LETTER_COLORS[index % len(LETTER_COLORS)]
+        boxes.append(_paste_letter(image, char, x, y, size, color, angle))
+    return boxes
+
+
+def _spark(draw: ImageDraw.ImageDraw, cx: int, cy: int, phase: int) -> None:
+    for index in range(12):
+        angle = phase / 2.4 + index * 0.52
+        radius = 120 + (phase % 6) * 10
+        x = cx + int(math.cos(angle) * radius)
+        y = cy + int(math.sin(angle) * radius * 0.7)
+        draw.regular_polygon((x, y, 14), 4, rotation=phase * 10, fill=(255, 214, 70))
+        draw.ellipse((x - 6, y - 18, x + 6, y - 6), fill=(255, 120, 150))
+
+
+def _confetti(draw: ImageDraw.ImageDraw, phase: int) -> None:
+    for index in range(14):
+        x = 80 + (index * 73 + phase * 11) % 920
+        y = 340 + (index * 47 + phase * 16) % 620
+        color = LETTER_COLORS[index % len(LETTER_COLORS)]
+        draw.ellipse((x, y, x + 16, y + 16), fill=color)
+
+
+def short_frame(
+    lesson: dict,
+    line: str,
+    hint: str,
+    bounce: int = 0,
+    pose: str = "idle",
+    phase: int = 0,
+    beat: int = 1,
+) -> tuple[Image.Image, list[list[int]]]:
+    width, height = 1080, 1920
+    image = Image.new("RGB", (width, height), lesson["color"])
+    draw = ImageDraw.Draw(image)
+    _sky(draw, lesson["color"], phase)
+    _confetti(draw, phase)
+    pose = pose_for(lesson, beat)
+    walk = int(math.sin(phase / 3) * 28)
+    rabbit(draw, 230 + walk, 760, 1.72, pose, phase, talking=True)
+    letter_boxes = _letter_row(image, lesson["word"], phase, beat)
+    draw = ImageDraw.Draw(image)
+    show_icon = beat != 3 or phase >= 16
+    if show_icon:
+        pop = 1.0
+        if beat == 3:
+            pop = min(1.22, 0.28 + (phase - 16) * 0.18)
+        icon_x = 760
+        icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
+        if beat in {2, 5} and pose_for(lesson, beat) == "eat":
+            icon_x = 560 + walk
+            icon_y = 850
+        elif beat == 5:
+            icon_x = 620 + walk
+            icon_y = 820
+        scale = 1.35 * max(0.35, pop)
+        icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
+        if beat == 3 and phase >= 16:
+            _spark(draw, icon_x, icon_y, phase)
+    draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
+    draw.rounded_rectangle((300, 248, 780, 332), radius=28, fill=CREAM)
+    boxes = []
+    boxes.append(list(_center(draw, "Bé Vui English", 268, font(52), BLUE, width)))
+    boxes.append(list(_center(draw, lesson["word"], 1110, font(120), INK, width)))
+    boxes.extend(letter_boxes)
+    boxes.append(list(_center(draw, lesson["meaning"], 1250, font(56), (90, 70, 80), width)))
+    boxes.append(list(_center(draw, line, 1334, font(44), BLUE, width)))
+    boxes.append(list(_center(draw, hint, 1410, font(34, bold=False), (110, 90, 96), width)))
+    return image, boxes
+
+
+def long_frame(lesson: dict, line: str, pose: str = "idle") -> tuple[Image.Image, list[list[int]]]:
+    width, height = 1280, 720
+    image = Image.new("RGB", (width, height), lesson["color"])
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((36, 36, 1244, 684), radius=36, fill=CREAM)
+    boxes = []
+    boxes.append(list(_center(draw, "Bé Vui English  ·  Ôn cả tuần", 60, font(40), BLUE, width)))
+    rabbit(draw, 250, 360, 1.15, pose, 2, talking=True)
+    face = font(110)
+    box = draw.textbbox((0, 0), lesson["word"], font=face)
+    x = 430
+    y = 220
+    draw.text((x, y), lesson["word"], font=face, fill=INK)
+    boxes.append([x, y, x + box[2] - box[0], y + box[3] - box[1]])
+    face2 = font(48)
+    draw.text((430, 370), lesson["meaning"], font=face2, fill=(90, 70, 80))
+    box2 = draw.textbbox((430, 370), lesson["meaning"], font=face2)
+    boxes.append([box2[0], box2[1], box2[2], box2[3]])
+    face3 = font(40)
+    draw.text((430, 460), line, font=face3, fill=BLUE)
+    box3 = draw.textbbox((430, 460), line, font=face3)
+    boxes.append([box3[0], box3[1], box3[2], box3[3]])
+    return image, boxes

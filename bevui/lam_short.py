@@ -1,0 +1,102 @@
+"""Dựng hai Short dọc mỗi ngày cho Bé Vui English. Không đăng YouTube.
+
+    python bevui/lam_short.py
+    python bevui/lam_short.py --day 2026-12-22
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import dung
+import giao_an
+import ve
+
+OUT = ROOT / "output" / "bevui"
+
+
+def build_one(folder: Path, lesson: dict, name: str) -> dict:
+    work = folder / name
+    work.mkdir(parents=True, exist_ok=True)
+    beats = giao_an.speak_beats(lesson)
+    clips = []
+    layout = []
+    stamp = work / "voice.txt"
+    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != "full-en-action":
+        for old in work.glob("*.mp3"):
+            old.unlink()
+        stamp.write_text("full-en-action\n", encoding="utf-8")
+    for index, (speech, line, hint, lang) in enumerate(beats, start=1):
+        if lang != "en":
+            raise RuntimeError("Short Bé Vui chỉ được đọc tiếng Anh.")
+        boxes = None
+        for frame_i in range(ve.FRAMES):
+            image, boxes = ve.short_frame(lesson, line, hint, 0, "idle", frame_i, index)
+            image.save(work / f"{index}-{frame_i}.png")
+        mp3 = work / f"{index}.mp3"
+        mp4 = work / f"{index}.mp4"
+        if not mp3.exists() or mp3.stat().st_size < 500:
+            dung.speak(speech, mp3, "en")
+        dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=15)
+        clips.append(mp4)
+        layout.append({"beat": index, "boxes": boxes, "line": line})
+    raw = work / "raw.mp4"
+    mixed = work / "mixed.mp4"
+    bed = work / "bed.wav"
+    final = folder / f"{name}.mp4"
+    dung.concat(clips, raw)
+    dung.music(bed, 6.0)
+    dung.mix_music(raw, bed, mixed)
+    dung.loudnorm(mixed, final)
+    meta = {
+        "file": final.name,
+        "title": giao_an.title_for(lesson),
+        "description": giao_an.description_for(lesson),
+        "word": lesson["word"],
+        "made_for_kids": True,
+        "motion": "chu-bay-va-hoa",
+        "voice": "full-en",
+        "action": "nhan-vat",
+        "beats": [{"speech": speech, "line": line, "hint": hint, "lang": lang} for speech, line, hint, lang in beats],
+        "layout": layout,
+        "top_zone": [60, 230, 1020, 850],
+        "low_zone": [60, 850, 900, 1500],
+    }
+    (folder / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta
+
+
+def build(day: str) -> Path:
+    when = datetime.strptime(day, "%Y-%m-%d").date()
+    folder = OUT / day
+    folder.mkdir(parents=True, exist_ok=True)
+    metas = []
+    for index, lesson in enumerate(giao_an.lessons_on(when), start=1):
+        metas.append(build_one(folder, lesson, f"short-{index}"))
+    (folder / "lich.json").write_text(json.dumps(metas, ensure_ascii=False, indent=2), encoding="utf-8")
+    lines = []
+    for meta in metas:
+        lines += [meta["file"], meta["title"], meta["description"], ""]
+    (folder / "youtube.txt").write_text("\n".join(lines), encoding="utf-8")
+    print(f"Đã dựng {len(metas)} Short trong {folder}")
+    return folder
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--day", default="")
+    args = parser.parse_args()
+    day = args.day or giao_an.today().isoformat()
+    build(day)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
