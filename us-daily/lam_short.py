@@ -27,6 +27,7 @@ import sys
 import urllib.request
 import wave
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -491,13 +492,17 @@ SCENE_PICKS = (
 )
 
 
-def _scene_path(story: dict) -> Path:
+def _scene_path(story: dict, skip: Path | None = None) -> Path:
     blob = _story_blob(story).lower()
     for words, name in SCENE_PICKS:
         if _mentions(blob, words):
             path = SCENE_DIR / name
-            if path.exists():
+            if path.exists() and path != skip:
                 return path
+    for _words, name in SCENE_PICKS:
+        path = SCENE_DIR / name
+        if path.exists() and path != skip:
+            return path
     fallback = SCENE_DIR / "scene-washington.jpg"
     if fallback.exists():
         return fallback
@@ -770,8 +775,19 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(_generate_scene(story, work, f"{stem}-{idx}", "wide cinematic establishing shot")) for idx, story in enumerate(stories)]
-    rehook_photo = Photo(_generate_scene(stories[0], work, f"{stem}-rehook", "dramatic close-up detail shot, contrasting lighting"))
+    if not stories:
+        raise RuntimeError("không có ảnh cho bản tin")
+    hook_scene = _generate_scene(stories[0], work, f"{stem}-0", "wide cinematic establishing shot")
+    photos = [Photo(hook_scene)] + [
+        Photo(_generate_scene(story, work, f"{stem}-{idx}", "wide cinematic establishing shot"))
+        for idx, story in enumerate(stories)
+        if idx > 0
+    ]
+    # Re-hook đổi sang ảnh cảnh khác (khác với ảnh hook) để có chuyển cảnh ở giây 6-8.
+    rehook_scene = hook_scene if hook_scene.name.endswith("-scene.jpg") else _scene_path(stories[0], skip=hook_scene)
+    if rehook_scene == hook_scene:
+        rehook_scene = _scene_path(stories[0], skip=hook_scene)
+    rehook_photo = Photo(rehook_scene)
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
     total = len(stories)
