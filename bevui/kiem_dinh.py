@@ -60,6 +60,26 @@ def _frames_move(video: Path) -> bool:
     return len(shots) == 2 and shots[0] != shots[1]
 
 
+def _frame_gap(video: Path, source: Path) -> float | None:
+    """So khung đầu của video với ảnh đã dựng. Lệch lớn nghĩa là file đăng không còn đúng bài."""
+    from PIL import Image, ImageChops, ImageStat
+
+    shot = video.with_name(f".{video.stem}-gate.png")
+    subprocess.run(
+        [dung.ffmpeg(), "-y", "-ss", "0.05", "-i", str(video), "-frames:v", "1", str(shot)],
+        capture_output=True,
+    )
+    if not shot.exists():
+        return None
+    try:
+        drawn = Image.open(source).convert("RGB")
+        frame = Image.open(shot).convert("RGB").resize(drawn.size)
+        diff = ImageChops.difference(drawn, frame)
+        return sum(ImageStat.Stat(diff).mean) / 3
+    finally:
+        shot.unlink(missing_ok=True)
+
+
 def _short_errors(folder: Path, name: str) -> list[str]:
     errors = []
     video = folder / f"{name}.mp4"
@@ -105,6 +125,16 @@ def _short_errors(folder: Path, name: str) -> list[str]:
             break
     if not _frames_move(video):
         errors.append(f"{name}: các khung hình gần như đứng yên")
+    mixed = folder / name / "mixed.mp4"
+    if mixed.exists():
+        mixed_duration = probe(mixed)["duration"] or 0
+        if info["duration"] and abs(info["duration"] - mixed_duration) > 0.6:
+            errors.append(f"{name}: độ dài video {info['duration']} lệch bản đã dựng {mixed_duration}")
+    source = folder / name / "1-0.png"
+    if source.exists():
+        gap = _frame_gap(video, source)
+        if gap is None or gap > 6:
+            errors.append(f"{name}: hình trong video không khớp khung hình đã dựng")
     blob = f"{title} {meta.get('description', '')}".lower()
     if any(mark in blob for mark in WATERMARKS):
         errors.append(f"{name}: tiêu đề hoặc mô tả còn tên công cụ làm video")
@@ -144,6 +174,11 @@ def _long_errors(folder: Path) -> list[str]:
         errors.append("dai-tuan: nhân vật và hình của từ chưa chuyển động")
     if not _frames_move(video):
         errors.append("dai-tuan: các khung hình gần như đứng yên")
+    source = folder / "dai" / "intro-0.png"
+    if source.exists():
+        gap = _frame_gap(video, source)
+        if gap is None or gap > 6:
+            errors.append("dai-tuan: hình trong video không khớp khung hình đã dựng")
     return errors
 
 
