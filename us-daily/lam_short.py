@@ -427,6 +427,8 @@ def contact_sheet(video: Path, dest: Path, seconds: float, marks: list[float]) -
 class Photo:
     def __init__(self, path: Path) -> None:
         image = Image.open(path).convert("RGB")
+        image = ImageEnhance.Contrast(image).enhance(1.12)
+        image = ImageEnhance.Color(image).enhance(1.08)
         ratio = image.width / image.height
         self.full = ratio < 0.8 and image.height >= 900
         if self.full:
@@ -500,6 +502,40 @@ def _scene_path(story: dict) -> Path:
     if fallback.exists():
         return fallback
     return SCENE_DIR / "capitol.jpg"
+
+
+def _generate_scene(story: dict, work: Path, stem: str) -> Path:
+    """Tạo ảnh minh họa 9:16 riêng theo từng tin. Lỗi mạng thì dùng ảnh cảnh cục bộ."""
+    dest = work / f"{stem}-scene.jpg"
+    if dest.exists() and dest.stat().st_size > 15_000:
+        return dest
+    headline = re.sub(r"[^A-Za-z0-9 ,'-]+", " ", story.get("title") or "").strip()[:140]
+    if headline:
+        import urllib.parse
+        import urllib.request
+
+        prompt = (
+            f"editorial cinematic illustration representing: {headline}, "
+            "news documentary style, dramatic lighting, rich depth, vertical 9:16 composition, "
+            "no text, no words, no letters, no watermark, no newsroom logo"
+        )
+        url = (
+            "https://image.pollinations.ai/prompt/"
+            + urllib.parse.quote(prompt)
+            + "?width=768&height=1344&nologo=true&model=flux"
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 us-daily/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = resp.read()
+            if len(data) > 15_000:
+                img = Image.open(BytesIO(data)).convert("RGB")
+                if img.width >= 640 and img.height >= 900:
+                    img.save(dest, "JPEG", quality=90)
+                    return dest
+        except Exception:
+            pass
+    return _scene_path(story)
 
 
 HOT_WORDS = (
@@ -733,7 +769,7 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(_scene_path(story)) for story in stories]
+    photos = [Photo(_generate_scene(story, work, f"{stem}-{idx}")) for idx, story in enumerate(stories)]
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
     total = len(stories)
@@ -758,8 +794,11 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD, NAVY, layout, "badge", right=TOP_ZONE[2])
                 board = hook_board if scene == 0 else why_board
-                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
-                block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
+                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4, stroke=5, layout=layout)
+                plate_h = len(lines) * (face.size + 14) + 34
+                draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
+                draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=RED if scene == 0 else GOLD)
+                block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
                 face, lines = fit(f"SOURCE: {stories[0]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             elif 0 <= story_index < total:
@@ -769,8 +808,11 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 label = "TOP STORY" if lead else "NEXT STORY"
                 pill(draw, label, head, 0, 240, (0, 0, 0, 170), WHITE, layout, "counter", right=TOP_ZONE[2])
-                face, lines = fit(hook_board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0], 4, stroke=5, layout=layout)
-                block(draw, lines, face, TOP_ZONE[0], 360, layout, "hook-board", fill=YELLOW, stroke=5)
+                face, lines = fit(hook_board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4, stroke=5, layout=layout)
+                plate_h = len(lines) * (face.size + 14) + 34
+                draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
+                draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=GOLD)
+                block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW, stroke=5)
                 face, lines = fit(f"SOURCE: {stories[story_index]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
             else:
