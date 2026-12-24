@@ -88,6 +88,28 @@ def pose_for(lesson: dict, beat: int) -> str:
     }.get(beat, "idle")
 
 
+def _eat_hand(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    scale: float,
+    phase: int,
+    hand_x: int,
+) -> None:
+    """Vẽ tay ăn lên quả. Mặt Thỏ thầy vẫn nhìn thấy."""
+    bite = 10 if phase % 6 < 3 else 0
+    mouth_y = cy + int(22 * scale) + bite
+    radius = max(22, int(26 * scale))
+    shoulder = (cx + int(28 * scale), cy + int(58 * scale))
+    draw.line((shoulder, (hand_x, mouth_y)), fill=WHITE, width=max(10, int(16 * scale)))
+    draw.ellipse(
+        (hand_x - radius, mouth_y - radius, hand_x + radius, mouth_y + radius),
+        fill=WHITE,
+        outline=INK,
+        width=3,
+    )
+
+
 def rabbit(
     draw: ImageDraw.ImageDraw,
     cx: int,
@@ -138,7 +160,8 @@ def rabbit(
         draw.ellipse(box(42, -28 + lift, 96, 28 + lift), fill=WHITE, outline=INK, width=3)
     elif pose == "eat":
         bite = 16 if phase % 6 < 3 else 0
-        draw.ellipse(box(8, 8 + bite, 70, 62 + bite), fill=WHITE, outline=INK, width=3)
+        # Tay đưa lên cạnh miệng, không che mắt.
+        draw.ellipse(box(48, 18 + bite, 96, 62 + bite), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
     elif pose == "goodbye":
         lift = (0, -28, -48, -20, 0, -24)[phase % 6]
@@ -420,8 +443,8 @@ def short_frame(
     icon_x = 760
     icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
     if action == "eat":
-        icon_x = 560 + walk
-        icon_y = 850
+        icon_x = 500 + walk
+        icon_y = 830
     elif action == "hold":
         icon_x = 640 + walk
         icon_y = 830
@@ -431,15 +454,7 @@ def short_frame(
     scale = 1.35 * max(0.35, pop)
     icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
     if action == "eat":
-        bite = 16 if phase % 6 < 3 else 0
-        s = 1.72
-        hx, hy = 230 + walk, 760
-        draw.ellipse(
-            (hx + int(8 * s), hy + int((8 + bite) * s), hx + int(70 * s), hy + int((62 + bite) * s)),
-            fill=WHITE,
-            outline=INK,
-            width=3,
-        )
+        _eat_hand(draw, 230 + walk, 760, 1.72, phase, icon_x - int(78 * scale))
     if beat == 3 and phase >= 16:
         _spark(draw, icon_x, icon_y, phase)
     draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
@@ -472,16 +487,6 @@ def long_frame(
     icon_x = 1040
     icon_y = 400 - abs(int(math.sin(phase / 2) * 16))
     icon(draw, lesson, icon_x, icon_y, phase, 0.82)
-    if pose == "eat":
-        bite = 16 if phase % 6 < 3 else 0
-        s = 1.2
-        hx, hy = 230 + walk, 390
-        draw.ellipse(
-            (hx + int(8 * s), hy + int((8 + bite) * s), hx + int(70 * s), hy + int((62 + bite) * s)),
-            fill=WHITE,
-            outline=INK,
-            width=3,
-        )
     face = font(96)
     box = draw.textbbox((0, 0), lesson["word"], font=face)
     x = 520
