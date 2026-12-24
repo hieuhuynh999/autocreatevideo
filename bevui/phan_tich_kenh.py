@@ -64,19 +64,82 @@ def _channel_head() -> dict:
     return head
 
 
+def _studio_public() -> list[dict]:
+    """Đọc Short đang công khai trên Studio. Không lấy video riêng tư."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:
+        return []
+    rows = []
+    playwright = None
+    try:
+        playwright = sync_playwright().start()
+        browser = playwright.chromium.connect_over_cdp("http://127.0.0.1:9399")
+        page = browser.contexts[0].pages[0]
+        page.goto(kenh.STUDIO + "/videos/short", wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(3000)
+        for row in page.locator("ytcp-video-row").all():
+            text = row.inner_text()
+            if "Công khai" not in text:
+                continue
+            hrefs = row.locator("a").evaluate_all("els => els.map(e => e.href)")
+            video_id = ""
+            for href in hrefs:
+                match = re.search(r"(?:video/|shorts/)([A-Za-z0-9_-]{11})", href)
+                if match:
+                    video_id = match.group(1)
+                    break
+            parts = [part.strip() for part in text.splitlines() if part.strip()]
+            title = parts[1] if len(parts) > 1 else ""
+            views = 0
+            for part in reversed(parts):
+                if part.isdigit():
+                    views = int(part)
+                    break
+            # Cột lượt xem đứng trước số bình luận. Lấy số ngay trước "Công khai" nếu có.
+            if "Công khai" in parts:
+                index = parts.index("Công khai")
+                for part in parts[index + 1 :]:
+                    if part.isdigit():
+                        views = int(part)
+                        break
+            duration = 0
+            clock = re.match(r"(\d+):(\d+)", parts[0] if parts else "")
+            if clock:
+                duration = int(clock.group(1)) * 60 + int(clock.group(2))
+            if video_id:
+                rows.append(
+                    {
+                        "id": video_id,
+                        "kind": "short",
+                        "title": title,
+                        "views": views,
+                        "duration": duration,
+                        "views_live": True,
+                    }
+                )
+    except Exception:
+        return []
+    finally:
+        if playwright:
+            playwright.stop()
+    return rows
+
+
 def collect() -> dict:
     head = _channel_head()
-    rows = []
-    for item in kenh.KNOWN:
-        views = _views(item["id"])
-        row = dict(item)
-        row["views"] = item["views"] if views is None else views
-        row["views_live"] = views is not None
-        rows.append(row)
+    rows = _studio_public()
+    if not rows:
+        for item in kenh.KNOWN:
+            views = _views(item["id"])
+            row = dict(item)
+            row["views"] = item["views"] if views is None else views
+            row["views_live"] = views is not None
+            rows.append(row)
     views = [row["views"] for row in rows]
     shorts = [row for row in rows if row["kind"] == "short"]
     longs = [row for row in rows if row["kind"] == "dai"]
-    subs = 1 if head["subs"] is None else head["subs"]
+    subs = 0 if head["subs"] is None else head["subs"]
     report = {
         "when": datetime.now(VN).isoformat(),
         "subs": subs,

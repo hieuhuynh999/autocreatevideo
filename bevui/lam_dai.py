@@ -32,7 +32,7 @@ def build(day: str) -> Path:
     clips = []
     layout = []
     intro_lesson = lessons[0]
-    image, boxes = ve.long_frame(intro_lesson, "Ôn lại cùng Thỏ thầy")
+    image, boxes = ve.long_frame(intro_lesson, "Ôn lại cùng Thỏ thầy", "wave")
     # Khung mở đầu dùng bài đầu tuần, lời chào riêng.
     png = work / "intro.png"
     mp3 = work / "intro.mp3"
@@ -49,7 +49,7 @@ def build(day: str) -> Path:
             (lesson["sentence"], lesson["sentence"]),
             (f"Say {lesson['word']}!", "Nhắc lại"),
         ):
-            image, boxes = ve.long_frame(lesson, line)
+            image, boxes = ve.long_frame(lesson, line, ve.pose_for(lesson, 2))
             png = work / f"{step}.png"
             mp3 = work / f"{step}.mp3"
             mp4 = work / f"{step}.mp4"
@@ -59,7 +59,7 @@ def build(day: str) -> Path:
             clips.append(mp4)
             layout.append({"beat": step, "word": lesson["word"], "boxes": boxes})
             step += 1
-    image, boxes = ve.long_frame(lessons[-1], "Goodbye!")
+    image, boxes = ve.long_frame(lessons[-1], "Goodbye!", "goodbye")
     png = work / "end.png"
     mp3 = work / "end.mp3"
     mp4 = work / "end.mp4"

@@ -91,6 +91,18 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: mô tả thiếu câu dành cho trẻ em")
     if meta.get("motion") != "chu-bay-va-hoa":
         errors.append(f"{name}: chưa có chữ bay nhảy hoặc hóa thành hình")
+    if meta.get("voice") != "full-en":
+        errors.append(f"{name}: lời đọc chưa full tiếng Anh")
+    if meta.get("action") != "nhan-vat":
+        errors.append(f"{name}: nhân vật chưa có động tác theo từng nhịp")
+    for beat in meta.get("beats") or []:
+        if beat.get("lang") != "en":
+            errors.append(f"{name}: còn nhịp đọc không phải tiếng Anh")
+            break
+        speech = beat.get("speech") or ""
+        if any(ord(char) > 127 for char in speech):
+            errors.append(f"{name}: lời đọc còn chữ không phải tiếng Anh")
+            break
     if not _frames_move(video):
         errors.append(f"{name}: các khung hình gần như đứng yên")
     blob = f"{title} {meta.get('description', '')}".lower()

@@ -82,9 +82,9 @@ def today() -> date:
 
 
 def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
-    """Mỗi nhịp: lời đọc, chữ trên màn hình, gợi ý, ngôn ngữ đọc.
+    """Mỗi nhịp: lời đọc tiếng Anh, chữ trên màn hình, nghĩa tiếng Việt, ngôn ngữ đọc.
 
-    Tiếng Việt phải đọc bằng giọng Việt. Không đưa chữ Việt vào giọng Anh.
+    Giọng nói full tiếng Anh. Nghĩa tiếng Việt chỉ hiện trên hình, không đọc.
     """
     word = lesson["word"]
     slug = lesson["slug"]
@@ -103,16 +103,16 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
     return (
         (f"Look! {word}!", word, "Nhìn này", "en"),
         (show, word, meaning, "en"),
-        (f"{meaning}.", meaning, "Nghĩa tiếng Việt", "vi"),
+        (f"{word}.", word, meaning, "en"),
         (f"{word}. {word}. {word}.", word, "Nhắc lại ba lần", "en"),
         (lesson["sentence"], lesson["sentence"], "Câu của bé", "en"),
         (f"Say {word}!", word, "Bé nói theo nhé", "en"),
-        ("Giỏi quá!", word, "Giỏi quá", "vi"),
+        ("Great job!", word, "Giỏi quá", "en"),
     )
 
 
 def title_for(lesson: dict) -> str:
-    title = f"Bé học tiếng Anh: {lesson['word']} nghĩa là {lesson['meaning']} | Bé Vui English"
+    title = f"{lesson['word']} | {lesson['meaning']} | Bé học tiếng Anh | Bé Vui English"
     return title[:100]
 
 

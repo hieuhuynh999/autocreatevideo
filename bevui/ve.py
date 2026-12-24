@@ -42,6 +42,52 @@ def _center(draw: ImageDraw.ImageDraw, text: str, y: int, face, fill, width: int
     return (x, y, x + tw, y + th)
 
 
+WORD_ACTION = {
+    "hello": "wave",
+    "bye": "goodbye",
+    "please": "hold",
+    "thankyou": "cheer",
+    "apple": "eat",
+    "banana": "eat",
+    "orange": "eat",
+    "a": "eat",
+    "cat": "hold",
+    "dog": "hold",
+    "rabbit": "hop",
+    "bird": "wave",
+    "c": "hold",
+    "red": "point",
+    "blue": "point",
+    "yellow": "point",
+    "green": "point",
+    "one": "hop",
+    "two": "hop",
+    "three": "hop",
+    "b": "point",
+    "circle": "point",
+    "square": "point",
+    "star": "cheer",
+    "mom": "wave",
+    "dad": "wave",
+    "eyes": "look",
+    "hands": "clap",
+}
+
+
+def pose_for(lesson: dict, beat: int) -> str:
+    """Mỗi nhịp một động tác. Nhân vật diễn từ, không đứng yên."""
+    action = WORD_ACTION.get(lesson.get("slug"), "point")
+    return {
+        1: "look",
+        2: action,
+        3: "point",
+        4: "hop",
+        5: action,
+        6: "wave",
+        7: "cheer",
+    }.get(beat, "idle")
+
+
 def rabbit(
     draw: ImageDraw.ImageDraw,
     cx: int,
@@ -82,6 +128,26 @@ def rabbit(
     elif pose == "hold":
         draw.ellipse(box(24, 62, 74, 100), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(-74, 62, -24, 100), fill=WHITE, outline=INK, width=3)
+    elif pose == "clap":
+        gap = 6 if phase % 4 < 2 else 26
+        draw.ellipse(box(-18 - gap, 46, 10 - gap, 84), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-10 + gap, 46, 18 + gap, 84), fill=WHITE, outline=INK, width=3)
+    elif pose == "cheer":
+        lift = (0, -22, -46, -22)[phase % 4]
+        draw.ellipse(box(-96, -28 + lift, -42, 28 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(42, -28 + lift, 96, 28 + lift), fill=WHITE, outline=INK, width=3)
+    elif pose == "eat":
+        bite = 16 if phase % 6 < 3 else 0
+        draw.ellipse(box(8, 8 + bite, 70, 62 + bite), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "goodbye":
+        lift = (0, -28, -48, -20, 0, -24)[phase % 6]
+        draw.ellipse(box(34, 28 + lift, 92, 74 + lift), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
+    elif pose == "look":
+        tilt = int(math.sin(phase / 3) * 8)
+        draw.ellipse(box(-82, 56 + tilt, -38, 96 + tilt), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(38, 50 - tilt, 86, 90 - tilt), fill=WHITE, outline=INK, width=3)
     else:
         swing = int(math.sin(phase / 2) * 12)
         draw.ellipse(box(-82, 56 + swing, -38, 96 + swing), fill=WHITE, outline=INK, width=3)
@@ -339,8 +405,7 @@ def short_frame(
     draw = ImageDraw.Draw(image)
     _sky(draw, lesson["color"], phase)
     _confetti(draw, phase)
-    poses = {1: "wave", 2: "point", 3: "point", 4: "hop", 5: "hold", 6: "point", 7: "wave"}
-    pose = poses.get(beat, pose)
+    pose = pose_for(lesson, beat)
     walk = int(math.sin(phase / 3) * 28)
     rabbit(draw, 230 + walk, 760, 1.72, pose, phase, talking=True)
     letter_boxes = _letter_row(image, lesson["word"], phase, beat)
@@ -352,7 +417,10 @@ def short_frame(
             pop = min(1.22, 0.28 + (phase - 16) * 0.18)
         icon_x = 760
         icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
-        if beat == 5:
+        if beat in {2, 5} and pose_for(lesson, beat) == "eat":
+            icon_x = 560 + walk
+            icon_y = 850
+        elif beat == 5:
             icon_x = 620 + walk
             icon_y = 820
         scale = 1.35 * max(0.35, pop)
@@ -371,14 +439,14 @@ def short_frame(
     return image, boxes
 
 
-def long_frame(lesson: dict, line: str) -> tuple[Image.Image, list[list[int]]]:
+def long_frame(lesson: dict, line: str, pose: str = "idle") -> tuple[Image.Image, list[list[int]]]:
     width, height = 1280, 720
     image = Image.new("RGB", (width, height), lesson["color"])
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((36, 36, 1244, 684), radius=36, fill=CREAM)
     boxes = []
     boxes.append(list(_center(draw, "Bé Vui English  ·  Ôn cả tuần", 60, font(40), BLUE, width)))
-    rabbit(draw, 250, 360, 1.15)
+    rabbit(draw, 250, 360, 1.15, pose, 2, talking=True)
     face = font(110)
     box = draw.textbbox((0, 0), lesson["word"], font=face)
     x = 430

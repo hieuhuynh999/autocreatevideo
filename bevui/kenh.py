@@ -8,27 +8,22 @@ SHORTS_URL = "https://www.youtube.com/@BeVuiEnglish/shorts"
 STUDIO = f"https://studio.youtube.com/channel/{CHANNEL_ID}"
 MAIL_TO = "huynhtronghieuiuh@gmail.com"
 
-# Video công khai đo ngày 2026-12-22. Dùng khi trang xem không trả đủ số.
+# Video đang công khai. Số view chỉ dùng khi Studio và trang xem không trả số mới.
 KNOWN = (
-    {"id": "yqf_DlpIBWI", "kind": "dai", "title": "Lớp Học Đếm Số Của Thầy Thỏ 🐰 | Bé Vui English Cùng Các Con Vật Đáng Yêu", "views": 2, "duration": 9},
-    {"id": "8lLfGI4CtSM", "kind": "dai", "title": "Lớp Học Đếm Số Của Thầy Thỏ 🐰 | Bé Vui English Cùng Các Con Vật Đáng Yêu", "views": 0, "duration": 9},
-    {"id": "thO-H8TnpUA", "kind": "dai", "title": "Bé Học Đếm Số Từ 1 Đến 10 Qua Bài Hát Tiếng Anh 🎈 | Bé Vui English", "views": 3, "duration": 9},
+    {"id": "1LVjKSV0Ft8", "kind": "short", "title": "Bé học tiếng Anh: Goodbye nghĩa là Tạm biệt | Bé Vui English", "views": 0, "duration": 21},
+    {"id": "J8M8aIxC7vE", "kind": "short", "title": "Bé học tiếng Anh: Hello nghĩa là Xin chào | Bé Vui English", "views": 5, "duration": 21},
+    {"id": "ujmqc6e35wg", "kind": "short", "title": "Bé học tiếng Anh: Banana nghĩa là Quả chuối | Bé Vui English", "views": 0, "duration": 21},
+    {"id": "6vuWEEZiTLk", "kind": "short", "title": "Bé học tiếng Anh: Apple nghĩa là Quả táo | Bé Vui English", "views": 0, "duration": 20},
     {"id": "w5i8NFxJ7K4", "kind": "short", "title": "Học Tiếng Anh Cùng Bé: Các Câu Chào Hỏi Cơ Bản (Hello & Goodbye)", "views": 5, "duration": 18},
-    {"id": "FO9PQwDzsTk", "kind": "short", "title": "Ong Bông và Châu Chấu Lá: Bài Học Nhỏ Về Sự Quan Tâm Và Sẻ Chia", "views": 4, "duration": 52},
-    {"id": "9oRQQvoHhPM", "kind": "short", "title": "Learn Fruits in English 🍎🍌🍊 | Apple Banana Orange | For Kids 2–5", "views": 21, "duration": 43},
-    {"id": "JFgcmIbPvug", "kind": "short", "title": "Chú Chó Nhỏ Woof Woof 🐶 | Bé Học Tiếng Anh Về Con Vật Cực Vui", "views": 5, "duration": 23},
-    {"id": "5yjUNaJoxLQ", "kind": "short", "title": "Chú Thỏ Con Đáng Yêu 🐰 Bé Học Tiếng Anh Qua Bài Hát \"I'm a Little Bunny\"", "views": 5, "duration": 20},
-    {"id": "gDYpsstcn3s", "kind": "short", "title": "Học Chữ Cái Tiếng Anh Qua Hình Ảnh: Táo, Bóng, Mèo, Chó 🐱🐶 | Bé Vui English", "views": 36, "duration": 29},
-    {"id": "Eq3DL4U-FAo", "kind": "short", "title": "Chào Bạn, Tớ Là Sư Tử Leo! Video Giới Thiệu Bản Thân Siêu Đáng Yêu", "views": 14, "duration": 8},
+    {"id": "FO9PQwDzsTk", "kind": "short", "title": "Ong Bông và Châu Chấu Lá: Bài Học Nhỏ Về Sự Quan Tâm Và Sẻ Chia", "views": 6, "duration": 53},
 )
 
-# Việc dọn kênh trước khi đăng bài mới. Không tự ẩn video.
+# Việc còn lại sau khi đã ẩn video lỗi và video watermark.
 CLEANUP = (
-    "Ẩn 3 video dài 9 giây: yqf_DlpIBWI, 8lLfGI4CtSM, thO-H8TnpUA. Tiêu đề hứa bài hát đếm số nhưng video chỉ vài giây, và hai video trùng tên.",
-    "Ẩn Short 8 giây Eq3DL4U-FAo nếu không dựng lại. Video quá ngắn, có watermark Pippit.",
-    "Làm lại các Short còn watermark Veo, Pippit hoặc Canva trước khi dùng làm video đại diện.",
-    "Đánh dấu cả kênh là nội dung dành cho trẻ em. Tắt bình luận theo quy định trẻ em.",
-    "Đặt banner, avatar Thỏ thầy và 5 playlist: Chữ cái, Số đếm, Màu sắc, Con vật, Chào hỏi.",
+    "Giữ công khai các Short chữ chuyển động. Không lấy view từ video đã chuyển riêng tư.",
+    "Đăng đều lúc 19:00 giờ Việt Nam. Nếu từ trong ngày đã công khai thì đăng gói kế tiếp đã kiểm đạt.",
+    "Tiêu đề mở đầu bằng từ tiếng Anh để phụ huynh tìm thấy.",
+    "Giữ playlist Chào hỏi, Trái cây, Con vật, Màu sắc, Số đếm.",
 )
 
 RIVALS = (

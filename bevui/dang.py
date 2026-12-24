@@ -9,6 +9,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,8 +169,28 @@ def upload_one(page, folder: Path, item: dict) -> str:
     return link
 
 
+LEDGER = OUT / "da-dang-kenh.txt"
+
+
+def channel_posted() -> dict[str, str]:
+    posted = dict(PUBLIC_MOTION)
+    if LEDGER.exists():
+        for line in LEDGER.read_text(encoding="utf-8").splitlines():
+            if "\t" in line:
+                word, link = line.split("\t", 1)
+                posted[word] = link
+    return posted
+
+
+def remember(word: str, link: str) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    with LEDGER.open("a", encoding="utf-8") as handle:
+        handle.write(f"{word}\t{link}\n")
+    PUBLIC_MOTION[word] = link
+
+
 def already_posted(folder: Path) -> set[str]:
-    posted = set(PUBLIC_MOTION)
+    posted = set(channel_posted())
     path = folder / "da-dang.txt"
     if not path.exists():
         return posted
@@ -238,6 +259,7 @@ def publish(day: str) -> tuple[bool, str]:
             posted.add(word)
             with (folder / "da-dang.txt").open("a", encoding="utf-8") as handle:
                 handle.write(f"{word}\t{link}\n")
+            remember(word, link)
             lines.append(f"{word}: {link}")
         long_meta = folder / "dai-tuan.json"
         if long_meta.exists() and "dai-tuan" not in posted:
@@ -254,11 +276,29 @@ def publish(day: str) -> tuple[bool, str]:
     return True, "\n".join(lines)
 
 
+def next_open_day(day: str) -> str:
+    """Nếu từ của ngày này đã công khai, lấy ngày kế tiếp chưa đăng. Không đăng sớm gói Chủ nhật."""
+    from datetime import timedelta
+
+    posted = set(channel_posted())
+    when = datetime.strptime(day, "%Y-%m-%d").date()
+    for _ in range(8):
+        words = [lesson["word"] for lesson in giao_an.lessons_on(when)]
+        sunday_ok = when.weekday() != 6 or when <= giao_an.today()
+        if sunday_ok and any(word not in posted for word in words):
+            return when.isoformat()
+        when += timedelta(days=1)
+    return day
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", default="")
     args = parser.parse_args()
     day = args.day or giao_an.today().isoformat()
+    words = [lesson["word"] for lesson in giao_an.lessons_on(datetime.strptime(day, "%Y-%m-%d").date())]
+    if all(word in channel_posted() for word in words):
+        day = next_open_day(day)
     ok, report = publish(day)
     print(report)
     subject = f"[{'OK' if ok else 'LỖI'}] Bé Vui English đăng {day}"

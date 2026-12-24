@@ -65,6 +65,8 @@ def compare(folder: Path) -> tuple[bool, str]:
             errors.append(f"{name}: {duration:.1f}s lệch khoảng Short đối thủ 15–59 giây")
         if meta.get("motion") != "chu-bay-va-hoa":
             errors.append(f"{name}: chưa đạt mức chuyển động của đối thủ")
+        if meta.get("action") != "nhan-vat" or meta.get("voice") != "full-en":
+            errors.append(f"{name}: đối thủ cho nhân vật diễn và nói tiếng Anh, bản này chưa làm vậy")
         if not meta.get("word"):
             errors.append(f"{name}: thiếu từ để so với tiêu đề đối thủ")
         score = _motion_score(video)

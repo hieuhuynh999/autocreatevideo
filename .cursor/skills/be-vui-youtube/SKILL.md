@@ -1,0 +1,31 @@
+---
+name: be-vui-youtube
+description: >-
+  Applies the eleven YouTube agent skills to Bé Vui English kids Shorts:
+  hook, title, edit, retention, niche comparison, and channel audit. Use when
+  making or reviewing Bé Vui videos, titles, or weekly channel decisions.
+---
+
+# Bé Vui và bộ skill YouTube
+
+Nguồn: `vendor/youtube-agent-skill`, giấy phép MIT, bản quyền Jake Schincariol. Đọc skill gốc khi cần công cụ. Kênh này là nội dung trẻ em, nên các luật dưới đây thắng skill gốc.
+
+Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Việt chỉ hiện trên hình.
+
+## Dùng thế nào
+
+- `/yt-script`: mở bằng `Look!` cộng đúng từ. Không intro kênh. Mỗi nhịp ghi rõ hình và động tác Thỏ thầy. Chấm hook người lớn bằng `hookscore.py` chỉ để loại câu dài, không bắt Short trẻ em phải có stakes hay chữ "you".
+- `/yt-package`: từ tiếng Anh đứng đầu tiêu đề. Thumbnail là một từ, không lặp cả tiêu đề. Bỏ luật bắt buộc có số. Short bị cắt trên điện thoại vẫn phải còn từ cần học.
+- `/yt-edit`: cắt khoảng lặng dài. Giữ nhịp nhắc lại, vì bé cần nghe lại.
+- `/yt-shorts`: video Chủ nhật dài có thể cắt thành Short một từ. Mỗi Short vẫn phải tự đứng được.
+- `/yt-retention`: khi Studio xuất được file giữ chân, tìm giây bé thoát. Kênh mới thường chưa đủ dữ liệu. Không bịa số.
+- `/yt-viral`: so kênh cùng ngách bằng mức vượt trung vị của chính kênh đó. Chỉ xem trang công khai. Không lấy hình, nhạc, nhân vật.
+- `/yt-audit`: mỗi lần chỉ chọn một việc sửa trước. Với kênh này, việc đó là 2 giây đầu phải thấy từ và nhân vật đang diễn.
+- `/yt-plan`: giữ nhịp đăng đều lúc 19:00 giờ Việt Nam. Không đổi sang lịch người lớn nếu chưa có số liệu kênh.
+- `/yt-seo`: hai dòng đầu mô tả nêu từ tiếng Anh và nghĩa. Tag chỉ để phụ huynh gõ đúng từ. Không nhồi tag.
+- `/yt-chapters`: chỉ dùng cho video dài Chủ nhật, và chỉ khi đủ luật chương của YouTube.
+- `/yt-comment`: kênh trẻ em tắt bình luận. Không trả lời, không ghim, không thả tim.
+
+## Cổng
+
+Kiểm định `bevui/kiem_dinh.py` và `bevui/so_sanh.py` vẫn phải đạt trước khi đăng. Skill này không tự đăng.

@@ -9,7 +9,7 @@ description: >-
 
 # Bé Vui English
 
-Reply to the user in Vietnamese. Spoken words in the videos stay English. On-screen meaning may be Vietnamese.
+Reply to the user in Vietnamese. Spoken words in the videos are English only. Vietnamese meaning stays on screen and is not spoken. Use `.cursor/skills/be-vui-youtube/SKILL.md` when packaging, reviewing retention, or deciding the next video.
 
 The user assigned this agent as the main manager of Bé Vui English and wants results: views, subscribers, and revenue progress. Do not narrate topics or production steps unless asked. Report mail stays on the same address already used for channel reports.
 
@@ -39,7 +39,7 @@ Weekly review: `python bevui/phan_tich_kenh.py --mail`.
 
 ## Write rules
 
-1. One word per Short. Big English word, Vietnamese meaning, child repeats three times. Speak English with the English voice and Vietnamese with `vi-VN-HoaiMyNeural`. Never read Vietnamese text with the English voice.
+1. One word per Short. Big English word, Vietnamese meaning on screen, child repeats three times. Speak every line in English with `en-US-JennyNeural`. Do not speak the Vietnamese meaning. Thỏ thầy acts the word on each beat: look, eat, hold, hop, wave, cheer.
 2. Title is bilingual, max 100 characters, names the word.
 3. Description says the video is for children and tells parents to watch along.
 4. No Veo, Pippit, or Canva watermark. No copied rival characters.
