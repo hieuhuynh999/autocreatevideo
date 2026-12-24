@@ -78,7 +78,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "QUÉT": "scan",
             "CHỜ": "serial",
             "BẮT ĐẦU": "scan",
-            "BẤT ĐỒNG BỘ": "scan",
+            "BẤT ĐỒNG BỘ": "serial",
             "ĐỌC": "serial",
             "DỌN": "serial",
             "VÍ DỤ": "code",
@@ -268,15 +268,15 @@ def draw_serial(draw, box, lines: list[str], t: float) -> None:
     x0, y0, x1, y1 = box
     draw.rounded_rectangle(box, radius=12, fill=(6, 12, 14), outline=TEAL, width=2)
     _label(draw, (x0 + 16, y0 + 10), "Serial Monitor", 20, TEAL)
-    shown = lines[: 1 + int((t * 1.6) % max(1, len(lines)))]
+    shown = lines[: min(len(lines), 1 + int(t * 1.6))]
     face = _font(20)
     limit = max(18, int((x1 - x0 - 32) / 11))
     y = y0 + 46
     for line in shown:
+        if y + 24 > y1 - 10:
+            break
         draw.text((x0 + 16, y), line[:limit], font=face, fill=AMBER)
         y += 28
-        if y > y1 - 28:
-            break
 
 
 def draw_code(draw, box, code: str) -> None:
@@ -318,6 +318,12 @@ def draw_sensor(draw, x, y, t: float) -> tuple[int, int]:
 
 def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
     code = beat.get("code") or ""
+    kicker = beat.get("kicker")
+    if lesson_id == "wifi-scan" and kicker == "ĐỌC":
+        lines = ["ssid", "encryptionType", "RSSI", "BSSID", "channel"]
+        if code:
+            lines.insert(0, code)
+        return lines[:6]
     lines = [beat.get("title") or "Serial"]
     if code:
         lines.append(code)
@@ -330,7 +336,10 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         "interrupt": ["pressed", "FALLING"],
         "softap": ["softAPIP()", "station"],
     }
-    for item in extra.get(lesson_id, []):
+    items = extra.get(lesson_id, [])
+    if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
+        items = []
+    for item in items:
         if item not in lines:
             lines.append(item)
     return lines[:5]
@@ -412,7 +421,7 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             _label(draw, (rx, note_y + 28), "AP: ESP32 tự phát mạng", 18, WHITE)
         elif scene == "scan":
             fields = ["ssid", "RSSI", "channel"]
-            shown = 1 + int(t) % 3
+            shown = min(3, 1 + int(t))
             _label(draw, (rx, note_y), "Trường đọc sau khi quét", 18, WHITE)
             for i, name in enumerate(fields[:shown]):
                 _label(draw, (rx, note_y + 26 + i * 26), name, 18, AMBER)
@@ -443,10 +452,16 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
         _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
     elif scene == "serial":
-        sx0 = x0 + 28 if tall else side_x - 10
-        sy0 = below_y if tall else board_y + 16
-        sx1 = x1 - 28
-        sy1 = min(y1 - 70, sy0 + 230)
+        if tall:
+            sx0 = box[2] + 28
+            sy0 = board_y
+            sx1 = x1 - 24
+            sy1 = min(y1 - 70, board_y + int(280 * scale))
+        else:
+            sx0 = side_x - 10
+            sy0 = board_y + 16
+            sx1 = x1 - 28
+            sy1 = min(y1 - 64, sy0 + 280)
         draw_serial(draw, (sx0, sy0, sx1, sy1), _serial_lines(lesson_id, beat), t)
     elif scene == "code":
         sx0 = x0 + 28 if tall else side_x - 10
