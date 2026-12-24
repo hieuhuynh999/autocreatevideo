@@ -10,12 +10,10 @@ MAIL_TO = "huynhtronghieuiuh@gmail.com"
 
 # Video đang công khai. Số view chỉ dùng khi Studio và trang xem không trả số mới.
 KNOWN = (
-    {"id": "1LVjKSV0Ft8", "kind": "short", "title": "Bé học tiếng Anh: Goodbye nghĩa là Tạm biệt | Bé Vui English", "views": 0, "duration": 21},
-    {"id": "J8M8aIxC7vE", "kind": "short", "title": "Bé học tiếng Anh: Hello nghĩa là Xin chào | Bé Vui English", "views": 5, "duration": 21},
-    {"id": "ujmqc6e35wg", "kind": "short", "title": "Bé học tiếng Anh: Banana nghĩa là Quả chuối | Bé Vui English", "views": 0, "duration": 21},
-    {"id": "6vuWEEZiTLk", "kind": "short", "title": "Bé học tiếng Anh: Apple nghĩa là Quả táo | Bé Vui English", "views": 0, "duration": 20},
-    {"id": "w5i8NFxJ7K4", "kind": "short", "title": "Học Tiếng Anh Cùng Bé: Các Câu Chào Hỏi Cơ Bản (Hello & Goodbye)", "views": 5, "duration": 18},
-    {"id": "FO9PQwDzsTk", "kind": "short", "title": "Ong Bông và Châu Chấu Lá: Bài Học Nhỏ Về Sự Quan Tâm Và Sẻ Chia", "views": 6, "duration": 53},
+    {"id": "1LVjKSV0Ft8", "kind": "short", "title": "Goodbye | Tạm biệt | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 21},
+    {"id": "J8M8aIxC7vE", "kind": "short", "title": "Hello | Xin chào | Bé học tiếng Anh | Bé Vui English", "views": 5, "duration": 21},
+    {"id": "ujmqc6e35wg", "kind": "short", "title": "Banana | Quả chuối | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 21},
+    {"id": "6vuWEEZiTLk", "kind": "short", "title": "Apple | Quả táo | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 20},
 )
 
 # Việc còn lại sau khi đã ẩn video lỗi và video watermark.
@@ -23,7 +21,8 @@ CLEANUP = (
     "Giữ công khai các Short chữ chuyển động. Không lấy view từ video đã chuyển riêng tư.",
     "Đăng đều lúc 19:00 giờ Việt Nam. Nếu từ trong ngày đã công khai thì đăng gói kế tiếp đã kiểm đạt.",
     "Tiêu đề mở đầu bằng từ tiếng Anh để phụ huynh tìm thấy.",
-    "Giữ playlist Chào hỏi, Trái cây, Con vật, Màu sắc, Số đếm.",
+    "Giữ playlist Chào hỏi, Trái cây, Con vật. Thêm Màu sắc và Số đếm khi các từ đó đã công khai.",
+    "Short mới đăng lúc 19:00 phải được gắn vào playlist đúng chủ đề.",
 )
 
 RIVALS = (

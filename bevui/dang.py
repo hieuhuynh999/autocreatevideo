@@ -38,6 +38,27 @@ PUBLIC_MOTION = {
     "Banana": "https://youtube.com/shorts/ujmqc6e35wg",
 }
 
+PLAYLIST_FOR = {
+    "Hello": "Chào hỏi | Bé Vui English",
+    "Goodbye": "Chào hỏi | Bé Vui English",
+    "Please": "Chào hỏi | Bé Vui English",
+    "Thank you": "Chào hỏi | Bé Vui English",
+    "Apple": "Trái cây | Bé Vui English",
+    "Banana": "Trái cây | Bé Vui English",
+    "Orange": "Trái cây | Bé Vui English",
+    "Cat": "Con vật | Bé Vui English",
+    "Dog": "Con vật | Bé Vui English",
+    "Rabbit": "Con vật | Bé Vui English",
+    "Bird": "Con vật | Bé Vui English",
+    "Red": "Màu sắc | Bé Vui English",
+    "Blue": "Màu sắc | Bé Vui English",
+    "Yellow": "Màu sắc | Bé Vui English",
+    "Green": "Màu sắc | Bé Vui English",
+    "One": "Số đếm | Bé Vui English",
+    "Two": "Số đếm | Bé Vui English",
+    "Three": "Số đếm | Bé Vui English",
+}
+
 
 def limited(page) -> bool:
     try:
@@ -136,6 +157,38 @@ def video_link(page) -> str:
             return "https://youtu.be/" + video_id
         page.wait_for_timeout(1000)
     return ""
+
+
+def video_id_of(link: str) -> str:
+    found = re.search(r"([A-Za-z0-9_-]{11})$", link.rstrip("/").split("v=")[-1])
+    return found.group(1) if found else ""
+
+
+def add_to_playlist(page, link: str, word: str) -> str:
+    """Gắn Short mới vào playlist đúng chủ đề. Không đổi chế độ công khai."""
+    title = PLAYLIST_FOR.get(word)
+    video_id = video_id_of(link)
+    if not title or not video_id:
+        return ""
+    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2000)
+    page.locator("ytcp-video-metadata-playlists").first.click(timeout=10_000)
+    page.wait_for_timeout(600)
+    row = page.get_by_text(title, exact=True).first
+    row.wait_for(state="visible", timeout=10_000)
+    checked = row.locator("xpath=ancestor::*[.//*[@role='checkbox'] or .//ytcp-checkbox-lit][1]").locator("[role=checkbox]").first
+    if checked.count() and checked.get_attribute("aria-checked") == "true":
+        page.get_by_role("button", name=re.compile(r"^Xong$")).last.click()
+        return title
+    row.click()
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name=re.compile(r"^Xong$")).last.click()
+    page.wait_for_timeout(500)
+    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
+    if save.count() and save.first.is_enabled():
+        save.first.click()
+        page.wait_for_timeout(2000)
+    return title
 
 
 def upload_one(page, folder: Path, item: dict) -> str:
@@ -261,6 +314,12 @@ def publish(day: str) -> tuple[bool, str]:
                 handle.write(f"{word}\t{link}\n")
             remember(word, link)
             lines.append(f"{word}: {link}")
+            try:
+                playlist = add_to_playlist(page, link, word)
+                if playlist:
+                    lines.append(f"{word}: đã vào playlist {playlist}")
+            except Exception as exc:
+                lines.append(f"{word}: chưa gắn playlist ({exc.__class__.__name__})")
         long_meta = folder / "dai-tuan.json"
         if long_meta.exists() and "dai-tuan" not in posted:
             meta = json.loads(long_meta.read_text(encoding="utf-8"))
