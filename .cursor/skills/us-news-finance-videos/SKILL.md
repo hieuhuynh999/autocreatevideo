@@ -65,7 +65,8 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 
 Read [sources.md](sources.md) before adding a tool. Defaults:
 
-- Production voice/layout: local `us-daily/lam_short.py` + Edge-TTS + article photos
+- Production voice/layout: local `us-daily/lam_short.py` + Edge-TTS + dynamic 9:16 AI scene art (Pollinations FLUX, with local `scene-*.jpg` fallback)
+- Installed YouTube channel skills (`.cursor/skills/yt-*` from `jakeschincariol/youtube-agent-skill`): `yt-script`, `yt-package`, `yt-shorts`, `yt-edit`, `yt-retention`, `yt-viral`, `yt-seo`, `yt-audit`, `yt-plan`, `yt-chapters`, `yt-comment`
 - Retention craft (adapted, not copied wholesale): Spotlight-Revenue short-form-video-script-writer; xsrazy fyp-skills `video-hook`
 - Rival measurement: `yt-dlp` + Deno JS runtime + `imageio_ffmpeg`
 - Article text: `newspaper3k`
