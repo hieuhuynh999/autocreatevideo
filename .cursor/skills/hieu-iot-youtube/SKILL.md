@@ -22,7 +22,8 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 3. No channel greeting. No invented measurement.
 4. Title and thumbnail text are one pairing. Thumbnail has at most 3 words and does not repeat the title.
 5. Every beat names what is on screen. Picture, spoken line, and caption describe the same step.
-6. Captions stay outside the simulation stage.
+6. Vietnamese sentences use the Vietnamese voice. English words use an English voice. Letter codes such as ESP32, GPIO, and SSID are spelled in English. Captions keep the source spelling.
+7. Captions stay outside the simulation stage.
 
 ## After a video
 

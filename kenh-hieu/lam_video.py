@@ -25,14 +25,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ky_nang
 import mo_phong
 import noi_dung
+import phat_am
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "kenh-hieu"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 VOICE = "vi-VN-NamMinhNeural"
+VOICE_EN = "en-US-GuyNeural"
 FPS = 30
 GAP = 0.18
+SHORT_GAP = 0.10
 TAIL = 0.55
+SWITCH = 0.05
 
 BG = (8, 22, 28)
 PANEL = (14, 42, 48)
@@ -152,16 +156,16 @@ def draw_text(draw: ImageDraw.ImageDraw, xy, text: str, face, fill, layout: Layo
     return box
 
 
-async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+async def _speak_clip(text: str, voice: str, dest: Path) -> list[tuple[float, float, str]]:
     import edge_tts
 
     last_error: Exception | None = None
     for attempt in range(7):
-        voice = edge_tts.Communicate(text, VOICE, rate="-4%", boundary="WordBoundary")
+        communicate = edge_tts.Communicate(text, voice, rate="-4%", boundary="WordBoundary")
         audio = bytearray()
         words: list[tuple[float, float, str]] = []
         try:
-            async for chunk in voice.stream():
+            async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
                     audio.extend(chunk["data"])
                 elif chunk["type"] == "WordBoundary":
@@ -180,6 +184,49 @@ async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
         last_error = RuntimeError("no audio")
         await asyncio.sleep(8 * (attempt + 1))
     raise RuntimeError("không nhận được giọng đọc") from last_error
+
+
+def _caption_words(tokens: list[str], bounds: list[tuple[float, float, str]], seconds: float) -> list[tuple[float, float, str]]:
+    if not tokens:
+        return []
+    if len(bounds) == len(tokens):
+        return [(start, end, token) for (start, end, _heard), token in zip(bounds, tokens)]
+    step = seconds / len(tokens)
+    return [(index * step, (index + 1) * step, token) for index, token in enumerate(tokens)]
+
+
+async def _speak_timed(text: str, dest: Path) -> list[tuple[float, float, str]]:
+    """Đọc tiếng Việt bằng NamMinh, từ tiếng Anh và mã chữ bằng giọng Anh."""
+    pieces = phat_am.segments(text)
+    if not pieces:
+        raise RuntimeError("câu đọc trống")
+    wavs = []
+    words: list[tuple[float, float, str]] = []
+    clock = 0.0
+    for index, piece in enumerate(pieces):
+        voice = VOICE if piece["lang"] == "vi" else VOICE_EN
+        mp3 = dest.with_name(f"{dest.stem}-s{index:02d}.mp3")
+        bounds = await _speak_clip(piece["text"], voice, mp3)
+        wav = _to_wav(mp3)
+        bounds = _trim_silence(wav, bounds)
+        seconds = _wav_seconds(wav)
+        for start, end, token in _caption_words(piece["tokens"], bounds, seconds):
+            words.append((clock + start, clock + end, token))
+        wavs.append(wav)
+        clock += seconds
+        if index != len(pieces) - 1:
+            clock += SWITCH
+    with wave.open(str(dest), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(48000)
+        gap = b"\x00\x00" * int(48000 * SWITCH)
+        for index, wav in enumerate(wavs):
+            with wave.open(str(wav)) as handle:
+                out.writeframes(handle.readframes(handle.getnframes()))
+            if index != len(wavs) - 1:
+                out.writeframes(gap)
+    return words
 
 
 def _trim_silence(path: Path, words: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:
@@ -239,19 +286,18 @@ def speak(texts: list[str], folder: Path, stem: str) -> list[dict]:
     async def voices() -> list[list[tuple[float, float, str]]]:
         timed = []
         for index, text in enumerate(texts):
-            timed.append(await _speak_timed(text, folder / f"{stem}-{index:02d}.mp3"))
+            timed.append(await _speak_timed(text, folder / f"{stem}-{index:02d}.wav"))
         return timed
 
     words = asyncio.run(voices())
     parts = []
     for index, timed in enumerate(words):
-        wav = _to_wav(folder / f"{stem}-{index:02d}.mp3")
-        timed = _trim_silence(wav, timed)
+        wav = folder / f"{stem}-{index:02d}.wav"
         parts.append({"wav": wav, "seconds": _wav_seconds(wav), "words": timed})
     return parts
 
 
-def join_audio(parts: list[dict], dest: Path) -> list[tuple[float, float]]:
+def join_audio(parts: list[dict], dest: Path, gap: float = GAP) -> list[tuple[float, float]]:
     spans = []
     clock = 0.0
     with wave.open(str(dest), "wb") as out:
@@ -261,7 +307,7 @@ def join_audio(parts: list[dict], dest: Path) -> list[tuple[float, float]]:
         for index, part in enumerate(parts):
             with wave.open(str(part["wav"])) as handle:
                 out.writeframes(handle.readframes(handle.getnframes()))
-            pause = TAIL if index == len(parts) - 1 else GAP
+            pause = TAIL if index == len(parts) - 1 else gap
             out.writeframes(b"\x00\x00" * int(48000 * pause))
             spans.append((clock, clock + part["seconds"] + pause))
             clock += part["seconds"] + pause
@@ -415,7 +461,7 @@ def render(beats: list[dict], folder: Path, stem: str, size: tuple[int, int], sa
     texts = [beat["spoken"] for beat in beats]
     parts = speak(texts, folder, stem)
     audio = folder / f"{stem}.wav"
-    spans = join_audio(parts, audio)
+    spans = join_audio(parts, audio, SHORT_GAP if size[1] > size[0] else GAP)
     chunks = caption_chunks(parts, spans)
     seconds = spans[-1][1]
     layout = Layout(size, safe, caption_min)

@@ -8,6 +8,8 @@ Người mới học ESP32 và Arduino bằng tiếng Việt. Họ cần làm đ
 
 Câu ngắn. Gọi đúng tên hàm trong tài liệu gốc. Nói việc đang hiện trên hình trước, rồi giải thích. Không chào kênh ở đầu video.
 
+Từ tiếng Việt đọc bằng giọng Việt. Từ tiếng Anh đọc bằng giọng Anh. Mã chữ như ESP32, GPIO, SSID, WL đọc từng chữ bằng tiếng Anh. Chữ trên hình vẫn giữ đúng tên trong tài liệu.
+
 ## Chữ không dùng
 
 mở khóa, đột phá, bí mật, siêu phẩm, các bạn ơi, hôm nay chúng ta sẽ.

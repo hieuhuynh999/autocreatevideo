@@ -234,7 +234,7 @@ LESSONS = [
             _beat("ADC", "Đọc điện áp analog trên ESP32", ["Đổi thành số"], "ADC đổi điện áp analog thành số để ESP32 đọc."),
             _beat("THÔ", "analogRead trả số chưa hiệu chuẩn", ["Một lần chuyển đổi"], "analogRead trả giá trị thô, chưa hiệu chuẩn."),
             _beat("MV", "analogReadMilliVolts trả millivolt", ["Kết quả đã hiệu chuẩn"], "analogReadMilliVolts trả giá trị đã hiệu chuẩn theo millivolt."),
-            _beat("BIT", "Mặc định 12 bit", ["ESP32-S3 mặc định 13 bit"], "Mặc định là 12 bit, riêng ESP32-S3 là 13 bit."),
+            _beat("BIT", "Mặc định 12 bit", ["ESP32-S3 mặc định 13 bit"], "Mặc định 12 bit. ESP32-S3 là 13 bit."),
             _beat("NGUỒN", "Espressif ADC", ["Đăng ký để xem bài tiếp"], "Nguồn là tài liệu ADC của Espressif. Đăng ký kênh để xem bài tiếp."),
         ],
         "long_description": "\n".join([
