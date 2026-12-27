@@ -73,6 +73,38 @@ def frames_clip(pattern: Path, audio: Path, dest: Path, size: tuple[int, int], f
     )
 
 
+def duration_of(path: Path) -> float:
+    proc = subprocess.run([ffmpeg(), "-i", str(path)], capture_output=True, text=True)
+    for line in (proc.stderr or "").splitlines():
+        if "Duration:" in line:
+            stamp = line.split("Duration:", 1)[1].split(",", 1)[0].strip()
+            hours, minutes, seconds = stamp.split(":")
+            return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    return 0.0
+
+
+def hold_to(src: Path, dest: Path, minimum: float) -> None:
+    """Giữ khung cuối thêm một nhịp nếu Short bị ngắn hơn mức kiểm định."""
+    current = duration_of(src)
+    if current >= minimum:
+        if src.resolve() != dest.resolve():
+            dest.write_bytes(src.read_bytes())
+        return
+    extra = minimum - current
+    subprocess.run(
+        [
+            ffmpeg(), "-y", "-i", str(src),
+            "-vf", f"tpad=stop_mode=clone:stop_duration={extra:.3f}",
+            "-af", f"apad=pad_dur={extra:.3f}",
+            "-t", f"{minimum:.3f}",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
 def concat(clips: list[Path], dest: Path) -> None:
     listing = dest.with_suffix(".txt")
     listing.write_text("".join(f"file '{clip.as_posix()}'\n" for clip in clips), encoding="utf-8")
@@ -117,6 +149,23 @@ def mix_music(video: Path, bed: Path, dest: Path) -> None:
             "-filter_complex", "[1:a]volume=0.11[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]",
             "-map", "0:v", "-map", "[a]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def trim_edges(src: Path, dest: Path, keep: float = 0.75) -> None:
+    """Cắt khoảng lặng đầu và cuối. Giữ khoảng giữa để bé nhắc lại."""
+    subprocess.run(
+        [
+            ffmpeg(), "-y", "-i", str(src),
+            "-af",
+            (
+                "silenceremove=start_periods=1:start_silence=0.08:start_threshold=-40dB,"
+                f"areverse,silenceremove=start_periods=1:start_silence={keep}:start_threshold=-40dB,areverse"
+            ),
             str(dest),
         ],
         check=True,

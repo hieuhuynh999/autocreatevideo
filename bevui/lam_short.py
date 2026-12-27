@@ -23,16 +23,17 @@ OUT = ROOT / "output" / "bevui"
 
 
 def build_one(folder: Path, lesson: dict, name: str) -> dict:
+    folder = folder.resolve()
     work = folder / name
     work.mkdir(parents=True, exist_ok=True)
     beats = giao_an.speak_beats(lesson)
     clips = []
     layout = []
     stamp = work / "voice.txt"
-    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != "full-en-action":
+    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != "full-en-action-gon":
         for old in work.glob("*.mp3"):
             old.unlink()
-        stamp.write_text("full-en-action\n", encoding="utf-8")
+        stamp.write_text("full-en-action-gon\n", encoding="utf-8")
     for index, (speech, line, hint, lang) in enumerate(beats, start=1):
         if lang != "en":
             raise RuntimeError("Short Bé Vui chỉ được đọc tiếng Anh.")
@@ -43,7 +44,15 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
         mp3 = work / f"{index}.mp3"
         mp4 = work / f"{index}.mp4"
         if not mp3.exists() or mp3.stat().st_size < 500:
-            dung.speak(speech, mp3, "en")
+            raw_voice = work / f"{index}-raw.mp3"
+            dung.speak(speech, raw_voice, "en")
+            if speech == f"{lesson['word']}. {lesson['word']}. {lesson['word']}.":
+                dung.trim_edges(raw_voice, mp3, keep=0.75)
+            elif speech.startswith("Say "):
+                dung.trim_edges(raw_voice, mp3, keep=1.15)
+            else:
+                dung.trim_pause(raw_voice, mp3, keep=0.75)
+            raw_voice.unlink(missing_ok=True)
         dung.frames_clip(work / f"{index}-%d.png", mp3, mp4, (1080, 1920), fps=15)
         clips.append(mp4)
         layout.append({"beat": index, "boxes": boxes, "line": line})
@@ -52,6 +61,9 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
     bed = work / "bed.wav"
     final = folder / f"{name}.mp4"
     dung.concat(clips, raw)
+    held = work / "held.mp4"
+    dung.hold_to(raw, held, 16.5)
+    raw = held
     dung.music(bed, 6.0)
     dung.mix_music(raw, bed, mixed)
     dung.loudnorm(mixed, final)
