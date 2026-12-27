@@ -13,6 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dung
+import giao_an
+import ve
 
 LUFS = (-20.0, -9.0)
 WATERMARKS = ("veo", "pippit", "canva")
@@ -148,7 +150,33 @@ def _short_errors(folder: Path, name: str) -> list[str]:
             if x1 > 790 and y0 < 470 and y1 > 250 and x0 < 1010:
                 errors.append(f"{name}: chữ đè lên mặt trời ở nhịp {beat.get('beat')}")
                 break
+    lesson = _lesson_named(meta.get("word") or "")
+    if lesson and _letters_cover_ears(lesson):
+        errors.append(f"{name}: chữ đè lên tai Thỏ thầy trong hai giây đầu")
     return errors
+
+
+def _lesson_named(word: str) -> dict | None:
+    for item in giao_an.LESSONS:
+        if item[2] == word:
+            return giao_an._lesson(item)
+    return None
+
+
+def _overlaps(left: list[int] | tuple[int, int, int, int], right: tuple[int, int, int, int]) -> bool:
+    return left[0] < right[2] and left[2] > right[0] and left[1] < right[3] and left[3] > right[1]
+
+
+def _letters_cover_ears(lesson: dict) -> bool:
+    """Hai giây đầu: chữ bay không được che tai Thỏ thầy."""
+    for beat in (1, 2):
+        for phase in range(ve.FRAMES):
+            _image, boxes = ve.short_frame(lesson, lesson["word"], "Nhìn này", phase=phase, beat=beat)
+            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
+            ears = ve.short_ears(phase)
+            if any(_overlaps(letter, ear) for letter in letters for ear in ears):
+                return True
+    return False
 
 
 def _long_errors(folder: Path) -> list[str]:
