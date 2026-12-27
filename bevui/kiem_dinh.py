@@ -161,12 +161,17 @@ def _short_errors(folder: Path, name: str) -> list[str]:
     if lesson and _letter_too_small(lesson):
         errors.append(f"{name}: chữ cái còn nhỏ, bé khó nhìn trong hai giây đầu")
     if lesson:
-        gaps = []
         for beat in (1, 4, 7):
-            gaps.extend(ve.short_point_gap(lesson, phase, beat) for phase in range(ve.FRAMES))
-        gaps = [gap for gap in gaps if gap is not None]
-        if gaps and (min(gaps) < 0 or max(gaps) > 28):
-            errors.append(f"{name}: tay đang diễn chưa sát hình, cách {max(gaps)} px")
+            action = ve.pose_for(lesson, beat)
+            gaps = [ve.short_point_gap(lesson, phase, beat) for phase in range(ve.FRAMES)]
+            gaps = [gap for gap in gaps if gap is not None]
+            if not gaps:
+                continue
+            # Hình đang cầm phải chạm tay. Các động tác khác được cách tay tối đa 28 px.
+            low, high = (-64, 8) if action == "hold" else (0, 28)
+            if min(gaps) < low or max(gaps) > high:
+                errors.append(f"{name}: tay đang diễn chưa sát hình, cách {max(gaps)} px")
+                break
     source = folder / name / "1-0.png"
     if lesson and source.exists() and _frame_stale(lesson, source, "Nhìn này", 1):
         errors.append(f"{name}: khung đã dựng chưa khớp bản vẽ hiện tại")
