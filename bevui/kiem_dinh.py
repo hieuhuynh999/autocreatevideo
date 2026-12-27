@@ -153,21 +153,32 @@ def _short_errors(folder: Path, name: str) -> list[str]:
     lesson = _lesson_named(meta.get("word") or "")
     if lesson and _letters_cover_ears(lesson):
         errors.append(f"{name}: chữ đè lên tai Thỏ thầy trong hai giây đầu")
+    if lesson and _letters_cover_picture(lesson):
+        errors.append(f"{name}: chữ bay đè lên hình của từ")
     if lesson:
-        gap = ve.short_point_gap(lesson)
-        if gap is not None and not 0 <= gap <= 28:
-            errors.append(f"{name}: tay đang diễn chưa sát hình, cách {gap} px")
+        gaps = []
+        for beat in (1, 4, 7):
+            gaps.extend(ve.short_point_gap(lesson, phase, beat) for phase in range(ve.FRAMES))
+        gaps = [gap for gap in gaps if gap is not None]
+        if gaps and (min(gaps) < 0 or max(gaps) > 28):
+            errors.append(f"{name}: tay đang diễn chưa sát hình, cách {max(gaps)} px")
     source = folder / name / "1-0.png"
-    if lesson and source.exists() and _opening_stale(lesson, source):
+    if lesson and source.exists() and _frame_stale(lesson, source, "Nhìn này", 1):
         errors.append(f"{name}: khung đã dựng chưa khớp bản vẽ hiện tại")
+    hop = folder / name / "4-0.png"
+    if lesson and hop.exists() and _frame_stale(lesson, hop, "Nhắc lại ba lần", 4):
+        errors.append(f"{name}: nhịp nhảy còn để hình của từ rời khỏi chỗ đang diễn")
+    cheer = folder / name / "7-0.png"
+    if lesson and cheer.exists() and _frame_stale(lesson, cheer, "Giỏi quá", 7):
+        errors.append(f"{name}: nhịp cổ vũ còn để hình của từ nằm dưới tay đang giơ")
     return errors
 
 
-def _opening_stale(lesson: dict, source: Path) -> bool:
-    """Khung mở đầu đã lưu phải khớp bản vẽ hiện tại, không giữ nhịp cũ."""
+def _frame_stale(lesson: dict, source: Path, hint: str, beat: int) -> bool:
+    """Khung đã lưu phải khớp bản vẽ hiện tại, không giữ nhịp cũ."""
     from PIL import Image, ImageChops, ImageStat
 
-    fresh, _boxes = ve.short_frame(lesson, lesson["word"], "Nhìn này", phase=0, beat=1)
+    fresh, _boxes = ve.short_frame(lesson, lesson["word"], hint, phase=0, beat=beat)
     saved = Image.open(source).convert("RGB")
     if saved.size != fresh.size:
         return True
@@ -188,12 +199,37 @@ def _overlaps(left: list[int] | tuple[int, int, int, int], right: tuple[int, int
 
 def _letters_cover_ears(lesson: dict) -> bool:
     """Hai giây đầu: chữ bay không được che tai Thỏ thầy."""
-    for beat in (1, 2):
+    for beat in (1, 2, 4, 5):
+        hopping = ve.pose_for(lesson, beat) == "hop"
+        hint = "Nhắc lại ba lần" if beat == 4 else "Nhìn này"
         for phase in range(ve.FRAMES):
-            _image, boxes = ve.short_frame(lesson, lesson["word"], "Nhìn này", phase=phase, beat=beat)
+            _image, boxes = ve.short_frame(lesson, lesson["word"], hint, phase=phase, beat=beat)
             letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
-            ears = ve.short_ears(phase)
+            ears = ve.short_ears(phase, hopping=hopping)
             if any(_overlaps(letter, ear) for letter in letters for ear in ears):
+                return True
+    return False
+
+
+def _letters_cover_picture(lesson: dict) -> bool:
+    """Chữ bay không được che hình của từ, trừ lúc chữ hóa thành hình."""
+    hints = {
+        1: "Nhìn này",
+        2: "Nhìn này",
+        4: "Nhắc lại ba lần",
+        5: "Nhìn này",
+        6: "Nhìn này",
+        7: "Giỏi quá",
+    }
+    for beat, hint in hints.items():
+        for phase in range(ve.FRAMES):
+            _image, boxes = ve.short_frame(lesson, lesson["word"], hint, phase=phase, beat=beat)
+            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
+            if not letters:
+                continue
+            icon_x, draw_y, scale, _lift = ve.settle_short_picture(lesson, beat, phase)
+            icon = ve._short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            if icon and any(_overlaps(letter, icon) for letter in letters):
                 return True
     return False
 

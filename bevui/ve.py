@@ -308,9 +308,10 @@ def rabbit(
         draw.ellipse(box(18, 42, 108 + reach, 84), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(6, 68, 98 + reach, 110), fill=WHITE, outline=INK, width=3)
     elif pose == "clap":
-        gap = 6 if phase % 4 < 2 else 26
-        draw.ellipse(box(-18 - gap, 46, 10 - gap, 84), fill=WHITE, outline=INK, width=3)
-        draw.ellipse(box(-10 + gap, 46, 18 + gap, 84), fill=WHITE, outline=INK, width=3)
+        bounce = 4 if phase % 4 < 2 else 16
+        # Tay trái giữ trước ngực. Tay phải đưa sang sát hình, mặt vẫn hiện.
+        draw.ellipse(box(-24, 50, 12, 90), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(38, 46 - bounce, 94, 88 - bounce), fill=WHITE, outline=INK, width=3)
     elif pose == "cheer":
         lift = (0, -22, -46, -22)[phase % 4]
         draw.ellipse(box(-96, -28 + lift, -42, 28 + lift), fill=WHITE, outline=INK, width=3)
@@ -482,8 +483,9 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.rounded_rectangle(box(-28, -118, 8, -4), radius=16, fill=skin, outline=INK, width=4)
         draw.rounded_rectangle(box(12, -108, 46, -4), radius=16, fill=skin, outline=INK, width=4)
         draw.rounded_rectangle(box(48, -78, 84, 8), radius=16, fill=skin, outline=INK, width=4)
-        draw.arc(box(-150, -70 + wave, -70, 30 + wave), 200, 340, fill=INK, width=5)
-        draw.arc(box(-168, -96 + wave, -86, 48 + wave), 200, 340, fill=INK, width=4)
+        # Nét vẫy nằm bên phải bàn tay, để mép trái là ngón tay sát tay Thỏ thầy.
+        draw.arc(box(78, -70 + wave, 150, 30 + wave), 20, 160, fill=INK, width=5)
+        draw.arc(box(92, -96 + wave, 168, 48 + wave), 20, 160, fill=INK, width=4)
     elif slug == "please":
         # Hai lòng bàn tay áp vào nhau, ngón tay hướng lên.
         bob = int(math.sin(phase / 2.2) * 8)
@@ -2265,7 +2267,14 @@ def _paste_letter(image: Image.Image, char: str, cx: int, cy: int, size: int, co
     return [x, y, x + rotated.width, y + rotated.height]
 
 
-def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[list[int]]:
+def _letter_row(
+    image: Image.Image,
+    word: str,
+    phase: int,
+    beat: int,
+    hopping: bool = False,
+    lift: int = 0,
+) -> list[list[int]]:
     """Chữ trong bong bóng bay vào, nhảy, rồi chụm lại hóa thành hình.
 
     Mặt trời nằm bên phải, từ x=790. Hàng chữ phải kết thúc trước mép đó
@@ -2280,6 +2289,9 @@ def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[li
     else:
         rows = ((letters, 0, 500),)
         left_limit = 78
+    # Thỏ thầy nhảy lên thì tai lên theo. Chữ đứng bên phải tai, không đè lên tai.
+    if hopping:
+        left_limit = max(left_limit, 368)
     right_limit = 724
     pad = 64
     boxes = []
@@ -2306,7 +2318,7 @@ def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[li
             if beat == 1:
                 fly = max(0, 20 - max(0, phase - letter_index) * 4)
             x = base_x
-            y = base_y + hop - fly
+            y = base_y + hop - fly - lift
             size = max(48, bubble - 36)
             angle = math.sin((phase + letter_index) / 2.2) * 14
             if morph and phase >= 8:
@@ -2345,20 +2357,21 @@ SHORT_RABBIT_Y = 812
 SHORT_RABBIT_SCALE = 1.72
 
 
-def short_ears(phase: int) -> list[tuple[int, int, int, int]]:
+def short_ears(phase: int, hopping: bool = False) -> list[tuple[int, int, int, int]]:
     """Khung hai tai Thỏ thầy trên Short, dùng để chữ không đè lên mặt."""
     walk = int(math.sin(phase / 3) * 28)
     cx = 230 + walk
     scale = SHORT_RABBIT_SCALE
     tilt = int(math.sin(phase / 2.4) * 7)
+    lift = _hop_lift(phase, scale) if hopping else 0
     boxes = []
     for x0, y0, x1, y1 in ((-40, -112 + tilt, -8, -28), (8, -112 - tilt, 40, -28)):
         boxes.append(
             (
                 cx + int(x0 * scale),
-                SHORT_RABBIT_Y + int(y0 * scale),
+                SHORT_RABBIT_Y + lift + int(y0 * scale),
                 cx + int(x1 * scale),
-                SHORT_RABBIT_Y + int(y1 * scale),
+                SHORT_RABBIT_Y + lift + int(y1 * scale),
             )
         )
     return boxes
@@ -2381,10 +2394,12 @@ def short_frame(
     pose = pose_for(lesson, beat)
     walk = int(math.sin(phase / 3) * 28)
     rabbit(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, pose, phase, talking=True)
-    letter_boxes = _letter_row(image, lesson["word"], phase, beat)
-    draw = ImageDraw.Draw(image)
     action = pose_for(lesson, beat)
-    icon_x, draw_y, scale = place_short_icon(lesson, beat, phase)
+    icon_x, draw_y, scale, letter_lift = settle_short_picture(lesson, beat, phase)
+    letter_boxes = _letter_row(
+        image, lesson["word"], phase, beat, hopping=pose == "hop", lift=letter_lift
+    )
+    draw = ImageDraw.Draw(image)
     icon(draw, lesson, icon_x, draw_y, phase, scale)
     if action == "eat":
         _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
@@ -2427,13 +2442,18 @@ def _short_icon_bounds(
 def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, float]:
     """Vị trí hình của từ trên Short. Hình được chỉ nằm sát tay chỉ."""
     walk = int(math.sin(phase / 3) * 28)
+    # Nhịp 4 Thỏ thầy nhảy. Hình của từ đứng sát tay đang nhảy, không đứng chỗ cũ.
     action = pose_for(lesson, beat)
     pop = 1.0
     if beat == 3:
         pop = min(1.22, 0.72 + phase * 0.02)
     icon_x = 760
     icon_y = 852 - abs(int(math.sin(phase / 2) * 28))
-    if action == "eat":
+    if action == "hop":
+        # Hình đi theo tay khi Thỏ thầy nhảy lên, không nằm lại dưới chân.
+        icon_x = 620 + walk
+        icon_y = SHORT_RABBIT_Y + _hop_lift(phase, SHORT_RABBIT_SCALE) + int(_hand_mid_y("hop", phase) * SHORT_RABBIT_SCALE)
+    elif action == "eat":
         icon_x = 500 + walk
         icon_y = 882
     elif action == "hold":
@@ -2454,9 +2474,18 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
         }[lesson["slug"]]
         icon_x = 400 + walk + half
         icon_y = 852
-    elif action in {"wave", "goodbye", "cheer", "look"}:
+    elif action == "cheer":
+        # Nhịp cổ vũ giơ hai tay lên. Hình đứng ngang bàn tay phải, không nằm dưới ngực.
+        icon_x = 640 + walk
+        icon_y = SHORT_RABBIT_Y + int(_hand_mid_y("cheer", phase) * SHORT_RABBIT_SCALE)
+    elif action in {"wave", "goodbye", "look"}:
         icon_x = 640 + walk
         icon_y = 860
+        # Tay chào nhấc lên theo nhịp. Hình đi theo tay, không đứng yên bên dưới.
+        if action == "goodbye":
+            icon_y += int((0, -28, -48, -20, 0, -24)[phase % 6] * SHORT_RABBIT_SCALE)
+        elif action == "wave":
+            icon_y += int((0, -22, -40, -22, 0, -14)[phase % 6] * SHORT_RABBIT_SCALE)
     elif beat == 5:
         icon_x = 620 + walk
         icon_y = 872
@@ -2467,20 +2496,165 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
         if action == "point":
             icon_y = 890
             draw_y = icon_y + int((1.18 - pop) * 30)
+        hand_top, hand_bot, hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
         trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-        hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
-        if trial:
-            icon_x += (hand_right + 8) - trial[0]
+        # Hình phải chồng lên tầm tay. Hình thấp hơn tay thì kéo lên, nhưng không chui vào hàng chữ.
+        if trial and hand_top is not None and (trial[3] < hand_top + 12 or trial[1] > hand_bot - 12):
+            draw_y += hand_mid - (trial[1] + trial[3]) // 2
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-            # Hình cao như cánh diều không được chui xuống thẻ chữ.
-            if trial and trial[3] > 1074:
-                draw_y -= trial[3] - 1074
+            if trial and trial[1] < 608:
+                draw_y += 608 - trial[1]
+        hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
+        left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
+        if left is None:
+            trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            left = trial[0] if trial else None
+        if left is not None:
+            icon_x += (hand_right + 8) - left
+        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        # Hình cao như cánh diều không được chui xuống thẻ chữ.
+        if trial and trial[3] > 1074:
+            draw_y -= trial[3] - 1074
+            left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
+            if left is None:
+                trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+                left = trial[0] if trial else None
+            if left is not None:
+                icon_x += (hand_right + 8) - left
     return icon_x, draw_y, scale
+
+
+def _resnap_short_icon(
+    lesson: dict,
+    beat: int,
+    phase: int,
+    icon_x: int,
+    draw_y: int,
+    scale: float,
+) -> tuple[int, int]:
+    """Kéo hình về sát tay sau khi hạ hình để chữ không đè lên hình."""
+    action = pose_for(lesson, beat)
+    hand = _reach_hand(action, lesson["slug"], phase)
+    if hand is None:
+        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        if trial and trial[3] > 1074:
+            draw_y -= trial[3] - 1074
+        return icon_x, draw_y
+    walk = int(math.sin(phase / 3) * 28)
+    hand_top, hand_bot, _hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
+    hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
+    left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
+    if left is None:
+        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        left = trial[0] if trial else None
+    if left is not None:
+        icon_x += (hand_right + 8) - left
+    trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+    if trial and trial[3] > 1074:
+        draw_y -= trial[3] - 1074
+        left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
+        if left is None:
+            trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            left = trial[0] if trial else None
+        if left is not None:
+            icon_x += (hand_right + 8) - left
+    return icon_x, draw_y
+
+
+def settle_short_picture(lesson: dict, beat: int, phase: int) -> tuple[int, int, float, int]:
+    """Giữ hình cạnh tay, và giữ chữ bay phía trên hình, dưới tên kênh."""
+    icon_x, draw_y, scale = place_short_icon(lesson, beat, phase)
+    # Nhịp hóa hình: chữ bay vào hình. Không tách chữ khỏi hình lúc đó.
+    if beat == 3 and phase >= 8:
+        return icon_x, draw_y, scale, 0
+    hopping = pose_for(lesson, beat) == "hop"
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    letters = _letter_row(probe, lesson["word"], phase, beat, hopping=hopping)
+    bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+    if not letters or not bounds:
+        return icon_x, draw_y, scale, 0
+    letter_top = min(box[1] for box in letters)
+    letter_bot = max(box[3] for box in letters)
+    need = letter_bot + 12 - bounds[1]
+    if need <= 0:
+        return icon_x, draw_y, scale, 0
+    # Chữ không được chui vào tên kênh. Phần còn thiếu thì hạ hình, tay vẫn sát hình.
+    lift = min(need, max(0, letter_top - 340))
+    remain = need - lift
+    if remain:
+        draw_y += remain
+        icon_x, draw_y = _resnap_short_icon(lesson, beat, phase, icon_x, draw_y, scale)
+        bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        if bounds and letter_bot - lift + 12 > bounds[1]:
+            draw_y += letter_bot - lift + 12 - bounds[1]
+            icon_x, draw_y = _resnap_short_icon(lesson, beat, phase, icon_x, draw_y, scale)
+    return icon_x, draw_y, scale, lift
+
+
+def _hand_band(action: str, phase: int, cy: int, scale: float) -> tuple[int | None, int | None, int | None]:
+    mid = _hand_mid_y(action, phase)
+    if mid is None:
+        return None, None, None
+    lift = _hop_lift(phase, scale) if action == "hop" else 0
+    half = 26 if action == "cheer" else 22
+    return (
+        cy + lift + int((mid - half) * scale),
+        cy + lift + int((mid + half) * scale),
+        cy + lift + int(mid * scale),
+    )
+
+
+def _short_icon_left(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y0: int | None,
+    y1: int | None,
+) -> int | None:
+    """Mép trái của hình trong tầm tay, để ngón tay phía trên không kéo hình ra xa."""
+    if y0 is None or y1 is None:
+        return None
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    top, bot = max(0, y0), min(1920, y1)
+    if bot <= top:
+        return None
+    band = ImageChops.difference(probe, Image.new("RGB", probe.size, lesson["color"])).crop((0, top, 1080, bot))
+    box = band.getbbox()
+    return None if not box else box[0]
+
+
+def _hand_mid_y(action: str, phase: int) -> int | None:
+    """Tâm dọc của bàn tay đang diễn, theo đơn vị trước khi phóng to."""
+    if action == "wave":
+        return 57 + (0, -22, -40, -22, 0, -14)[phase % 6]
+    if action == "goodbye":
+        return 51 + (0, -28, -48, -20, 0, -24)[phase % 6]
+    if action == "cheer":
+        return (0, -22, -46, -22)[phase % 4]
+    if action == "look":
+        return 70 - int(math.sin(phase / 3) * 8)
+    if action == "clap":
+        bounce = 4 if phase % 4 < 2 else 16
+        return 67 - bounce
+    if action == "hop":
+        return 76 - int(math.sin(phase / 2) * 12)
+    if action == "point":
+        return 65
+    return None
+
+
+def _hop_lift(phase: int, scale: float) -> int:
+    """Thỏ thầy nhảy lên bao nhiêu điểm ảnh."""
+    return -int((0, 22, 44, 56, 36, 10)[phase % 6] * scale)
 
 
 def _reach_hand(action: str, slug: str, phase: int) -> int | None:
     """Mép phải của bàn tay đang diễn, theo đơn vị trước khi phóng to."""
-    if action == "point" and slug not in NUMBER_SLUGS:
+    if action == "point":
+        # Nhóm táo của số cũng phải sát tay chỉ, kể cả Six đến Ten.
         return 96 + (10 if phase % 4 < 2 else 0)
     if action == "wave":
         return 86
@@ -2491,24 +2665,58 @@ def _reach_hand(action: str, slug: str, phase: int) -> int | None:
     if action == "look":
         return 86
     if action == "clap":
-        # Tay vỗ nằm trước ngực. Hình đôi tay đứng cạnh má, không che mặt.
-        return 78
+        # Tay phải đưa sang sát hình đôi tay, không che mặt.
+        return 94
+    if action == "hop":
+        # Bạn nhỏ đang nhảy đứng cạnh tay Thỏ thầy, không che mặt.
+        return 82
     return None
 
 
-def short_point_gap(lesson: dict, phase: int = 4) -> int | None:
+def short_point_gap(lesson: dict, phase: int = 4, beat: int = 1) -> int | None:
     """Khoảng từ bàn tay đang diễn tới mép hình. None nếu bài không cần tay chạm hình."""
-    action = pose_for(lesson, 1)
+    action = pose_for(lesson, beat)
     hand = _reach_hand(action, lesson["slug"], phase)
     if hand is None:
         return None
     walk = int(math.sin(phase / 3) * 28)
-    icon_x, draw_y, scale = place_short_icon(lesson, 1, phase)
+    icon_x, draw_y, scale, _letter_lift = settle_short_picture(lesson, beat, phase)
     trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
     if not trial:
         return None
     hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
-    return trial[0] - hand_right
+    hand_top, hand_bot, hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
+    left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
+    if left is None:
+        # Hình chưa nằm ngang tầm tay.
+        if hand_mid is not None and hand_mid < trial[1]:
+            return trial[1] - hand_mid
+        if hand_mid is not None and hand_mid > trial[3]:
+            return hand_mid - trial[3]
+        return trial[0] - hand_right
+    return left - hand_right
+
+
+def _long_icon_left(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y0: int | None,
+    y1: int | None,
+) -> int | None:
+    """Mép trái của hình ôn trong tầm tay đang diễn."""
+    if y0 is None or y1 is None:
+        return None
+    probe = Image.new("RGB", (1280, 720), CREAM)
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    top, bot = max(0, y0), min(720, y1)
+    if bot <= top:
+        return None
+    band = ImageChops.difference(probe, Image.new("RGB", probe.size, CREAM)).crop((0, top, 1280, bot))
+    box = band.getbbox()
+    return None if not box else box[0]
 
 
 def _icon_bounds(
@@ -2561,7 +2769,7 @@ def long_frame(
     icon_y = 530 - abs(int(math.sin(phase / 2) * 12))
     icon_scale = 0.82
     text_x = 520
-    near_hand = pose in {"hold", "eat", "point", "wave", "goodbye", "cheer", "look"}
+    near_hand = pose in {"hold", "eat", "point", "wave", "goodbye", "cheer", "look", "hop", "clap"}
     if pose == "hold":
         icon_x = 430 + walk
         icon_y = 468
@@ -2592,16 +2800,47 @@ def long_frame(
         icon_x = 460 + walk
         icon_y = 455
     elif pose in {"wave", "goodbye", "cheer", "look"}:
-        # Hình chào và hình nhắc lại đứng gần tay đang diễn, không nằm xa mép phải.
+        # Hình chào và hình cổ vũ đứng ngang bàn tay đang diễn, không nằm dưới ngực.
         icon_x = 560 + walk
-        icon_y = 500
+        icon_y = 390 + int(_hand_mid_y(pose, phase) * 1.2)
+    elif pose == "hop":
+        # Hình đi theo tay khi Thỏ thầy nhảy lên, không nằm lại dưới chân.
+        icon_x = 520 + walk
+        icon_y = 390 + _hop_lift(phase, 1.2) + int(_hand_mid_y("hop", phase) * 1.2)
+    elif pose == "clap":
+        icon_x = 500 + walk
+        icon_y = 390 + int(_hand_mid_y("clap", phase) * 1.2)
+    reach = None
     if pose == "point":
-        # Lấy mép hình ngang tầm tay chỉ, không lấy tai hay cuống nằm cao hoặc thấp hơn.
-        trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale, 430, 520)
+        reach = 96 + (10 if phase % 4 < 2 else 0)
+    elif pose == "wave":
+        reach = 86
+    elif pose == "goodbye":
+        reach = 92
+    elif pose == "cheer":
+        reach = 96
+    elif pose == "look":
+        reach = 86
+    elif pose == "hop":
+        reach = 82
+    elif pose == "clap":
+        # Tay phải đưa sang sát hình đôi tay, không che mặt.
+        reach = 94
+    if reach is not None:
+        # Hình ôn nằm sát tay đang diễn. Điểm chỉ lấy mép ngang tầm tay.
+        if pose == "point":
+            trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale, 430, 520)
+        else:
+            trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale)
         if trial:
-            reach = 10 if phase % 4 < 2 else 0
-            hand_right = (230 + walk) + int((96 + reach) * 1.2)
-            icon_x += (hand_right + 2) - trial[0]
+            hand_right = (230 + walk) + int(reach * 1.2)
+            left = trial[0]
+            if pose != "point":
+                hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, 390, 1.2)
+                band_left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
+                if band_left is not None:
+                    left = band_left
+            icon_x += (hand_right + 2) - left
     icon(draw, lesson, icon_x, icon_y, phase, icon_scale)
     if pose == "hold":
         _hold_hands(draw, icon_x, icon_y, phase, icon_scale)
