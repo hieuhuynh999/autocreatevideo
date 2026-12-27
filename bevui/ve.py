@@ -2275,7 +2275,7 @@ def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[li
     # Từ dài xếp hai hàng bên phải Thỏ thầy, để chữ không đè tai và không đè mặt trời.
     if len(letters) >= 7:
         split = (len(letters) + 1) // 2
-        rows = ((letters[:split], 0, 430), (letters[split:], split, 545))
+        rows = ((letters[:split], 0, 430), (letters[split:], split, 518))
         left_limit = 300
     else:
         rows = ((letters, 0, 500),)
@@ -2301,10 +2301,10 @@ def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[li
         for index, char in enumerate(row_letters):
             letter_index = index_base + index
             base_x = start + index * (bubble + gap) + bubble // 2
-            hop = int(math.sin((phase + letter_index * 1.4) / 1.35) * 42)
+            hop = int(math.sin((phase + letter_index * 1.4) / 1.35) * 20)
             fly = 0
             if beat == 1:
-                fly = max(0, 42 - max(0, phase - letter_index) * 8)
+                fly = max(0, 20 - max(0, phase - letter_index) * 4)
             x = base_x
             y = base_y + hop - fly
             size = max(48, bubble - 36)
@@ -2340,6 +2340,30 @@ def _confetti(draw: ImageDraw.ImageDraw, phase: int) -> None:
         draw.ellipse((x, y, x + 16, y + 16), fill=color)
 
 
+# Thỏ thầy đứng thấp hơn hàng chữ, để chữ nhảy trong hai giây đầu không đè lên tai.
+SHORT_RABBIT_Y = 812
+SHORT_RABBIT_SCALE = 1.72
+
+
+def short_ears(phase: int) -> list[tuple[int, int, int, int]]:
+    """Khung hai tai Thỏ thầy trên Short, dùng để chữ không đè lên mặt."""
+    walk = int(math.sin(phase / 3) * 28)
+    cx = 230 + walk
+    scale = SHORT_RABBIT_SCALE
+    tilt = int(math.sin(phase / 2.4) * 7)
+    boxes = []
+    for x0, y0, x1, y1 in ((-40, -112 + tilt, -8, -28), (8, -112 - tilt, 40, -28)):
+        boxes.append(
+            (
+                cx + int(x0 * scale),
+                SHORT_RABBIT_Y + int(y0 * scale),
+                cx + int(x1 * scale),
+                SHORT_RABBIT_Y + int(y1 * scale),
+            )
+        )
+    return boxes
+
+
 def short_frame(
     lesson: dict,
     line: str,
@@ -2356,7 +2380,7 @@ def short_frame(
     _confetti(draw, phase)
     pose = pose_for(lesson, beat)
     walk = int(math.sin(phase / 3) * 28)
-    rabbit(draw, 230 + walk, 760, 1.72, pose, phase, talking=True)
+    rabbit(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, pose, phase, talking=True)
     letter_boxes = _letter_row(image, lesson["word"], phase, beat)
     draw = ImageDraw.Draw(image)
     action = pose_for(lesson, beat)
@@ -2364,13 +2388,13 @@ def short_frame(
     if beat == 3:
         pop = min(1.22, 0.72 + phase * 0.02)
     icon_x = 760
-    icon_y = 800 - abs(int(math.sin(phase / 2) * 28))
+    icon_y = 852 - abs(int(math.sin(phase / 2) * 28))
     if action == "eat":
         icon_x = 500 + walk
-        icon_y = 830
+        icon_y = 882
     elif action == "hold":
         icon_x = 548 + walk
-        icon_y = 848
+        icon_y = 900
     elif action == "point" and lesson["slug"] in {
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
     }:
@@ -2388,14 +2412,18 @@ def short_frame(
             "ten": 250,
         }[lesson["slug"]]
         icon_x = 400 + walk + half
-        icon_y = 800
+        icon_y = 852
+    elif action in {"wave", "goodbye", "cheer", "look"}:
+        # Hình chào đứng gần tay đang vẫy, để hai giây đầu thấy đúng động tác.
+        icon_x = 640 + walk
+        icon_y = 860
     elif beat == 5:
         icon_x = 620 + walk
-        icon_y = 820
+        icon_y = 872
     scale = 1.35 * max(0.35, pop)
     icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
     if action == "eat":
-        _eat_hand(draw, 230 + walk, 760, 1.72, phase, icon_x - int(78 * scale))
+        _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
     elif action == "hold":
         _hold_hands(draw, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
     if beat == 3 and phase >= 16:
