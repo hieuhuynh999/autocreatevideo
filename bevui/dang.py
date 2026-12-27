@@ -253,6 +253,23 @@ def video_link(page) -> str:
     return ""
 
 
+def set_thumbnail(page, link: str, image: Path) -> None:
+    video_id = video_id_of(link)
+    if not video_id:
+        raise RuntimeError("Thiếu mã video để gắn ảnh thu nhỏ.")
+    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2000)
+    chooser = page.locator("input[type=file][accept*='image']")
+    if chooser.count() == 0:
+        raise RuntimeError("Studio không mở ô tải ảnh thu nhỏ.")
+    chooser.first.set_input_files(str(image))
+    page.wait_for_timeout(1500)
+    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
+    if save.count() and save.first.is_enabled():
+        save.first.click()
+        page.wait_for_timeout(2500)
+
+
 def video_id_of(link: str) -> str:
     found = re.search(r"([A-Za-z0-9_-]{11})$", link.rstrip("/").split("v=")[-1])
     return found.group(1) if found else ""
@@ -317,9 +334,12 @@ def _playlist_is_checked(page, title: str) -> bool:
     return bool(box.count()) and box.get_attribute("aria-checked") == "true"
 
 
-def add_to_playlist(page, link: str, word: str) -> str:
-    """Gắn Short mới vào playlist đúng chủ đề. Chỉ báo xong khi mở lại vẫn thấy đã chọn."""
-    title = PLAYLIST_FOR.get(word)
+LONG_PLAYLIST = "Ôn tuần | Bé Vui English"
+
+
+def add_to_playlist(page, link: str, word: str, title: str = "") -> str:
+    """Gắn video vào playlist. Chỉ báo xong khi mở lại vẫn thấy đã chọn."""
+    title = title or PLAYLIST_FOR.get(word, "")
     video_id = video_id_of(link)
     if not title or not video_id:
         return ""
@@ -506,6 +526,19 @@ def publish(day: str) -> tuple[bool, str]:
                 lines.append("Video dài: đã gắn thẻ, tiếng Anh và danh mục Giáo dục")
             except Exception as exc:
                 lines.append(f"Video dài: chưa gắn thẻ ({exc.__class__.__name__})")
+            thumb = folder / "thumbnail-dai.png"
+            if thumb.exists():
+                try:
+                    set_thumbnail(page, link, thumb)
+                    lines.append("Video dài: đã gắn ảnh thu nhỏ Ôn cả tuần")
+                except Exception as exc:
+                    lines.append(f"Video dài: chưa gắn ảnh thu nhỏ ({exc.__class__.__name__})")
+            try:
+                playlist = add_to_playlist(page, link, "dai-tuan", LONG_PLAYLIST)
+                if playlist:
+                    lines.append(f"Video dài: đã vào playlist {playlist}")
+            except Exception as exc:
+                lines.append(f"Video dài: chưa gắn playlist ({exc.__class__.__name__})")
     except Exception as exc:
         lines.append(f"Chưa đăng xong: {exc}")
         return False, "\n".join(lines)

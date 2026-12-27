@@ -36,6 +36,40 @@ def render_clip(work: Path, name: str, lesson: dict, line: str, pose: str, speec
     return boxes
 
 
+def write_thumbnail(path: Path, words: list[str]) -> None:
+    """Ảnh thu nhỏ video dài: chữ Ôn cả tuần, Thỏ thầy và ba từ của tuần."""
+    from PIL import Image, ImageDraw
+
+    width, height = 1280, 720
+    image = Image.new("RGB", (width, height), (255, 236, 170))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((28, 28, width - 28, height - 28), radius=36, fill=(255, 250, 242))
+    ve._center(draw, "Bé Vui English", 48, ve.font(40), ve.BLUE, width)
+    ve._center(draw, "Ôn cả tuần", 100, ve.font(88), ve.INK, width)
+    ve.rabbit(draw, 230, 455, 1.55, "wave", 10)
+    shown = []
+    for word in (words[0], words[len(words) // 2], words[-1]):
+        if word not in shown:
+            shown.append(word)
+    x = 455
+    for word in shown:
+        face = ve.font(52)
+        box = draw.textbbox((0, 0), word, font=face)
+        text_w = box[2] - box[0]
+        draw.rounded_rectangle((x, 330, x + text_w + 44, 424), radius=24, fill=(255, 228, 196))
+        draw.text((x + 22, 346), word, font=face, fill=ve.INK)
+        x += text_w + 62
+    ve._center(
+        draw,
+        f"{len(words)} từ để bé nhắc lại cùng Thỏ thầy",
+        640,
+        ve.font(28, bold=False),
+        (90, 80, 96),
+        width,
+    )
+    image.save(path)
+
+
 def build(day: str) -> Path:
     when = datetime.strptime(day, "%Y-%m-%d").date()
     folder = OUT / day
@@ -74,8 +108,10 @@ def build(day: str) -> Path:
         dung.concat(clips, raw)
         rounds += 1
     dung.loudnorm(raw, final)
-    words = ", ".join(lesson["word"] for lesson in lessons)
-    title = f"Bé ôn tiếng Anh cả tuần với Thỏ thầy | Bé Vui English"[:100]
+    word_list = [lesson["word"] for lesson in lessons]
+    words = ", ".join(word_list)
+    title = f"Bé ôn tiếng Anh cả tuần: {word_list[0]} đến {word_list[-1]} | Bé Vui English"[:100]
+    write_thumbnail(folder / "thumbnail-dai.png", word_list)
     description = (
         f"English words: {words}.\n"
         "Bé ôn lại các từ tiếng Anh đã học trong tuần.\n\n"
