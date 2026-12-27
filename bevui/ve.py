@@ -2251,8 +2251,18 @@ LETTER_COLORS = (
 )
 
 
-def _paste_letter(image: Image.Image, char: str, cx: int, cy: int, size: int, color, angle: float) -> list[int]:
-    bubble = max(78, size + 28)
+def _paste_letter(
+    image: Image.Image,
+    char: str,
+    cx: int,
+    cy: int,
+    size: int,
+    color,
+    angle: float,
+    bubble: int,
+) -> list[int]:
+    """Vẽ đúng đường kính bong bóng đã xếp hàng, để chữ không phình ra đè lên nhau."""
+    bubble = max(56, bubble)
     layer = Image.new("RGBA", (bubble + 24, bubble + 24), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     draw.ellipse((8, 10, bubble + 8, bubble + 12), fill=(255, 255, 255, 235), outline=color + (255,), width=6)
@@ -2265,6 +2275,97 @@ def _paste_letter(image: Image.Image, char: str, cx: int, cy: int, size: int, co
     y = int(cy - rotated.height / 2)
     image.paste(rotated, (x, y), rotated)
     return [x, y, x + rotated.width, y + rotated.height]
+
+
+def _fit_letter_bubble(count: int, span: int, prefer: int, floor: int = 72) -> tuple[int, int]:
+    """Thu bong bóng cho vừa hàng, nhưng vẫn giữ khe giữa hai chữ."""
+    bubble = prefer
+    gap = 10 if count <= 6 else 6
+    while count * bubble + max(0, count - 1) * gap > span and bubble > floor:
+        bubble -= 2
+        if bubble < 88:
+            gap = max(6, gap - 1)
+    return bubble, gap
+
+
+def _letter_layout(
+    word: str,
+    phase: int,
+    beat: int,
+    hopping: bool = False,
+    lift: int = 0,
+) -> list[dict]:
+    """Chỗ đứng của từng chữ. Hàng chữ phải đọc được, không đè lên mặt trời."""
+    letters = [char for char in word if char != " "]
+    left_limit = 78
+    if hopping:
+        left_limit = 368
+    right_limit = 724
+    span = right_limit - left_limit
+    prefer = 108 if len(letters) <= 4 else 96 if len(letters) <= 6 else 80
+    bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer)
+    one_row = len(letters) < 7 and len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
+    if one_row:
+        rows = ((letters, 0, 500),)
+    else:
+        split = (len(letters) + 1) // 2
+        longest = max(split, len(letters) - split)
+        # Hai hàng có thể xuống gần tai. Chữ phải đứng bên phải tai Thỏ thầy.
+        if not hopping:
+            left_limit = max(left_limit, 336)
+            span = right_limit - left_limit
+        # Hai hàng phải nằm dưới tên kênh và trên tai Thỏ thầy.
+        prefer = 76
+        bubble, gap = _fit_letter_bubble(longest, span, prefer, floor=64)
+        step = bubble + 60
+        second = 534
+        first = second - step
+        if first < 400:
+            first = 400
+            second = first + step
+        rows = ((letters[:split], 0, first), (letters[split:], split, second))
+    spots = []
+    morph = beat == 3
+    for row_letters, index_base, base_y in rows:
+        count = max(1, len(row_letters))
+        total = count * bubble + (count - 1) * gap
+        start = (1080 - total) // 2
+        if start + total > right_limit:
+            start = right_limit - total
+        start = max(left_limit, start)
+        for index, char in enumerate(row_letters):
+            letter_index = index_base + index
+            base_x = start + index * (bubble + gap) + bubble // 2
+            hop = int(math.sin((phase + letter_index * 1.4) / 1.35) * 20)
+            fly = 0
+            if beat == 1:
+                fly = max(0, 20 - max(0, phase - letter_index) * 4)
+            x = base_x
+            y = base_y + hop - fly - lift
+            size = max(48, bubble - 36)
+            angle = math.sin((phase + letter_index) / 2.2) * 14
+            drawn = bubble
+            if morph and phase >= 8:
+                pull = min(1.0, (phase - 7) / 8)
+                x = int(base_x + (700 - base_x) * pull)
+                y = int(y + (790 - y) * pull)
+                size = max(28, int(size * (1 - pull * 0.72)))
+                drawn = max(56, int(bubble * (1 - pull * 0.45)))
+                angle = angle + pull * 40
+            if morph and phase >= 16:
+                continue
+            spots.append(
+                {
+                    "char": char,
+                    "x": x,
+                    "y": y,
+                    "size": size,
+                    "bubble": drawn,
+                    "angle": angle,
+                    "index": letter_index,
+                }
+            )
+    return spots
 
 
 def _letter_row(
@@ -2280,61 +2381,38 @@ def _letter_row(
     Mặt trời nằm bên phải, từ x=790. Hàng chữ phải kết thúc trước mép đó
     để chữ cái cuối không đè lên mặt trời.
     """
-    letters = [char for char in word if char != " "]
-    # Từ dài xếp hai hàng bên phải Thỏ thầy, để chữ không đè tai và không đè mặt trời.
-    if len(letters) >= 7:
-        split = (len(letters) + 1) // 2
-        rows = ((letters[:split], 0, 430), (letters[split:], split, 518))
-        left_limit = 300
-    else:
-        rows = ((letters, 0, 500),)
-        left_limit = 78
-    # Thỏ thầy nhảy lên thì tai lên theo. Chữ đứng bên phải tai, không đè lên tai.
-    if hopping:
-        left_limit = max(left_limit, 368)
-    right_limit = 724
-    pad = 64
     boxes = []
-    morph = beat == 3
-    # Nhịp nhảy giữ chữ bên phải tai. Từ 6 chữ phải thu nhỏ thêm để khung xoay vẫn nằm trước mặt trời.
-    hop_six = hopping and len(letters) == 6
-    bubble_floor = 56 if hop_six else 64
-    for row_letters, index_base, base_y in rows:
-        count = max(1, len(row_letters))
-        bubble = 108 if count <= 4 else 96 if count <= 6 else 80
-        gap = 10 if count <= 6 else 6
-        span = right_limit - left_limit
-        while count * bubble + (count - 1) * gap + pad > span and bubble > bubble_floor:
-            bubble -= 2
-            if bubble < 88:
-                gap = max(4, gap - 1)
-        total = count * bubble + (count - 1) * gap
-        start = (1080 - total) // 2
-        if start + total + pad // 2 > right_limit:
-            start = right_limit - total - pad // 2
-        start = max(left_limit, start)
-        for index, char in enumerate(row_letters):
-            letter_index = index_base + index
-            base_x = start + index * (bubble + gap) + bubble // 2
-            hop = int(math.sin((phase + letter_index * 1.4) / 1.35) * 20)
-            fly = 0
-            if beat == 1:
-                fly = max(0, 20 - max(0, phase - letter_index) * 4)
-            x = base_x
-            y = base_y + hop - fly - lift
-            size = max(48, bubble - 36)
-            angle = math.sin((phase + letter_index) / 2.2) * 14
-            if morph and phase >= 8:
-                pull = min(1.0, (phase - 7) / 8)
-                x = int(base_x + (700 - base_x) * pull)
-                y = int(y + (790 - y) * pull)
-                size = max(28, int(size * (1 - pull * 0.72)))
-                angle = angle + pull * 40
-            if morph and phase >= 16:
-                continue
-            color = LETTER_COLORS[letter_index % len(LETTER_COLORS)]
-            boxes.append(_paste_letter(image, char, x, y, size, color, angle))
+    for spot in _letter_layout(word, phase, beat, hopping=hopping, lift=lift):
+        color = LETTER_COLORS[spot["index"] % len(LETTER_COLORS)]
+        boxes.append(
+            _paste_letter(
+                image,
+                spot["char"],
+                spot["x"],
+                spot["y"],
+                spot["size"],
+                color,
+                spot["angle"],
+                spot["bubble"],
+            )
+        )
     return boxes
+
+
+def letters_overlap(lesson: dict, beat: int, phase: int, lift: int = 0) -> bool:
+    """Chữ bay đè lên nhau thì bé không đọc được từ."""
+    if beat == 3 and phase >= 8:
+        return False
+    hopping = pose_for(lesson, beat) == "hop"
+    spots = _letter_layout(lesson["word"], phase, beat, hopping=hopping, lift=lift)
+    for index, left in enumerate(spots):
+        for right in spots[index + 1 :]:
+            dx = left["x"] - right["x"]
+            dy = left["y"] - right["y"]
+            need = (left["bubble"] + right["bubble"]) / 2 + 6
+            if dx * dx + dy * dy < need * need:
+                return True
+    return False
 
 
 def _spark(draw: ImageDraw.ImageDraw, cx: int, cy: int, phase: int) -> None:
@@ -2753,6 +2831,20 @@ def _text_hits(bounds: tuple[int, int, int, int] | None, x: int, y: int, w: int,
     )
 
 
+def _long_apple_bounds(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
+    """Khung quả táo của số, bỏ chữ số phía trên để tay chỉ vào đúng quả."""
+    if lesson["slug"] not in NUMBER_SLUGS:
+        return _icon_bounds(lesson, cx, cy, phase, scale)
+    top = max(0, cy - int(36 * scale))
+    return _icon_bounds(lesson, cx, cy, phase, scale, top, 720)
+
+
 def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]:
     """Chỗ đặt hình ôn tuần, sát tay đang diễn."""
     walk = int(math.sin(phase / 3) * 10)
@@ -2816,6 +2908,26 @@ def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]
                 if band_left is not None:
                     left = band_left
             icon_x += (hand_right + 2) - left
+    if pose == "point" and lesson["slug"] in NUMBER_SLUGS:
+        # Quả táo phải nằm ngang ngón tay. Chữ số phía trên không được tính là chỗ tay chỉ.
+        hand_top, hand_bot, hand_mid = _hand_band("point", phase, 390, 1.2)
+        apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
+        if apples and hand_mid is not None:
+            apple_mid = (apples[1] + apples[3]) // 2
+            if abs(apple_mid - hand_mid) > 16 or apples[1] > hand_bot - 8:
+                icon_y += hand_mid - apple_mid
+                apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
+                if apples and apples[3] > 660:
+                    icon_y -= apples[3] - 660
+                    apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
+                if apples and hand_top is not None and hand_bot is not None:
+                    reach = _reach_hand("point", lesson["slug"], phase)
+                    if reach is not None:
+                        hand_right = (230 + walk) + int(reach * 1.2)
+                        left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
+                        if left is None:
+                            left = apples[0]
+                        icon_x += (hand_right + 2) - left
     return icon_x, icon_y, icon_scale
 
 
@@ -2837,9 +2949,19 @@ def long_point_gap(lesson: dict, pose: str, phase: int = 0) -> int | None:
         for x in range(max(0, cx - 10), min(1280, cx + 240)):
             if rabbit_px[x, y] != CREAM:
                 hand_right = x if hand_right is None else max(hand_right, x)
+    counting = lesson["slug"] in NUMBER_SLUGS and pose == "point"
+    bounds = _long_apple_bounds(lesson, icon_x, icon_y, phase, scale) if counting else None
+    if counting and bounds and hand_mid is not None:
+        # Ngón tay phải chạm thân quả, không chỉ chạm chữ số phía trên.
+        if hand_mid < bounds[1]:
+            return bounds[1] - hand_mid
+        if hand_mid > bounds[3]:
+            return hand_mid - bounds[3]
     left = _long_icon_left(lesson, icon_x, icon_y, phase, scale, hand_top, hand_bot)
+    if counting and bounds:
+        left = bounds[0] if left is None else max(left, bounds[0])
     if hand_right is None or left is None:
-        bounds = _icon_bounds(lesson, icon_x, icon_y, phase, scale)
+        bounds = bounds or _icon_bounds(lesson, icon_x, icon_y, phase, scale)
         if hand_mid is not None and bounds and hand_mid < bounds[1]:
             return bounds[1] - hand_mid
         if hand_mid is not None and bounds and hand_mid > bounds[3]:

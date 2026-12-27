@@ -156,6 +156,8 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: chữ đè lên tai Thỏ thầy trong hai giây đầu")
     if lesson and _letters_cover_picture(lesson):
         errors.append(f"{name}: chữ bay đè lên hình của từ")
+    if lesson and _letters_overlap(lesson):
+        errors.append(f"{name}: chữ bay đè lên nhau, bé không đọc được từ")
     if lesson:
         gaps = []
         for beat in (1, 4, 7):
@@ -208,6 +210,15 @@ def _letters_cover_ears(lesson: dict) -> bool:
             letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
             ears = ve.short_ears(phase, hopping=hopping)
             if any(_overlaps(letter, ear) for letter in letters for ear in ears):
+                return True
+    return False
+
+
+def _letters_overlap(lesson: dict) -> bool:
+    """Chữ bay phải tách nhau để phụ huynh và bé đọc được từ."""
+    for beat in (1, 2, 3, 4, 5, 6, 7):
+        for phase in range(ve.FRAMES):
+            if ve.letters_overlap(lesson, beat, phase):
                 return True
     return False
 
