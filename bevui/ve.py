@@ -2371,6 +2371,24 @@ def short_frame(
     elif action == "hold":
         icon_x = 548 + walk
         icon_y = 848
+    elif action == "point" and lesson["slug"] in {
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    }:
+        # Đưa nhóm táo sát tay chỉ, để bé thấy Thỏ thầy đang chỉ đúng số quả.
+        half = {
+            "one": 110,
+            "two": 155,
+            "three": 230,
+            "four": 215,
+            "five": 270,
+            "six": 250,
+            "seven": 230,
+            "eight": 230,
+            "nine": 250,
+            "ten": 250,
+        }[lesson["slug"]]
+        icon_x = 400 + walk + half
+        icon_y = 800
     elif beat == 5:
         icon_x = 620 + walk
         icon_y = 820
