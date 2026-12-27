@@ -153,7 +153,26 @@ def _short_errors(folder: Path, name: str) -> list[str]:
     lesson = _lesson_named(meta.get("word") or "")
     if lesson and _letters_cover_ears(lesson):
         errors.append(f"{name}: chữ đè lên tai Thỏ thầy trong hai giây đầu")
+    if lesson:
+        gap = ve.short_point_gap(lesson)
+        if gap is not None and not 0 <= gap <= 28:
+            errors.append(f"{name}: tay đang diễn chưa sát hình, cách {gap} px")
+    source = folder / name / "1-0.png"
+    if lesson and source.exists() and _opening_stale(lesson, source):
+        errors.append(f"{name}: khung đã dựng chưa khớp bản vẽ hiện tại")
     return errors
+
+
+def _opening_stale(lesson: dict, source: Path) -> bool:
+    """Khung mở đầu đã lưu phải khớp bản vẽ hiện tại, không giữ nhịp cũ."""
+    from PIL import Image, ImageChops, ImageStat
+
+    fresh, _boxes = ve.short_frame(lesson, lesson["word"], "Nhìn này", phase=0, beat=1)
+    saved = Image.open(source).convert("RGB")
+    if saved.size != fresh.size:
+        return True
+    diff = ImageChops.difference(saved, fresh.convert("RGB"))
+    return ImageStat.Stat(diff).mean[0] > 0.8
 
 
 def _lesson_named(word: str) -> dict | None:
