@@ -161,6 +161,20 @@ WORD_ACTION = {
     "arm": "look",
     "stand": "look",
     "door": "point",
+    "p": "point",
+    "q": "point",
+    "bear": "hold",
+    "turtle": "hold",
+    "bed": "point",
+    "window": "point",
+    "noodles": "eat",
+    "cheese": "eat",
+    "grass": "point",
+    "bee": "hold",
+    "open": "look",
+    "close": "look",
+    "car": "point",
+    "bus": "point",
 }
 
 
@@ -1064,7 +1078,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         for leg_x in (-96, -58, -8, 28):
             draw.rectangle(box(leg_x, 58, leg_x + 22, 112), fill=WHITE, outline=INK, width=3)
         draw.arc(box(-148, -8, -108, 42), 80, 280, fill=INK, width=4)
-    elif slug == "pig":
+    elif slug in {"pig", "p"}:
         wag = int(math.sin(phase / 1.5) * 8)
         draw.ellipse(box(-100, -28, 70, 78), fill=(255, 176, 186), outline=INK, width=5)
         draw.ellipse(box(36, -72, 124, 16), fill=(255, 176, 186), outline=INK, width=5)
@@ -1671,6 +1685,154 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.rounded_rectangle(box(-78, -128, 78, 128), radius=int(8 * s), fill=(168, 104, 52), outline=INK, width=6)
         draw.rounded_rectangle(box(-58, -108, 58, 108), radius=int(6 * s), fill=(196, 132, 72), outline=INK, width=3)
         draw.ellipse(box(28 + swing, -8, 52 + swing, 16), fill=(255, 206, 64), outline=INK, width=3)
+    elif slug == "q":
+        bob = int(math.sin(phase / 1.8) * 4)
+        # Vương miện có ba chóp và ngọc, để bé nhận ra queen.
+        draw.polygon(
+            [
+                (cx - int(108 * s), cy + int(48 * s) + int(bob * s)),
+                (cx - int(108 * s), cy - int(18 * s) + int(bob * s)),
+                (cx - int(62 * s), cy + int(8 * s) + int(bob * s)),
+                (cx, cy - int(78 * s) + int(bob * s)),
+                (cx + int(62 * s), cy + int(8 * s) + int(bob * s)),
+                (cx + int(108 * s), cy - int(18 * s) + int(bob * s)),
+                (cx + int(108 * s), cy + int(48 * s) + int(bob * s)),
+            ],
+            fill=(255, 206, 64),
+            outline=INK,
+        )
+        draw.rectangle(box(-108, 36 + bob, 108, 72 + bob), fill=(232, 168, 36), outline=INK, width=4)
+        draw.ellipse(box(-16, -28 + bob, 16, 4 + bob), fill=(220, 48, 72), outline=INK, width=3)
+        draw.ellipse(box(-92, -8 + bob, -64, 20 + bob), fill=(70, 130, 220), outline=INK, width=3)
+        draw.ellipse(box(64, -8 + bob, 92, 20 + bob), fill=(70, 130, 220), outline=INK, width=3)
+    elif slug == "bear":
+        blink = phase % 14 < 2
+        draw.ellipse(box(-108, -78, -48, -18), fill=(150, 96, 52), outline=INK, width=4)
+        draw.ellipse(box(48, -78, 108, -18), fill=(150, 96, 52), outline=INK, width=4)
+        draw.ellipse(box(-92, -58, 92, 108), fill=(176, 116, 64), outline=INK, width=5)
+        draw.ellipse(box(-48, 8, 48, 78), fill=(214, 168, 112))
+        if blink:
+            draw.arc(box(-42, -18, -10, 8), 200, 340, fill=INK, width=4)
+            draw.arc(box(10, -18, 42, 8), 200, 340, fill=INK, width=4)
+        else:
+            draw.ellipse(box(-40, -20, -12, 10), fill=INK)
+            draw.ellipse(box(12, -20, 40, 10), fill=INK)
+        draw.ellipse(box(-18, 16, 18, 44), fill=(70, 42, 32))
+        draw.arc(box(-22, 36, 22, 62), 20, 160, fill=INK, width=3)
+    elif slug == "turtle":
+        step = int(math.sin(phase / 1.8) * 6)
+        draw.ellipse(box(-108, -28, 78, 88), fill=(56, 140, 64), outline=INK, width=5)
+        draw.arc(box(-78, -8, 48, 68), 200, 340, fill=(36, 100, 48), width=4)
+        draw.ellipse(box(48, -18 + step, 118, 48 + step), fill=(120, 176, 72), outline=INK, width=4)
+        draw.ellipse(box(86, -4 + step, 102, 12 + step), fill=INK)
+        draw.ellipse(box(-128, 28, -78, 62), fill=(120, 176, 72), outline=INK, width=3)
+        draw.ellipse(box(-48, 68, 8, 102), fill=(120, 176, 72), outline=INK, width=3)
+        draw.ellipse(box(18, 62, 68, 96), fill=(120, 176, 72), outline=INK, width=3)
+    elif slug == "bed":
+        draw.rounded_rectangle(box(-128, -8, 128, 78), radius=int(16 * s), fill=(90, 140, 210), outline=INK, width=5)
+        draw.rounded_rectangle(box(-128, -48, -48, 28), radius=int(14 * s), fill=(255, 248, 230), outline=INK, width=4)
+        draw.rectangle(box(-118, 70, -96, 112), fill=(120, 78, 42), outline=INK, width=3)
+        draw.rectangle(box(96, 70, 118, 112), fill=(120, 78, 42), outline=INK, width=3)
+        draw.ellipse(box(-28, 8, 48, 52), fill=(120, 176, 230))
+    elif slug == "window":
+        draw.rounded_rectangle(box(-108, -118, 108, 108), radius=int(8 * s), fill=(168, 112, 62), outline=INK, width=6)
+        draw.rectangle(box(-86, -96, -8, -8), fill=(150, 210, 245), outline=INK, width=4)
+        draw.rectangle(box(8, -96, 86, -8), fill=(150, 210, 245), outline=INK, width=4)
+        draw.rectangle(box(-86, 8, -8, 86), fill=(150, 210, 245), outline=INK, width=4)
+        draw.rectangle(box(8, 8, 86, 86), fill=(150, 210, 245), outline=INK, width=4)
+    elif slug == "noodles":
+        steam = (phase * 4) % 16
+        draw.ellipse(box(-108, -18, 108, 96), fill=(232, 92, 64), outline=INK, width=5)
+        draw.ellipse(box(-82, -2, 82, 78), fill=(255, 236, 196))
+        for y, color in ((8, (255, 206, 72)), (24, (255, 184, 48)), (40, (255, 206, 72)), (56, (255, 184, 48))):
+            draw.arc(box(-68, y - 16, 68, y + 22), 200, 340, fill=color, width=7)
+        draw.arc(box(-48, -28 - steam, -8, 8 - steam), 200, 340, fill=(120, 140, 160), width=4)
+        draw.arc(box(8, -42 - steam, 48, -2 - steam), 200, 340, fill=(120, 140, 160), width=4)
+    elif slug == "cheese":
+        bob = int(math.sin(phase / 1.8) * 4)
+        draw.polygon(
+            [
+                (cx - int(108 * s), cy + int(48 * s) + int(bob * s)),
+                (cx - int(78 * s), cy - int(62 * s) + int(bob * s)),
+                (cx + int(108 * s), cy - int(18 * s) + int(bob * s)),
+                (cx + int(78 * s), cy + int(78 * s) + int(bob * s)),
+            ],
+            fill=(255, 206, 64),
+        )
+        draw.line((cx - int(108 * s), cy + int(48 * s) + int(bob * s), cx - int(78 * s), cy - int(62 * s) + int(bob * s)), fill=INK, width=5)
+        draw.line((cx - int(78 * s), cy - int(62 * s) + int(bob * s), cx + int(108 * s), cy - int(18 * s) + int(bob * s)), fill=INK, width=5)
+        draw.line((cx + int(108 * s), cy - int(18 * s) + int(bob * s), cx + int(78 * s), cy + int(78 * s) + int(bob * s)), fill=INK, width=5)
+        draw.line((cx + int(78 * s), cy + int(78 * s) + int(bob * s), cx - int(108 * s), cy + int(48 * s) + int(bob * s)), fill=INK, width=5)
+        draw.ellipse(box(-28, -8 + bob, 8, 28 + bob), fill=(232, 168, 36), outline=INK, width=2)
+        draw.ellipse(box(28, 8 + bob, 62, 42 + bob), fill=(232, 168, 36), outline=INK, width=2)
+        draw.ellipse(box(-8, 28 + bob, 22, 58 + bob), fill=(232, 168, 36), outline=INK, width=2)
+    elif slug == "grass":
+        sway = int(math.sin(phase / 1.6) * 8)
+        for x, h in ((-78, 108), (-38, 128), (4, 116), (46, 132), (82, 100)):
+            draw.polygon(
+                [
+                    (cx + int((x - 16) * s), cy + int(88 * s)),
+                    (cx + int((x + sway) * s), cy - int(h * s)),
+                    (cx + int((x + 18) * s), cy + int(88 * s)),
+                ],
+                fill=(56, 158, 64),
+                outline=INK,
+            )
+    elif slug == "bee":
+        flap = int(math.sin(phase / 1.3) * 10)
+        draw.ellipse(box(-78, -18 - flap, -8, 42 - flap), fill=(230, 240, 255), outline=INK, width=3)
+        draw.ellipse(box(8, -18 + flap, 78, 42 + flap), fill=(230, 240, 255), outline=INK, width=3)
+        draw.ellipse(box(-70, -28, 70, 62), fill=(255, 206, 48), outline=INK, width=5)
+        draw.rectangle(box(-48, 8, 48, 22), fill=(42, 36, 32))
+        draw.rectangle(box(-40, 32, 40, 46), fill=(42, 36, 32))
+        draw.ellipse(box(-36, -18, -12, 6), fill=INK)
+        draw.ellipse(box(12, -18, 36, 6), fill=INK)
+        draw.line((cx - int(18 * s), cy - int(28 * s), cx - int(36 * s), cy - int(68 * s)), fill=INK, width=3)
+        draw.line((cx + int(18 * s), cy - int(28 * s), cx + int(36 * s), cy - int(68 * s)), fill=INK, width=3)
+    elif slug == "open":
+        skin = (255, 214, 186)
+        draw.rounded_rectangle(box(-28, -128, 78, 108), radius=int(8 * s), fill=(168, 104, 52), outline=INK, width=5)
+        draw.polygon(
+            [
+                (cx - int(18 * s), cy - int(118 * s)),
+                (cx - int(108 * s), cy - int(78 * s)),
+                (cx - int(108 * s), cy + int(88 * s)),
+                (cx - int(18 * s), cy + int(98 * s)),
+            ],
+            fill=(196, 132, 72),
+            outline=INK,
+        )
+        draw.rounded_rectangle(box(18, -36, 62, 28), radius=int(10 * s), fill=skin, outline=INK, width=3)
+    elif slug == "close":
+        skin = (255, 214, 186)
+        draw.rounded_rectangle(box(-78, -128, 78, 118), radius=int(8 * s), fill=(120, 78, 48), outline=INK, width=6)
+        draw.rounded_rectangle(box(-58, -108, 58, 98), radius=int(6 * s), fill=(150, 98, 58), outline=INK, width=3)
+        draw.ellipse(box(22, -8, 46, 16), fill=(255, 206, 64), outline=INK, width=3)
+        draw.rounded_rectangle(box(48, -28, 108, 36), radius=int(12 * s), fill=skin, outline=INK, width=3)
+    elif slug == "car":
+        roll = int(math.sin(phase / 1.5) * 4)
+        draw.rounded_rectangle(box(-128, -8 + roll, 128, 62 + roll), radius=int(18 * s), fill=(220, 56, 64), outline=INK, width=5)
+        draw.polygon(
+            [
+                (cx - int(62 * s), cy - int(8 * s) + int(roll * s)),
+                (cx - int(28 * s), cy - int(68 * s) + int(roll * s)),
+                (cx + int(48 * s), cy - int(68 * s) + int(roll * s)),
+                (cx + int(78 * s), cy - int(8 * s) + int(roll * s)),
+            ],
+            fill=(255, 120, 120),
+            outline=INK,
+        )
+        draw.rectangle(box(-18, -58 + roll, 38, -16 + roll), fill=(170, 220, 245), outline=INK, width=3)
+        draw.ellipse(box(-92, 42 + roll, -42, 92 + roll), fill=(42, 42, 48), outline=INK, width=4)
+        draw.ellipse(box(48, 42 + roll, 98, 92 + roll), fill=(42, 42, 48), outline=INK, width=4)
+    elif slug == "bus":
+        roll = int(math.sin(phase / 1.5) * 4)
+        draw.rounded_rectangle(box(-138, -78 + roll, 138, 62 + roll), radius=int(16 * s), fill=(255, 196, 48), outline=INK, width=5)
+        for x in (-108, -48, 12, 72):
+            draw.rectangle(box(x, -58 + roll, x + 42, -8 + roll), fill=(170, 220, 245), outline=INK, width=3)
+        draw.rectangle(box(-128, 8 + roll, 128, 28 + roll), fill=(232, 150, 36))
+        draw.ellipse(box(-98, 42 + roll, -48, 92 + roll), fill=(42, 42, 48), outline=INK, width=4)
+        draw.ellipse(box(52, 42 + roll, 102, 92 + roll), fill=(42, 42, 48), outline=INK, width=4)
     else:
         draw.ellipse(box(-90, -90, 90, 90), fill=WHITE, outline=BLUE, width=8)
         draw.text((cx - 22, cy - 36), "♪", font=font(84), fill=BLUE)
