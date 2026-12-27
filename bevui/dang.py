@@ -242,14 +242,19 @@ def close_dialogs(page) -> None:
 
 
 def click_upload(page) -> None:
+    close_dialogs(page)
     create = page.get_by_role("button", name=re.compile(r"^tạo$|^create$", re.I))
     if create.count() and create.first.is_visible():
         create.first.click(timeout=10_000)
-        page.wait_for_timeout(500)
         item = page.get_by_role("menuitem", name=re.compile(r"tải video lên|upload videos?", re.I))
-        if item.count():
+        try:
+            item.first.wait_for(state="visible", timeout=8_000)
             item.first.click(timeout=10_000)
             return
+        except Exception:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            close_dialogs(page)
     page.locator("#upload-icon, ytcp-button#upload-icon").first.click(timeout=10_000)
 
 
