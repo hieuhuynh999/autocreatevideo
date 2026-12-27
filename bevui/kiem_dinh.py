@@ -144,6 +144,10 @@ def _short_errors(folder: Path, name: str) -> list[str]:
             if x0 < 40 or y0 < 230 or x1 > 1040 or y1 > 1500:
                 errors.append(f"{name}: chữ ra ngoài vùng an toàn ở nhịp {beat.get('beat')}")
                 break
+            # Mặt trời trang trí: (790, 250)-(1010, 470). Chữ không được đè lên.
+            if x1 > 790 and y0 < 470 and y1 > 250 and x0 < 1010:
+                errors.append(f"{name}: chữ đè lên mặt trời ở nhịp {beat.get('beat')}")
+                break
     return errors
 
 
