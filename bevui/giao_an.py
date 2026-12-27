@@ -117,6 +117,20 @@ LESSONS = (
     ("eat", "hanh-dong", "Eat", "Ăn", "Eat. Eat.", (255, 228, 196)),
     ("pencil", "do-dung", "Pencil", "Bút chì", "This is a pencil.", (255, 236, 180)),
     ("bag", "do-dung", "Bag", "Cái cặp", "This is a bag.", (226, 232, 248)),
+    ("n", "chu-cai", "N", "Chữ N", "N. N is for nest.", (255, 236, 210)),
+    ("o", "chu-cai", "O", "Chữ O", "O. O is for orange.", (255, 220, 170)),
+    ("lion", "con-vat", "Lion", "Con sư tử", "This is a lion.", (255, 228, 180)),
+    ("elephant", "con-vat", "Elephant", "Con voi", "This is an elephant.", (226, 232, 240)),
+    ("nest", "thien-nhien", "Nest", "Tổ chim", "This is a nest.", (244, 228, 196)),
+    ("spoon", "do-dung", "Spoon", "Cái thìa", "This is a spoon.", (230, 236, 248)),
+    ("soup", "do-an", "Soup", "Súp", "This is soup.", (255, 232, 196)),
+    ("mango", "trai-cay", "Mango", "Quả xoài", "This is a mango.", (255, 236, 160)),
+    ("monkey", "con-vat", "Monkey", "Con khỉ", "This is a monkey.", (244, 220, 196)),
+    ("frog", "con-vat", "Frog", "Con ếch", "This is a frog.", (214, 242, 210)),
+    ("gray", "mau-sac", "Gray", "Màu xám", "Gray. This is gray.", (226, 228, 232)),
+    ("arm", "co-the", "Arm", "Cánh tay", "This is my arm.", (255, 236, 214)),
+    ("stand", "hanh-dong", "Stand", "Đứng", "Stand! Stand!", (226, 242, 214)),
+    ("door", "do-dung", "Door", "Cái cửa", "This is a door.", (244, 228, 206)),
 )
 
 
@@ -167,17 +181,17 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
     meaning = lesson["meaning"]
     if slug in {"hello", "bye", "please", "thankyou"}:
         show = f"{word}!"
-    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown", "purple"}:
+    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown", "purple", "gray"}:
         show = f"This is {word.lower()}."
     elif slug in {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}:
         show = f"I see {word.lower()}."
     elif slug in {
-        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
-        "grapes", "milk", "water", "bread", "rice", "juice", "corn",
-        "nose", "ears", "mouth", "feet", "hair", "shoes",
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o",
+        "grapes", "milk", "water", "bread", "rice", "juice", "corn", "soup",
+        "nose", "ears", "mouth", "feet", "hair", "shoes", "arm",
         "mom", "dad", "grandma", "grandpa", "brother", "sister",
         "sun", "moon", "rain", "cloud", "sky",
-        "jump", "run", "happy", "sad", "sleep", "sit", "walk", "drink", "clap", "eat",
+        "jump", "run", "happy", "sad", "sleep", "sit", "walk", "drink", "clap", "eat", "stand",
     }:
         show = lesson["sentence"]
     else:
