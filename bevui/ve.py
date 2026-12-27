@@ -2914,11 +2914,11 @@ def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]
         if trial:
             hand_right = (230 + walk) + int(reach * 1.2)
             left = trial[0]
-            if pose != "point":
-                hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, 390, 1.2)
-                band_left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
-                if band_left is not None:
-                    left = band_left
+            # Kéo hình theo mép nằm ngang tầm tay, kể cả khi vành mũ hay tia nắng nằm ngoài tầm tay.
+            hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, 390, 1.2)
+            band_left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
+            if band_left is not None:
+                left = band_left
             icon_x += (hand_right + 2) - left
     if pose == "point" and lesson["slug"] in NUMBER_SLUGS:
         # Quả táo phải nằm ngang ngón tay. Chữ số phía trên không được tính là chỗ tay chỉ.
