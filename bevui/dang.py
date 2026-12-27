@@ -275,26 +275,66 @@ def video_id_of(link: str) -> str:
     return found.group(1) if found else ""
 
 
+def _open_video_edit(page, video_id: str) -> None:
+    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2000)
+    page.keyboard.press("Escape")
+    more = page.get_by_text("Hiện thêm", exact=True)
+    if more.count() and more.first.is_visible():
+        more.first.click()
+        page.wait_for_timeout(500)
+
+
+def _tags_on_page(page) -> list[str]:
+    body = page.inner_text("body")
+    start = body.find("Thẻ (từ khóa)")
+    end = body.find("Ngôn ngữ", start)
+    if start < 0 or end < 0:
+        return []
+    skip = {"Thẻ (từ khóa)", "Tìm hiểu thêm", "Nhập dấu phẩy sau mỗi thẻ"}
+    found = []
+    for line in body[start:end].splitlines():
+        text = line.strip()
+        if not text or text in skip or text.endswith("/500") or text.startswith("Thẻ có thể"):
+            continue
+        found.append(text)
+    return found
+
+
+def _add_missing_tags(page, tags: list[str]) -> None:
+    have = set(_tags_on_page(page))
+    missing = [word for word in tags if word and word not in have]
+    if not missing:
+        return
+    tag = page.locator('input[aria-label="Thẻ (từ khóa)"]').first
+    tag.scroll_into_view_if_needed()
+    tag.focus()
+    page.wait_for_timeout(200)
+    for word in missing:
+        page.keyboard.type(word, delay=12)
+        page.wait_for_timeout(150)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(150)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+
+
+def _save_edit(page) -> None:
+    page.keyboard.press("Escape")
+    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
+    if save.count() and save.first.is_enabled():
+        save.first.click()
+        page.wait_for_timeout(2500)
+
+
 def package_video(page, link: str, item: dict) -> None:
     """Gắn thẻ, ngôn ngữ và danh mục Giáo dục sau khi đăng. Không đổi chế độ công khai."""
     video_id = video_id_of(link)
     if not video_id:
         raise RuntimeError("Thiếu mã video để gắn thẻ.")
-    tags = item.get("tags") or [item.get("word") or "", "tiếng Anh cho bé"]
-    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
-    page.wait_for_timeout(2000)
-    more = page.get_by_text("Hiện thêm", exact=True)
-    if more.count():
-        more.first.click()
-        page.wait_for_timeout(500)
-    tag = page.locator('input[aria-label="Thẻ (từ khóa)"]').first
-    tag.click(timeout=10_000)
-    for word in tags:
-        if not word:
-            continue
-        page.keyboard.type(word, delay=10)
-        page.keyboard.press("Enter")
-        page.wait_for_timeout(120)
+    tags = [word for word in (item.get("tags") or [item.get("word") or "", "tiếng Anh cho bé"]) if word]
+    _open_video_edit(page, video_id)
+    _add_missing_tags(page, tags)
     page.get_by_text("Ngôn ngữ video", exact=True).first.click()
     page.wait_for_timeout(300)
     if page.get_by_text("Tiếng Anh", exact=True).count() == 0:
@@ -315,10 +355,18 @@ def package_video(page, link: str, item: dict) -> None:
         page.wait_for_timeout(300)
         page.get_by_text("Giáo dục", exact=True).last.click()
         page.wait_for_timeout(300)
-    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
-    if save.count() and save.first.is_enabled():
-        save.first.click()
-        page.wait_for_timeout(2000)
+    _save_edit(page)
+    for _attempt in range(2):
+        _open_video_edit(page, video_id)
+        missing = [word for word in tags if word not in _tags_on_page(page)]
+        if not missing:
+            return
+        _add_missing_tags(page, tags)
+        _save_edit(page)
+    _open_video_edit(page, video_id)
+    missing = [word for word in tags if word not in _tags_on_page(page)]
+    if missing:
+        raise RuntimeError("Thẻ chưa lưu: " + ", ".join(missing))
 
 
 def _playlist_box(page, title: str):
