@@ -179,6 +179,20 @@ PLAYLIST_FOR = {
     "Close": "Hành động | Bé Vui English",
     "Car": "Xe cộ | Bé Vui English",
     "Bus": "Xe cộ | Bé Vui English",
+    "R": "Chữ cái | Bé Vui English",
+    "S": "Chữ cái | Bé Vui English",
+    "Ant": "Con vật | Bé Vui English",
+    "Snake": "Con vật | Bé Vui English",
+    "Chair": "Đồ dùng | Bé Vui English",
+    "Table": "Đồ dùng | Bé Vui English",
+    "Cookie": "Đồ ăn | Bé Vui English",
+    "Rock": "Thiên nhiên | Bé Vui English",
+    "Hill": "Thiên nhiên | Bé Vui English",
+    "Wash": "Hành động | Bé Vui English",
+    "Tooth": "Cơ thể | Bé Vui English",
+    "Train": "Xe cộ | Bé Vui English",
+    "Bike": "Xe cộ | Bé Vui English",
+    "Plane": "Xe cộ | Bé Vui English",
 }
 
 
