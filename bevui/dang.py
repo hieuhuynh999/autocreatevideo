@@ -522,7 +522,7 @@ def publish(day: str) -> tuple[bool, str]:
                 handle.write(f"dai-tuan\t{link}\n")
             lines.append(f"Video dài: {link}")
             try:
-                package_video(page, link, {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English"]})
+                package_video(page, link, {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English", "học tiếng Anh cho bé", "ôn tiếng Anh cho bé"]})
                 lines.append("Video dài: đã gắn thẻ, tiếng Anh và danh mục Giáo dục")
             except Exception as exc:
                 lines.append(f"Video dài: chưa gắn thẻ ({exc.__class__.__name__})")

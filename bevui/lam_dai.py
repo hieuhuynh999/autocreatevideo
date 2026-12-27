@@ -110,11 +110,11 @@ def build(day: str) -> Path:
     dung.loudnorm(raw, final)
     word_list = [lesson["word"] for lesson in lessons]
     words = ", ".join(word_list)
-    title = f"Bé ôn tiếng Anh cả tuần: {word_list[0]} đến {word_list[-1]} | Bé Vui English"[:100]
+    title = f"Học tiếng Anh cho bé: ôn {word_list[0]} đến {word_list[-1]} | Bé Vui English"[:100]
     write_thumbnail(folder / "thumbnail-dai.png", word_list)
     description = (
-        f"English words: {words}.\n"
-        "Bé ôn lại các từ tiếng Anh đã học trong tuần.\n\n"
+        f"Học tiếng Anh cho bé. Bé ôn {len(word_list)} từ trong tuần: {words}.\n"
+        f"English words: {words}.\n\n"
         "Bé Vui English — video dài Chủ nhật để bé ôn từ với Thỏ thầy.\n"
         "Ba mẹ xem cùng bé. Video dành cho trẻ em.\n\n"
         "#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhMamNon"
