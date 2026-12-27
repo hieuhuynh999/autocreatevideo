@@ -2384,6 +2384,50 @@ def short_frame(
     letter_boxes = _letter_row(image, lesson["word"], phase, beat)
     draw = ImageDraw.Draw(image)
     action = pose_for(lesson, beat)
+    icon_x, draw_y, scale = place_short_icon(lesson, beat, phase)
+    icon(draw, lesson, icon_x, draw_y, phase, scale)
+    if action == "eat":
+        _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
+    elif action == "hold":
+        _hold_hands(draw, icon_x, draw_y, phase, scale)
+    if beat == 3 and phase >= 16:
+        _spark(draw, icon_x, draw_y, phase)
+    draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
+    draw.rounded_rectangle((300, 248, 780, 332), radius=28, fill=CREAM)
+    boxes = []
+    boxes.append(list(_center(draw, "Bé Vui English", 268, font(52), BLUE, width)))
+    boxes.append(list(_center(draw, lesson["word"], 1110, font(120), INK, width)))
+    boxes.extend(letter_boxes)
+    boxes.append(list(_center(draw, lesson["meaning"], 1250, font(56), (90, 70, 80), width)))
+    if line.strip().lower() != lesson["word"].strip().lower():
+        boxes.append(list(_center(draw, line, 1334, font(44), BLUE, width)))
+    boxes.append(list(_center(draw, hint, 1410, font(34, bold=False), (110, 90, 96), width)))
+    return image, boxes
+
+
+NUMBER_SLUGS = {
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+}
+
+
+def _short_icon_bounds(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
+    """Khung hình của từ trên Short dọc, để tay chỉ chạm đúng mép hình."""
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    box = ImageChops.difference(probe, Image.new("RGB", probe.size, lesson["color"])).getbbox()
+    return box
+
+
+def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, float]:
+    """Vị trí hình của từ trên Short. Hình được chỉ nằm sát tay chỉ."""
+    walk = int(math.sin(phase / 3) * 28)
+    action = pose_for(lesson, beat)
     pop = 1.0
     if beat == 3:
         pop = min(1.22, 0.72 + phase * 0.02)
@@ -2395,10 +2439,7 @@ def short_frame(
     elif action == "hold":
         icon_x = 548 + walk
         icon_y = 900
-    elif action == "point" and lesson["slug"] in {
-        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    }:
-        # Đưa nhóm táo sát tay chỉ, để bé thấy Thỏ thầy đang chỉ đúng số quả.
+    elif action == "point" and lesson["slug"] in NUMBER_SLUGS:
         half = {
             "one": 110,
             "two": 155,
@@ -2414,31 +2455,60 @@ def short_frame(
         icon_x = 400 + walk + half
         icon_y = 852
     elif action in {"wave", "goodbye", "cheer", "look"}:
-        # Hình chào đứng gần tay đang vẫy, để hai giây đầu thấy đúng động tác.
         icon_x = 640 + walk
         icon_y = 860
     elif beat == 5:
         icon_x = 620 + walk
         icon_y = 872
     scale = 1.35 * max(0.35, pop)
-    icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
-    if action == "eat":
-        _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
-    elif action == "hold":
-        _hold_hands(draw, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
-    if beat == 3 and phase >= 16:
-        _spark(draw, icon_x, icon_y, phase)
-    draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
-    draw.rounded_rectangle((300, 248, 780, 332), radius=28, fill=CREAM)
-    boxes = []
-    boxes.append(list(_center(draw, "Bé Vui English", 268, font(52), BLUE, width)))
-    boxes.append(list(_center(draw, lesson["word"], 1110, font(120), INK, width)))
-    boxes.extend(letter_boxes)
-    boxes.append(list(_center(draw, lesson["meaning"], 1250, font(56), (90, 70, 80), width)))
-    if line.strip().lower() != lesson["word"].strip().lower():
-        boxes.append(list(_center(draw, line, 1334, font(44), BLUE, width)))
-    boxes.append(list(_center(draw, hint, 1410, font(34, bold=False), (110, 90, 96), width)))
-    return image, boxes
+    draw_y = icon_y + int((1.18 - pop) * 30)
+    hand = _reach_hand(action, lesson["slug"], phase)
+    if hand is not None:
+        if action == "point":
+            icon_y = 890
+            draw_y = icon_y + int((1.18 - pop) * 30)
+        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
+        if trial:
+            icon_x += (hand_right + 8) - trial[0]
+            trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            # Hình cao như cánh diều không được chui xuống thẻ chữ.
+            if trial and trial[3] > 1074:
+                draw_y -= trial[3] - 1074
+    return icon_x, draw_y, scale
+
+
+def _reach_hand(action: str, slug: str, phase: int) -> int | None:
+    """Mép phải của bàn tay đang diễn, theo đơn vị trước khi phóng to."""
+    if action == "point" and slug not in NUMBER_SLUGS:
+        return 96 + (10 if phase % 4 < 2 else 0)
+    if action == "wave":
+        return 86
+    if action == "goodbye":
+        return 92
+    if action == "cheer":
+        return 96
+    if action == "look":
+        return 86
+    if action == "clap":
+        # Tay vỗ nằm trước ngực. Hình đôi tay đứng cạnh má, không che mặt.
+        return 78
+    return None
+
+
+def short_point_gap(lesson: dict, phase: int = 4) -> int | None:
+    """Khoảng từ bàn tay đang diễn tới mép hình. None nếu bài không cần tay chạm hình."""
+    action = pose_for(lesson, 1)
+    hand = _reach_hand(action, lesson["slug"], phase)
+    if hand is None:
+        return None
+    walk = int(math.sin(phase / 3) * 28)
+    icon_x, draw_y, scale = place_short_icon(lesson, 1, phase)
+    trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+    if not trial:
+        return None
+    hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
+    return trial[0] - hand_right
 
 
 def _icon_bounds(
