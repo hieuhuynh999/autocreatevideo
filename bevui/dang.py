@@ -36,6 +36,14 @@ PUBLIC_MOTION = {
     "Goodbye": "https://youtube.com/shorts/1LVjKSV0Ft8",
     "Apple": "https://youtube.com/shorts/6vuWEEZiTLk",
     "Banana": "https://youtube.com/shorts/ujmqc6e35wg",
+    "Orange": "https://youtube.com/shorts/DZ7OD6ztIBQ",
+    "Cat": "https://youtube.com/shorts/CLxK9XScWXE",
+    "Dog": "https://youtube.com/shorts/C2oqHKwUdXI",
+    "Rabbit": "https://youtube.com/shorts/skvtz2v0u3g",
+    "Red": "https://youtube.com/shorts/dYxhfo9qx70",
+    "Blue": "https://youtube.com/shorts/8ODiaal4NbU",
+    "Yellow": "https://youtube.com/shorts/HNIm-PLxZbE",
+    "One": "https://youtube.com/shorts/BoG2hMHuECQ",
 }
 
 PLAYLIST_FOR = {
@@ -129,6 +137,20 @@ PLAYLIST_FOR = {
     "Drink": "Hành động | Bé Vui English",
     "Book": "Đồ dùng | Bé Vui English",
     "Cup": "Đồ dùng | Bé Vui English",
+    "L": "Chữ cái | Bé Vui English",
+    "M": "Chữ cái | Bé Vui English",
+    "Lemon": "Trái cây | Bé Vui English",
+    "Corn": "Đồ ăn | Bé Vui English",
+    "Nine": "Số đếm | Bé Vui English",
+    "Ten": "Số đếm | Bé Vui English",
+    "Goat": "Con vật | Bé Vui English",
+    "Chicken": "Con vật | Bé Vui English",
+    "Leaf": "Thiên nhiên | Bé Vui English",
+    "Sky": "Thiên nhiên | Bé Vui English",
+    "Clap": "Hành động | Bé Vui English",
+    "Eat": "Hành động | Bé Vui English",
+    "Pencil": "Đồ dùng | Bé Vui English",
+    "Bag": "Đồ dùng | Bé Vui English",
 }
 
 
