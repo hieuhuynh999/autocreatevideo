@@ -13,7 +13,7 @@ KNOWN = (
     {"id": "1LVjKSV0Ft8", "kind": "short", "title": "Goodbye | Tạm biệt | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 21},
     {"id": "J8M8aIxC7vE", "kind": "short", "title": "Hello | Xin chào | Bé học tiếng Anh | Bé Vui English", "views": 5, "duration": 21},
     {"id": "ujmqc6e35wg", "kind": "short", "title": "Banana | Quả chuối | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 21},
-    {"id": "6vuWEEZiTLk", "kind": "short", "title": "Apple | Quả táo | Bé học tiếng Anh | Bé Vui English", "views": 0, "duration": 20},
+    {"id": "-_Oa81pnYNU", "kind": "short", "title": "Apple | Quả táo | Quả táo tiếng Anh | Bé Vui English", "views": 0, "duration": 20},
 )
 
 # Việc còn lại sau khi đã ẩn video lỗi và video watermark.
