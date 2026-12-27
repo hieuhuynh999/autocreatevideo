@@ -15,7 +15,7 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 ## Dùng thế nào
 
 - `/yt-script`: mở bằng `Look!` cộng đúng từ. Không intro kênh. Mỗi nhịp ghi rõ hình và động tác Thỏ thầy. Chấm hook người lớn bằng `hookscore.py` chỉ để loại câu dài, không bắt Short trẻ em phải có stakes hay chữ "you".
-- `/yt-package`: từ tiếng Anh đứng đầu tiêu đề. Thumbnail là một từ, không lặp cả tiêu đề. Bỏ luật bắt buộc có số. Short bị cắt trên điện thoại vẫn phải còn từ cần học.
+- `/yt-package`: từ tiếng Anh đứng đầu tiêu đề, rồi nghĩa tiếng Việt, rồi câu phụ huynh hay tìm như "Quả cam tiếng Anh". Thumbnail là một từ, không lặp cả tiêu đề. Bỏ luật bắt buộc có số. Short bị cắt trên điện thoại vẫn phải còn từ cần học.
 - `/yt-edit`: cắt khoảng lặng dài. Giữ nhịp nhắc lại, vì bé cần nghe lại.
 - `/yt-shorts`: video Chủ nhật dài có thể cắt thành Short một từ. Mỗi Short vẫn phải tự đứng được.
 - `/yt-retention`: khi Studio xuất được file giữ chân, tìm giây bé thoát. Kênh mới thường chưa đủ dữ liệu. Không bịa số.
@@ -30,4 +30,4 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 
 Kiểm định `bevui/kiem_dinh.py` và `bevui/so_sanh.py` vẫn phải đạt trước khi đăng. Chữ bay phải nằm bên trái mặt trời, không đè lên mặt trời. Skill này không tự đăng.
 
-Sau khi đăng, mở lại trang sửa và chỉ báo đã gắn thẻ khi còn đủ thẻ, gồm câu nghĩa tiếng Việt cộng "tiếng Anh". Mở playlist chủ đề và đếm video. Chỉ báo đã gắn playlist khi Short mới nằm trong danh sách đó. Video dài Chủ nhật vào playlist Ôn tuần, tiêu đề mở đầu bằng "Học tiếng Anh cho bé" rồi nêu từ đầu và từ cuối của tuần, ảnh thu nhỏ ghi Ôn cả tuần. Câu tìm rộng "học tiếng anh cho bé" đang do video dài khoảng 5 phút đứng đầu, nên video Chủ nhật phải mang đúng câu đó. Thẻ Trang chủ của kênh trẻ em đang để trống, nên giữ thẻ này tắt để người vào kênh thấy ngay video. Phần lớn lượt xem Short đến từ tìm kiếm YouTube, nên tiêu đề vẫn mở đầu bằng từ tiếng Anh và nghĩa tiếng Việt.
+Sau khi đăng, mở lại trang sửa và chỉ báo đã gắn thẻ khi còn đủ thẻ, gồm câu nghĩa tiếng Việt cộng "tiếng Anh". Mở playlist chủ đề và đếm video. Chỉ báo đã gắn playlist khi Short mới nằm trong danh sách đó. Video dài Chủ nhật vào playlist Ôn tuần, tiêu đề mở đầu bằng "Học tiếng Anh cho bé" rồi nêu từ đầu và từ cuối của tuần, ảnh thu nhỏ ghi Ôn cả tuần. Câu tìm rộng "học tiếng anh cho bé" đang do video dài khoảng 5 phút đứng đầu, nên video Chủ nhật phải mang đúng câu đó. Thẻ Trang chủ của kênh trẻ em đang để trống, nên giữ thẻ này tắt để người vào kênh thấy ngay video. Phần lớn lượt xem Short đến từ tìm kiếm YouTube, nên tiêu đề vẫn mở đầu bằng từ tiếng Anh và nghĩa tiếng Việt, rồi thêm câu "tiếng Anh" của đúng từ đó. Orange đang đứng đầu kệ Short khi tìm "quả cam tiếng anh" nhờ câu này trên tiêu đề.
