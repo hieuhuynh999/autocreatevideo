@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -266,6 +267,52 @@ def _long_errors(folder: Path) -> list[str]:
         gap = _frame_gap(video, source)
         if gap is None or gap > 6:
             errors.append("dai-tuan: hình trong video không khớp khung hình đã dựng")
+    errors += _long_picture_errors(folder, meta)
+    return errors
+
+
+def _long_frame_stale(lesson: dict, source: Path, line: str, pose: str) -> bool:
+    """Khung ôn tuần đã lưu phải khớp bản vẽ hiện tại."""
+    from PIL import Image, ImageChops, ImageStat
+
+    fresh, _boxes = ve.long_frame(lesson, line, pose, phase=0)
+    saved = Image.open(source).convert("RGB")
+    if saved.size != fresh.size:
+        return True
+    diff = ImageChops.difference(saved, fresh.convert("RGB"))
+    return ImageStat.Stat(diff).mean[0] > 0.8
+
+
+def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
+    """Hình ôn tuần phải sát tay đang diễn, và khung đã dựng phải là bản vẽ hiện tại."""
+    errors = []
+    try:
+        when = datetime.strptime(folder.name, "%Y-%m-%d").date()
+    except ValueError:
+        return ["dai-tuan: thư mục không phải ngày đăng"]
+    lessons = giao_an.week_lessons(when)
+    if not lessons:
+        return ["dai-tuan: tuần này chưa có từ để ôn"]
+    first = lessons[0]
+    intro = folder / "dai" / "intro-0.png"
+    if not intro.exists() or _long_frame_stale(first, intro, f"Look! {first['word']}!", ve.pose_for(first, 1)):
+        errors.append("dai-tuan: khung mở đầu còn để hình của từ rời khỏi tay đang diễn")
+    cheer = folder / "dai" / "3-0.png"
+    if not cheer.exists() or _long_frame_stale(first, cheer, "Nhắc lại", "cheer"):
+        errors.append("dai-tuan: nhịp nhắc lại còn để hình của từ nằm xa tay đang giơ")
+    gaps = []
+    for lesson in lessons:
+        action = ve.pose_for(lesson, 2)
+        for pose in dict.fromkeys((action, "point", "cheer")):
+            for phase in range(15):
+                gap = ve.long_point_gap(lesson, pose, phase)
+                if gap is not None:
+                    gaps.append(gap)
+    if gaps and (min(gaps) < 0 or max(gaps) > 28):
+        errors.append(f"dai-tuan: tay đang diễn chưa sát hình, cách {max(gaps)} px")
+    words = meta.get("words") or []
+    if words and words[0] != first["word"]:
+        errors.append("dai-tuan: từ mở đầu không khớp tuần đang ôn")
     return errors
 
 

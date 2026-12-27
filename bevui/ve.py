@@ -2750,26 +2750,13 @@ def _text_hits(bounds: tuple[int, int, int, int] | None, x: int, y: int, w: int,
     )
 
 
-def long_frame(
-    lesson: dict,
-    line: str,
-    pose: str = "idle",
-    phase: int = 0,
-) -> tuple[Image.Image, list[list[int]]]:
-    width, height = 1280, 720
-    image = Image.new("RGB", (width, height), lesson["color"])
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((36, 36, 1244, 684), radius=36, fill=CREAM)
-    boxes = []
-    boxes.append(list(_center(draw, "Bé Vui English  ·  Ôn cả tuần", 60, font(40), BLUE, width)))
+def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]:
+    """Chỗ đặt hình ôn tuần, sát tay đang diễn."""
     walk = int(math.sin(phase / 3) * 10)
-    rabbit(draw, 230 + walk, 390, 1.2, pose, phase, talking=True)
     icon_x = 1040
     # Hình chào và hình nhắc lại nằm thấp, dưới nghĩa tiếng Việt.
     icon_y = 530 - abs(int(math.sin(phase / 2) * 12))
     icon_scale = 0.82
-    text_x = 520
-    near_hand = pose in {"hold", "eat", "point", "wave", "goodbye", "cheer", "look", "hop", "clap"}
     if pose == "hold":
         icon_x = 430 + walk
         icon_y = 468
@@ -2810,22 +2797,7 @@ def long_frame(
     elif pose == "clap":
         icon_x = 500 + walk
         icon_y = 390 + int(_hand_mid_y("clap", phase) * 1.2)
-    reach = None
-    if pose == "point":
-        reach = 96 + (10 if phase % 4 < 2 else 0)
-    elif pose == "wave":
-        reach = 86
-    elif pose == "goodbye":
-        reach = 92
-    elif pose == "cheer":
-        reach = 96
-    elif pose == "look":
-        reach = 86
-    elif pose == "hop":
-        reach = 82
-    elif pose == "clap":
-        # Tay phải đưa sang sát hình đôi tay, không che mặt.
-        reach = 94
+    reach = _reach_hand(pose, lesson["slug"], phase)
     if reach is not None:
         # Hình ôn nằm sát tay đang diễn. Điểm chỉ lấy mép ngang tầm tay.
         if pose == "point":
@@ -2841,6 +2813,55 @@ def long_frame(
                 if band_left is not None:
                     left = band_left
             icon_x += (hand_right + 2) - left
+    return icon_x, icon_y, icon_scale
+
+
+def long_point_gap(lesson: dict, pose: str, phase: int = 0) -> int | None:
+    """Khoảng từ bàn tay đang diễn tới mép hình trên video ôn tuần."""
+    if _reach_hand(pose, lesson["slug"], phase) is None:
+        return None
+    walk = int(math.sin(phase / 3) * 10)
+    cx = 230 + walk
+    icon_x, icon_y, scale = _long_picture(lesson, pose, phase)
+    hand_top, hand_bot, hand_mid = _hand_band(pose, phase, 390, 1.2)
+    if hand_top is None or hand_bot is None:
+        return None
+    rabbit_img = Image.new("RGB", (1280, 720), CREAM)
+    rabbit(ImageDraw.Draw(rabbit_img), cx, 390, 1.2, pose, phase, talking=True)
+    rabbit_px = rabbit_img.load()
+    hand_right = None
+    for y in range(max(0, hand_top), min(720, hand_bot + 1)):
+        for x in range(max(0, cx - 10), min(1280, cx + 240)):
+            if rabbit_px[x, y] != CREAM:
+                hand_right = x if hand_right is None else max(hand_right, x)
+    left = _long_icon_left(lesson, icon_x, icon_y, phase, scale, hand_top, hand_bot)
+    if hand_right is None or left is None:
+        bounds = _icon_bounds(lesson, icon_x, icon_y, phase, scale)
+        if hand_mid is not None and bounds and hand_mid < bounds[1]:
+            return bounds[1] - hand_mid
+        if hand_mid is not None and bounds and hand_mid > bounds[3]:
+            return hand_mid - bounds[3]
+        return 99
+    return left - hand_right
+
+
+def long_frame(
+    lesson: dict,
+    line: str,
+    pose: str = "idle",
+    phase: int = 0,
+) -> tuple[Image.Image, list[list[int]]]:
+    width, height = 1280, 720
+    image = Image.new("RGB", (width, height), lesson["color"])
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((36, 36, 1244, 684), radius=36, fill=CREAM)
+    boxes = []
+    boxes.append(list(_center(draw, "Bé Vui English  ·  Ôn cả tuần", 60, font(40), BLUE, width)))
+    walk = int(math.sin(phase / 3) * 10)
+    rabbit(draw, 230 + walk, 390, 1.2, pose, phase, talking=True)
+    icon_x, icon_y, icon_scale = _long_picture(lesson, pose, phase)
+    text_x = 520
+    near_hand = pose in {"hold", "eat", "point", "wave", "goodbye", "cheer", "look", "hop", "clap"}
     icon(draw, lesson, icon_x, icon_y, phase, icon_scale)
     if pose == "hold":
         _hold_hands(draw, icon_x, icon_y, phase, icon_scale)
