@@ -85,7 +85,7 @@ def build(day: str) -> Path:
     layout = []
     intro_lesson = lessons[0]
     first = intro_lesson["word"]
-    boxes = render_clip(work, "intro", intro_lesson, "Ôn lại cùng Thỏ thầy", "wave", f"Look! {first}!")
+    boxes = render_clip(work, "intro", intro_lesson, first, ve.pose_for(intro_lesson, 1), f"Look! {first}!")
     clips.append(work / "intro.mp4")
     layout.append({"beat": "intro", "boxes": boxes})
     step = 1
