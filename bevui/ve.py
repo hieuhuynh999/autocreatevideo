@@ -6,7 +6,7 @@ import math
 import os
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 FONT_CANDIDATES = (
     Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arialbd.ttf",
@@ -2413,6 +2413,37 @@ def short_frame(
     return image, boxes
 
 
+def _icon_bounds(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y0: int = 0,
+    y1: int = 720,
+) -> tuple[int, int, int, int] | None:
+    """Khung bao quanh hình của từ, để chữ ôn không bị hình che."""
+    probe = Image.new("RGB", (1280, 720), CREAM)
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    band = ImageChops.difference(probe, Image.new("RGB", probe.size, CREAM)).crop((0, y0, 1280, y1))
+    box = band.getbbox()
+    if not box:
+        return None
+    return (box[0], box[1] + y0, box[2], box[3] + y0)
+
+
+def _text_hits(bounds: tuple[int, int, int, int] | None, x: int, y: int, w: int, h: int) -> bool:
+    if not bounds:
+        return False
+    pad = 28
+    return not (
+        bounds[2] + pad < x
+        or bounds[0] - pad > x + w
+        or bounds[3] + pad < y
+        or bounds[1] - pad > y + h
+    )
+
+
 def long_frame(
     lesson: dict,
     line: str,
@@ -2428,26 +2459,91 @@ def long_frame(
     walk = int(math.sin(phase / 3) * 10)
     rabbit(draw, 230 + walk, 390, 1.2, pose, phase, talking=True)
     icon_x = 1040
-    icon_y = 400 - abs(int(math.sin(phase / 2) * 16))
+    # Hình chào và hình nhắc lại nằm thấp, dưới nghĩa tiếng Việt.
+    icon_y = 530 - abs(int(math.sin(phase / 2) * 12))
+    icon_scale = 0.82
+    text_x = 520
+    near_hand = pose in {"hold", "eat", "point", "wave", "goodbye", "cheer", "look"}
     if pose == "hold":
         icon_x = 430 + walk
         icon_y = 468
-    icon(draw, lesson, icon_x, icon_y, phase, 0.82)
+    elif pose == "eat":
+        # Quả nằm sát tay ăn, dưới chữ, để bé thấy Thỏ thầy đang ăn.
+        icon_x = 410 + walk
+        icon_y = 455
+    elif pose == "point" and lesson["slug"] in {
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    }:
+        # Nhóm táo nằm sát tay chỉ. Chữ dời sang phải để chữ số không đè lên từ.
+        half = {
+            "one": 70,
+            "two": 100,
+            "three": 145,
+            "four": 140,
+            "five": 175,
+            "six": 165,
+            "seven": 155,
+            "eight": 155,
+            "nine": 165,
+            "ten": 165,
+        }[lesson["slug"]]
+        icon_x = 368 + walk + half
+        icon_y = 468
+    elif pose == "point":
+        # Hình được chỉ nằm sát tay chỉ, dưới chữ, không đứng xa bên phải.
+        icon_x = 460 + walk
+        icon_y = 455
+    elif pose in {"wave", "goodbye", "cheer", "look"}:
+        # Hình chào và hình nhắc lại đứng gần tay đang diễn, không nằm xa mép phải.
+        icon_x = 560 + walk
+        icon_y = 500
+    if pose == "point":
+        # Lấy mép hình ngang tầm tay chỉ, không lấy tai hay cuống nằm cao hoặc thấp hơn.
+        trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale, 430, 520)
+        if trial:
+            reach = 10 if phase % 4 < 2 else 0
+            hand_right = (230 + walk) + int((96 + reach) * 1.2)
+            icon_x += (hand_right + 2) - trial[0]
+    icon(draw, lesson, icon_x, icon_y, phase, icon_scale)
     if pose == "hold":
-        _hold_hands(draw, icon_x, icon_y, phase, 0.82)
+        _hold_hands(draw, icon_x, icon_y, phase, icon_scale)
+    elif pose == "eat":
+        _eat_hand(draw, 230 + walk, 390, 1.2, phase, icon_x - int(78 * icon_scale))
+    bounds = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale)
     face = font(96)
-    box = draw.textbbox((0, 0), lesson["word"], font=face)
-    x = 520
+    word_box = draw.textbbox((0, 0), lesson["word"], font=face)
+    word_w, word_h = word_box[2] - word_box[0], word_box[3] - word_box[1]
+    face2 = font(44)
+    meaning_box = draw.textbbox((0, 0), lesson["meaning"], font=face2)
+    meaning_w, meaning_h = meaning_box[2] - meaning_box[0], meaning_box[3] - meaning_box[1]
+    face3 = font(36)
+    line_box = draw.textbbox((0, 0), line, font=face3)
+    line_w, line_h = line_box[2] - line_box[0], line_box[3] - line_box[1]
+    show_line = line.strip().lower() not in {lesson["word"].strip().lower(), lesson["meaning"].strip().lower()}
+    if near_hand and bounds:
+        clear_x = bounds[2] + 32
+        if (
+            _text_hits(bounds, 520, 180, word_w, word_h)
+            or _text_hits(bounds, 520, 300, meaning_w, meaning_h)
+            or (show_line and _text_hits(bounds, 520, 380, line_w, line_h))
+        ):
+            if clear_x + max(word_w, meaning_w, line_w if show_line else 0) <= 1204:
+                text_x = max(520, clear_x)
+    x = text_x
     y = 180
     draw.text((x, y), lesson["word"], font=face, fill=INK)
-    boxes.append([x, y, x + box[2] - box[0], y + box[3] - box[1]])
-    face2 = font(44)
-    draw.text((520, 300), lesson["meaning"], font=face2, fill=(90, 70, 80))
-    box2 = draw.textbbox((520, 300), lesson["meaning"], font=face2)
-    boxes.append([box2[0], box2[1], box2[2], box2[3]])
-    if line.strip().lower() not in {lesson["word"].strip().lower(), lesson["meaning"].strip().lower()}:
-        face3 = font(36)
-        draw.text((520, 380), line, font=face3, fill=BLUE)
-        box3 = draw.textbbox((520, 380), line, font=face3)
-        boxes.append([box3[0], box3[1], box3[2], box3[3]])
+    boxes.append([x, y, x + word_w, y + word_h])
+    draw.text((text_x, 300), lesson["meaning"], font=face2, fill=(90, 70, 80))
+    boxes.append([text_x, 300, text_x + meaning_w, 300 + meaning_h])
+    if show_line:
+        line_x = text_x
+        line_y = 380
+        if bounds and _text_hits(bounds, line_x, line_y, line_w, line_h):
+            clear_x = bounds[2] + 32
+            if clear_x + line_w <= 1204:
+                line_x = clear_x
+            elif bounds[3] + 10 + line_h <= 660:
+                line_y = bounds[3] + 10
+        draw.text((line_x, line_y), line, font=face3, fill=BLUE)
+        boxes.append([line_x, line_y, line_x + line_w, line_y + line_h])
     return image, boxes
