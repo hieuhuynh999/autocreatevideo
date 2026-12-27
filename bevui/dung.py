@@ -124,6 +124,25 @@ def mix_music(video: Path, bed: Path, dest: Path) -> None:
     )
 
 
+def trim_pause(src: Path, dest: Path, keep: float = 0.45) -> None:
+    """Rút khoảng lặng dài giữa câu. Giữ một nhịp cuối để bé nhắc lại."""
+    pad = max(0.0, keep - 0.40)
+    subprocess.run(
+        [
+            ffmpeg(), "-y", "-i", str(src),
+            "-af",
+            (
+                "silenceremove=start_periods=1:start_silence=0.08:start_threshold=-40dB,"
+                "silenceremove=stop_periods=-1:stop_duration=0.40:stop_threshold=-40dB,"
+                f"apad=pad_dur={pad:.2f}"
+            ),
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
 def loudnorm(src: Path, dest: Path) -> None:
     subprocess.run(
         [

@@ -16,7 +16,7 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 
 - `/yt-script`: mở bằng `Look!` cộng đúng từ. Không intro kênh. Mỗi nhịp ghi rõ hình và động tác Thỏ thầy. Chấm hook người lớn bằng `hookscore.py` chỉ để loại câu dài, không bắt Short trẻ em phải có stakes hay chữ "you".
 - `/yt-package`: từ tiếng Anh đứng đầu tiêu đề, rồi nghĩa tiếng Việt, rồi câu phụ huynh hay tìm như "Quả cam tiếng Anh". Thumbnail là một từ, không lặp cả tiêu đề. Bỏ luật bắt buộc có số. Short bị cắt trên điện thoại vẫn phải còn từ cần học.
-- `/yt-edit`: cắt khoảng lặng dài. Giữ nhịp nhắc lại, vì bé cần nghe lại.
+- `/yt-edit`: cắt khoảng lặng dài. Giữ nhịp nhắc lại, vì bé cần nghe lại. Video Chủ nhật mở bằng `Look!` cộng từ đầu tuần, không mở bằng câu giới thiệu kênh.
 - `/yt-shorts`: video Chủ nhật dài có thể cắt thành Short một từ. Mỗi Short vẫn phải tự đứng được.
 - `/yt-retention`: khi Studio xuất được file giữ chân, tìm giây bé thoát. Kênh mới thường chưa đủ dữ liệu. Không bịa số.
 - `/yt-viral`: so kênh cùng ngách bằng mức vượt trung vị của chính kênh đó. Chỉ xem trang công khai. Không lấy hình, nhạc, nhân vật.
