@@ -193,6 +193,20 @@ PLAYLIST_FOR = {
     "Train": "Xe cộ | Bé Vui English",
     "Bike": "Xe cộ | Bé Vui English",
     "Plane": "Xe cộ | Bé Vui English",
+    "T": "Chữ cái | Bé Vui English",
+    "U": "Chữ cái | Bé Vui English",
+    "Tiger": "Con vật | Bé Vui English",
+    "Owl": "Con vật | Bé Vui English",
+    "Bowl": "Đồ dùng | Bé Vui English",
+    "Fork": "Đồ dùng | Bé Vui English",
+    "Pear": "Trái cây | Bé Vui English",
+    "Watermelon": "Trái cây | Bé Vui English",
+    "River": "Thiên nhiên | Bé Vui English",
+    "Mountain": "Thiên nhiên | Bé Vui English",
+    "Smile": "Cảm xúc | Bé Vui English",
+    "Hug": "Hành động | Bé Vui English",
+    "Boat": "Xe cộ | Bé Vui English",
+    "Truck": "Xe cộ | Bé Vui English",
 }
 
 
