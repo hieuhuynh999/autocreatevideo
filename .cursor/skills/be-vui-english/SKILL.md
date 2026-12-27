@@ -31,7 +31,7 @@ Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_di
 Automation, Vietnam time:
 
 - 07:00 daily: `chay_an.py --now` builds and local-checks. Home PC registers this with `bevui/dang_ky_lich.ps1`.
-- 19:00 daily: publish the day's pack with `bevui/dang.py`, Public and Made for Kids, then send the result mail. This is the posting slot for early views.
+- 19:00 daily: publish the day's pack with `bevui/dang.py`, Public and Made for Kids, then send the result mail. This is the posting slot for early views. After publish, open the topic playlist and confirm the new Short is listed.
 - 22:00 daily: `chay_kenh.py` measures the channel.
 - Sunday 22:00: `chay_tuan.py` measures and emails the review.
 

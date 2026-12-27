@@ -304,31 +304,60 @@ def package_video(page, link: str, item: dict) -> None:
         page.wait_for_timeout(2000)
 
 
+def _playlist_box(page, title: str):
+    dialog = page.locator("ytcp-playlist-dialog").last
+    row = dialog.get_by_text(title, exact=True).first
+    row.wait_for(state="visible", timeout=10_000)
+    box = row.locator("xpath=ancestor::*[.//*[@role='checkbox'] or .//ytcp-checkbox-lit][1]").locator("[role=checkbox]").first
+    return row, box
+
+
+def _playlist_is_checked(page, title: str) -> bool:
+    _row, box = _playlist_box(page, title)
+    return bool(box.count()) and box.get_attribute("aria-checked") == "true"
+
+
 def add_to_playlist(page, link: str, word: str) -> str:
-    """Gắn Short mới vào playlist đúng chủ đề. Không đổi chế độ công khai."""
+    """Gắn Short mới vào playlist đúng chủ đề. Chỉ báo xong khi mở lại vẫn thấy đã chọn."""
     title = PLAYLIST_FOR.get(word)
     video_id = video_id_of(link)
     if not title or not video_id:
         return ""
-    page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
-    page.wait_for_timeout(2000)
-    page.locator("ytcp-video-metadata-playlists").first.click(timeout=10_000)
-    page.wait_for_timeout(600)
-    row = page.get_by_text(title, exact=True).first
-    row.wait_for(state="visible", timeout=10_000)
-    checked = row.locator("xpath=ancestor::*[.//*[@role='checkbox'] or .//ytcp-checkbox-lit][1]").locator("[role=checkbox]").first
-    if checked.count() and checked.get_attribute("aria-checked") == "true":
-        page.get_by_role("button", name=re.compile(r"^Xong$")).last.click()
-        return title
-    row.click()
-    page.wait_for_timeout(300)
-    page.get_by_role("button", name=re.compile(r"^Xong$")).last.click()
-    page.wait_for_timeout(500)
-    save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
-    if save.count() and save.first.is_enabled():
-        save.first.click()
+    done = page.get_by_role("button", name=re.compile(r"^Xong$"))
+    for _attempt in range(2):
+        page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
         page.wait_for_timeout(2000)
-    return title
+        page.locator("ytcp-video-metadata-playlists").first.click(timeout=10_000)
+        page.wait_for_timeout(700)
+        if _playlist_is_checked(page, title):
+            done.last.click()
+            return title
+        row, box = _playlist_box(page, title)
+        row.click()
+        page.wait_for_timeout(400)
+        if not _playlist_is_checked(page, title) and box.count():
+            box.click(force=True)
+            page.wait_for_timeout(300)
+        if not _playlist_is_checked(page, title):
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            continue
+        done.last.click()
+        page.wait_for_timeout(600)
+        save = page.get_by_role("button", name=re.compile(r"^Lưu$"))
+        if save.count() and save.first.is_enabled():
+            save.first.click()
+            page.wait_for_timeout(2500)
+        page.goto(f"https://studio.youtube.com/video/{video_id}/edit", wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(2000)
+        page.locator("ytcp-video-metadata-playlists").first.click(timeout=10_000)
+        page.wait_for_timeout(700)
+        saved = _playlist_is_checked(page, title)
+        done.last.click()
+        page.wait_for_timeout(400)
+        if saved:
+            return title
+    raise RuntimeError(f"Chưa gắn được playlist {title}.")
 
 
 def upload_one(page, folder: Path, item: dict) -> str:

@@ -29,3 +29,5 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 ## Cổng
 
 Kiểm định `bevui/kiem_dinh.py` và `bevui/so_sanh.py` vẫn phải đạt trước khi đăng. Skill này không tự đăng.
+
+Sau khi đăng, mở playlist chủ đề và đếm video. Chỉ báo đã gắn playlist khi Short mới nằm trong danh sách đó. Thẻ Trang chủ của kênh trẻ em đang để trống, nên giữ thẻ này tắt để người vào kênh thấy ngay video.
