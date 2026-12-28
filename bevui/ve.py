@@ -2312,11 +2312,18 @@ def _letter_layout(
     # Khi nhảy, từ 6 chữ được thu tới 62 để vẫn nằm một hàng bên phải tai, trước mặt trời.
     floor = 62 if hopping and len(letters) == 6 else 72
     bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer, floor=floor)
-    one_row = len(letters) < 7 and len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
+    fits = len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
+    # Từ dài vẫn một hàng khi vừa khung và Thỏ thầy không nhảy. Hàng chữ đứng cao hơn tai.
+    one_row = fits and (len(letters) < 7 or not hopping)
     if one_row:
         rows = ((letters, 0, 500),)
     else:
-        split = (len(letters) + 1) // 2
+        parts = [part for part in word.split() if part]
+        if len(parts) >= 2:
+            # Thank you phải tách Thank / you, không tách Than / kyou.
+            split = len(parts[0])
+        else:
+            split = (len(letters) + 1) // 2
         longest = max(split, len(letters) - split)
         # Hai hàng có thể xuống gần tai. Chữ phải đứng bên phải tai Thỏ thầy.
         if not hopping:

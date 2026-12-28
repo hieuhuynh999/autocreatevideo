@@ -162,6 +162,8 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: chữ cái còn nhỏ, bé khó nhìn trong hai giây đầu")
     if lesson and _hop_word_split(lesson):
         errors.append(f"{name}: từ năm hoặc sáu chữ bị tách hàng khi Thỏ thầy nhảy, bé khó đọc")
+    if lesson and _phrase_row_broken(lesson):
+        errors.append(f"{name}: cụm từ bị tách giữa chữ, bé không đọc được Thank you")
     if lesson:
         for beat in (1, 4, 7):
             action = ve.pose_for(lesson, beat)
@@ -274,6 +276,29 @@ def _hop_word_split(lesson: dict) -> bool:
             if max(ys) - min(ys) > 56:
                 return True
             if min(spot["bubble"] for spot in spots) < floor:
+                return True
+    return False
+
+
+def _phrase_row_broken(lesson: dict) -> bool:
+    """Cụm hai từ phải đọc được: một hàng, hoặc tách đúng khoảng trắng."""
+    word = lesson.get("word") or ""
+    parts = [part for part in word.split() if part]
+    if len(parts) < 2:
+        return False
+    first = parts[0]
+    for beat in range(1, 8):
+        hopping = ve.pose_for(lesson, beat) == "hop"
+        for phase in range(ve.FRAMES):
+            spots = ve._letter_layout(word, phase, beat, hopping=hopping)
+            if len(spots) < len(first) + len(parts[1]):
+                continue
+            ys = [spot["y"] for spot in spots]
+            if max(ys) - min(ys) <= 56:
+                continue
+            ordered = sorted(spots, key=lambda spot: spot["index"])
+            top = "".join(spot["char"] for spot in ordered if spot["y"] < (min(ys) + max(ys)) / 2)
+            if top != first:
                 return True
     return False
 
