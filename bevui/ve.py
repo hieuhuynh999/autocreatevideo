@@ -2302,14 +2302,16 @@ def _letter_layout(
     right_limit = 724
     if hopping:
         # Tai phải khi nhảy tới xa nhất ở x=325. Bong bóng xoay còn thò thêm về trái,
-        # nên hàng chữ bắt đầu từ 356. Mép phải nới tới 760, vẫn trước mặt trời ở x=790.
-        # Từ 5 chữ nhờ vậy vừa một hàng, bé đọc được Three thay vì Thr / ee.
+        # nên hàng chữ bắt đầu từ 356. Mép phải giữ 760 để chữ không đè mặt trời ở x=790.
+        # Từ 5 chữ vừa một hàng. Từ 6 chữ thu bong bóng để vẫn đọc được Circle trên một hàng.
         left_limit = 356
         right_limit = 760
     span = right_limit - left_limit
     # Một chữ cái phải thật to ngay giây đầu, nếu không bé không kịp nhìn chữ A, B, C.
     prefer = 168 if len(letters) == 1 else 108 if len(letters) <= 4 else 96 if len(letters) <= 6 else 80
-    bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer)
+    # Khi nhảy, từ 6 chữ được thu tới 62 để vẫn nằm một hàng bên phải tai, trước mặt trời.
+    floor = 62 if hopping and len(letters) == 6 else 72
+    bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer, floor=floor)
     one_row = len(letters) < 7 and len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
     if one_row:
         rows = ((letters, 0, 500),)
