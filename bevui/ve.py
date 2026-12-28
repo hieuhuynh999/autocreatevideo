@@ -2299,9 +2299,13 @@ def _letter_layout(
     """Chỗ đứng của từng chữ. Hàng chữ phải đọc được, không đè lên mặt trời."""
     letters = [char for char in word if char != " "]
     left_limit = 78
-    if hopping:
-        left_limit = 368
     right_limit = 724
+    if hopping:
+        # Tai phải khi nhảy tới xa nhất ở x=325. Bong bóng xoay còn thò thêm về trái,
+        # nên hàng chữ bắt đầu từ 356. Mép phải nới tới 760, vẫn trước mặt trời ở x=790.
+        # Từ 5 chữ nhờ vậy vừa một hàng, bé đọc được Three thay vì Thr / ee.
+        left_limit = 356
+        right_limit = 760
     span = right_limit - left_limit
     # Một chữ cái phải thật to ngay giây đầu, nếu không bé không kịp nhìn chữ A, B, C.
     prefer = 168 if len(letters) == 1 else 108 if len(letters) <= 4 else 96 if len(letters) <= 6 else 80
