@@ -82,6 +82,38 @@ export interface MailRecord {
   at: string;
 }
 
+export type Shift = "before" | "open" | "closed";
+export type AgentDuty = "working" | "waiting" | "resting" | "blocked";
+
+export interface AgentWallet {
+  agentId: string;
+  channelId: ChannelId;
+  role: AgentRole;
+  salaryTokens: number;
+  usedTokens: number;
+  salaryUsd: number;
+  usedUsd: number;
+}
+
+export interface Payroll {
+  month: string;
+  day: string;
+  monthlyUsd: number;
+  daysInPlan: number;
+  tokensPerUsd: number;
+  spentUsdMonth: number;
+  wallets: Record<string, AgentWallet>;
+}
+
+export interface OfficeState {
+  day: string;
+  clock: string;
+  shift: Shift;
+  weekday: string;
+  preview: boolean;
+  lastTickMinute: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -92,6 +124,10 @@ export interface CompanyState {
   events: LoopEvent[];
   forceFail: Partial<Record<ChannelId, "review" | "compare" | null>>;
   mails: MailRecord[];
+  payroll: Payroll;
+  office: OfficeState;
+  previewOffice: boolean;
+  weeklyDoneDay: string;
 }
 
 export interface RunOptions {

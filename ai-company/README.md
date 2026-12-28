@@ -10,6 +10,10 @@ Dashboard CEO cho 3 kênh YouTube. Mỗi kênh có 5 phòng ban riêng:
 
 Vòng ngày: Create → Review → Compare → Post. Bước chưa đạt trả về bước trước. Post chỉ nhận hàng khi Review và Compare cùng đạt trên một artifact.
 
+Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuyền. Ca làm 8:00–17:00 giờ Việt Nam, đủ 30/30 ngày, kể cả thứ 7, chủ nhật và ngày lễ.
+
+Gói vận hành 20 USD/tháng. Mỗi sáng mỗi robot nhận lương token trong ngày. Hết lương thì nghỉ, không làm thêm, để còn token tới cuối tháng.
+
 Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không đổi lịch `us-daily`.
 
 Mail chỉ gửi khi Post xong và khi Review Weekly. Người nhận: `huynhtronghieuiuh@gmail.com`. Create, Review và Compare không gửi mail.

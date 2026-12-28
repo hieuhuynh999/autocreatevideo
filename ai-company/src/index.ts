@@ -1,6 +1,6 @@
 import { channelById } from "./catalog.ts";
 import { DASHBOARD_HTML } from "./dashboard.ts";
-import { runDay, runWeeklyAll, todayNy } from "./engine.ts";
+import { runDay, runWeeklyAll } from "./engine.ts";
 import { runKey } from "./loop.ts";
 import {
   alreadyMailed,
@@ -10,6 +10,8 @@ import {
   sendMail,
   type MailEnv,
 } from "./mail.ts";
+import { officeSnapshot, shiftOf, tickCompany, vnParts } from "./office.ts";
+import { remainingMonthUsd } from "./payroll.ts";
 import { CompanyStore, freshState } from "./store.ts";
 import type { ChannelId, CompanyState } from "./types.ts";
 
@@ -26,6 +28,8 @@ function store(env: Env): DurableObjectStub {
 
 function normalize(state: CompanyState): CompanyState {
   state.mails = state.mails ?? [];
+  state.previewOffice = Boolean(state.previewOffice);
+  state.weeklyDoneDay = state.weeklyDoneDay ?? "";
   return state;
 }
 
@@ -42,12 +46,18 @@ async function writeState(env: Env, state: CompanyState): Promise<void> {
   });
 }
 
-function withToday(state: CompanyState) {
-  return { ...state, today: todayNy() };
+function present(state: CompanyState) {
+  const office = officeSnapshot(state);
+  return {
+    ...state,
+    office,
+    today: office.day,
+    remainMonthUsd: remainingMonthUsd(state),
+  };
 }
 
 async function mailPostIfNeeded(env: Env, state: CompanyState, channelId: ChannelId): Promise<void> {
-  const date = todayNy();
+  const date = vnParts().day;
   const run = state.runs[runKey(channelId, date)];
   if (!run || (run.step !== "posted" && run.step !== "blocked")) return;
   if (run.step === "blocked" && !run.reports.post) return;
@@ -57,10 +67,39 @@ async function mailPostIfNeeded(env: Env, state: CompanyState, channelId: Channe
 }
 
 async function mailWeeklyIfNeeded(env: Env, state: CompanyState): Promise<void> {
-  const weekOf = todayNy();
+  const weekOf = vnParts().day;
   const draft = buildWeeklyMail(state.weekly, weekOf);
   if (alreadyMailed(state, draft.key)) return;
   rememberMail(state, await sendMail(env, draft));
+}
+
+async function mailFinished(env: Env, state: CompanyState): Promise<void> {
+  for (const channel of state.channels) {
+    await mailPostIfNeeded(env, state, channel.id);
+  }
+  if (state.weeklyDoneDay === vnParts().day) await mailWeeklyIfNeeded(env, state);
+}
+
+async function tickAndSave(env: Env): Promise<CompanyState> {
+  const state = await readState(env);
+  if (!state.channels) {
+    const fresh = freshState(env.LIVE_POST === "1");
+    tickCompany(fresh);
+    await mailFinished(env, fresh);
+    await writeState(env, fresh);
+    return fresh;
+  }
+  tickCompany(state);
+  await mailFinished(env, state);
+  await writeState(env, state);
+  return state;
+}
+
+function closedMessage(state: CompanyState): string | null {
+  const shift = shiftOf(new Date(), state.previewOffice);
+  if (shift === "open") return null;
+  if (shift === "before") return "Chưa tới 8:00 giờ Việt Nam. Robot đang nghỉ, 8:00 vào ca.";
+  return "Đã 17:00 giờ Việt Nam. Hết ca, robot nghỉ. 8:00 ngày mai vào lại, kể cả cuối tuần và ngày lễ.";
 }
 
 export default {
@@ -69,37 +108,61 @@ export default {
     if (url.pathname === "/" || url.pathname === "/dashboard") {
       return new Response(DASHBOARD_HTML, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
-    if (url.pathname === "/api/state") {
-      const state = await readState(env);
-      if (!state.channels) {
-        const fresh = freshState(env.LIVE_POST === "1");
-        await writeState(env, fresh);
-        return Response.json(withToday(fresh));
-      }
-      return Response.json(withToday(state));
+    if (url.pathname === "/api/state" || (request.method === "POST" && url.pathname === "/api/tick")) {
+      const state = await tickAndSave(env);
+      return Response.json(present(state));
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
       const body = (await request.json()) as { channelId?: string; forceFail?: "review" | "compare" };
       const channel = channelById(body.channelId ?? "");
       if (!channel) return Response.json({ error: "unknown channel" }, { status: 400 });
       const state = await readState(env);
-      if (body.forceFail) state.forceFail[channel.id] = body.forceFail;
-      const next = runDay(state, channel.id as ChannelId);
+      if (body.forceFail) {
+        state.forceFail[channel.id] = body.forceFail;
+        delete state.runs[runKey(channel.id, vnParts().day)];
+        if (shiftOf(new Date(), state.previewOffice) !== "open") state.previewOffice = true;
+        state.events = [{ at: new Date().toISOString(), channelId: channel.id, step: "review", message: body.forceFail === "review" ? "CEO thử Review chưa đạt. Dây chuyền sẽ trả về Create từng phòng." : "CEO thử Compare chưa đạt. Dây chuyền sẽ trả về Review từng phòng." }, ...state.events].slice(0, 80);
+        await writeState(env, state);
+        return Response.json(present(state));
+      }
+      const closed = closedMessage(state);
+      if (closed) {
+        state.events = [{ at: new Date().toISOString(), channelId: channel.id, step: "paused", message: closed }, ...state.events].slice(0, 80);
+        await writeState(env, state);
+        return Response.json(present(state));
+      }
+      const next = runDay(state, channel.id as ChannelId, vnParts().day);
       await mailPostIfNeeded(env, next, channel.id as ChannelId);
       await writeState(env, next);
-      return Response.json(withToday(next));
+      return Response.json(present(next));
     }
     if (request.method === "POST" && url.pathname === "/api/weekly") {
       const state = await readState(env);
-      const next = runWeeklyAll(state);
+      const closed = closedMessage(state);
+      if (closed) {
+        state.events = [{ at: new Date().toISOString(), channelId: "american-data-daily", step: "paused", message: closed }, ...state.events].slice(0, 80);
+        await writeState(env, state);
+        return Response.json(present(state));
+      }
+      const next = runWeeklyAll(state, vnParts().day);
+      next.weeklyDoneDay = vnParts().day;
       await mailWeeklyIfNeeded(env, next);
       await writeState(env, next);
-      return Response.json(withToday(next));
+      return Response.json(present(next));
+    }
+    if (request.method === "POST" && url.pathname === "/api/preview") {
+      const body = (await request.json()) as { preview?: boolean };
+      const state = await readState(env);
+      state.previewOffice = Boolean(body.preview);
+      if (state.previewOffice) tickCompany(state);
+      await mailFinished(env, state);
+      await writeState(env, state);
+      return Response.json(present(state));
     }
     if (request.method === "POST" && url.pathname === "/api/reset") {
       const fresh = freshState(env.LIVE_POST === "1");
       await writeState(env, fresh);
-      return Response.json(withToday(fresh));
+      return Response.json(present(fresh));
     }
     if (url.pathname === "/favicon.ico") {
       return new Response(null, { status: 204 });
@@ -112,8 +175,12 @@ export default {
         state.events = [{ at: new Date().toISOString(), channelId: "american-data-daily", step: "paused", message: "CEO đang pause. Vòng không chạy." }, ...state.events].slice(0, 80);
       }
       await writeState(env, state);
-      return Response.json(withToday(state));
+      return Response.json(present(state));
     }
     return new Response("not found", { status: 404 });
+  },
+
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    await tickAndSave(env);
   },
 };

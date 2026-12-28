@@ -1,7 +1,27 @@
 import { buildAgents, CHANNELS } from "./catalog.ts";
+import { officeSnapshot } from "./office.ts";
+import { emptyPayroll } from "./payroll.ts";
 import type { CompanyState } from "./types.ts";
 
-export function freshState(livePost = false): CompanyState {
+export function freshState(livePost = false, now = new Date()): CompanyState {
+  const office = officeSnapshot(
+    {
+      paused: false,
+      livePost,
+      channels: CHANNELS,
+      agents: buildAgents(),
+      runs: {},
+      weekly: {},
+      events: [],
+      forceFail: {},
+      mails: [],
+      payroll: emptyPayroll("1970-01-01"),
+      office: { day: "", clock: "", shift: "closed", weekday: "", preview: false, lastTickMinute: "" },
+      previewOffice: false,
+      weeklyDoneDay: "",
+    },
+    now,
+  );
   return {
     paused: false,
     livePost,
@@ -12,6 +32,10 @@ export function freshState(livePost = false): CompanyState {
     events: [],
     forceFail: {},
     mails: [],
+    payroll: emptyPayroll(office.day),
+    office,
+    previewOffice: false,
+    weeklyDoneDay: "",
   };
 }
 
@@ -31,6 +55,13 @@ export class CompanyStore {
       saved.channels = CHANNELS;
       saved.agents = buildAgents();
       saved.mails = saved.mails ?? [];
+      saved.previewOffice = Boolean(saved.previewOffice);
+      saved.weeklyDoneDay = saved.weeklyDoneDay ?? "";
+      if (!saved.payroll || !saved.office) {
+        const fresh = freshState(saved.livePost);
+        saved.payroll = saved.payroll ?? fresh.payroll;
+        saved.office = saved.office ?? fresh.office;
+      }
       return saved;
     }
     return freshState(this.env.LIVE_POST === "1");
