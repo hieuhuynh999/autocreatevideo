@@ -2579,25 +2579,22 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
         if action == "point":
             icon_y = 890
             draw_y = icon_y + int((1.18 - pop) * 30)
-        hand_top, hand_bot, hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
-        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-        # Hình phải chồng lên tầm tay. Hình thấp hơn tay thì kéo lên, nhưng không chui vào hàng chữ.
-        if trial and hand_top is not None and (trial[3] < hand_top + 12 or trial[1] > hand_bot - 12):
-            draw_y += hand_mid - (trial[1] + trial[3]) // 2
+        if action != "hold":
+            icon_x, draw_y = _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-            if trial and trial[1] < 608:
-                draw_y += 608 - trial[1]
-        hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
-        left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
-        if left is None:
+            # Hình cao như cánh diều không được chui xuống thẻ chữ.
+            if trial and trial[3] > 1074 and lesson["slug"] not in NUMBER_SLUGS:
+                draw_y -= trial[3] - 1074
+                icon_x, draw_y = _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
+        else:
+            hand_top, hand_bot, hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-            left = trial[0] if trial else None
-        if left is not None:
-            icon_x += (hand_right + _touch_pad(action)) - left
-        trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
-        # Hình cao như cánh diều không được chui xuống thẻ chữ.
-        if trial and trial[3] > 1074:
-            draw_y -= trial[3] - 1074
+            if trial and hand_top is not None and (trial[3] < hand_top + 12 or trial[1] > hand_bot - 12):
+                draw_y += hand_mid - (trial[1] + trial[3]) // 2
+                trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+                if trial and trial[1] < 608:
+                    draw_y += 608 - trial[1]
+            hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
             left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
             if left is None:
                 trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
@@ -2623,6 +2620,8 @@ def _resnap_short_icon(
         if trial and trial[3] > 1074:
             draw_y -= trial[3] - 1074
         return icon_x, draw_y
+    if action != "hold":
+        return _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
     walk = int(math.sin(phase / 3) * 28)
     hand_top, hand_bot, _hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
     hand_right = (230 + walk) + int(hand * SHORT_RABBIT_SCALE)
@@ -2659,18 +2658,48 @@ def settle_short_picture(lesson: dict, beat: int, phase: int) -> tuple[int, int,
     letter_top = min(box[1] for box in letters)
     letter_bot = max(box[3] for box in letters)
     need = letter_bot + 12 - bounds[1]
+    action = pose_for(lesson, beat)
+    number_level = lesson["slug"] in NUMBER_SLUGS and action in {"point", "hop", "cheer"}
     if need <= 0:
+        if number_level:
+            icon_x, draw_y = _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
         return icon_x, draw_y, scale, 0
-    # Chữ không được chui vào tên kênh. Phần còn thiếu thì hạ hình, tay vẫn sát hình.
-    lift = min(need, max(0, letter_top - 340))
+    # Chữ không được chui vào tên kênh. Quả táo giữ ngang ngón tay, chữ nhích lên.
+    ceiling = 328 if number_level else 340
+    lift = min(need, max(0, letter_top - ceiling))
     remain = need - lift
-    if remain:
+    if remain and not number_level:
         draw_y += remain
         icon_x, draw_y = _resnap_short_icon(lesson, beat, phase, icon_x, draw_y, scale)
         bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
         if bounds and letter_bot - lift + 12 > bounds[1]:
             draw_y += letter_bot - lift + 12 - bounds[1]
             icon_x, draw_y = _resnap_short_icon(lesson, beat, phase, icon_x, draw_y, scale)
+    if number_level:
+        icon_x, draw_y = _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
+        bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+        letters = _letter_row(
+            Image.new("RGB", (1080, 1920), lesson["color"]),
+            lesson["word"],
+            phase,
+            beat,
+            hopping=hopping,
+            lift=lift,
+        )
+        if letters and bounds:
+            letter_bot = max(box[3] for box in letters)
+            letter_top = min(box[1] for box in letters)
+            extra = letter_bot + 12 - bounds[1]
+            if extra > 0:
+                more = min(extra, max(0, letter_top - ceiling))
+                lift += more
+                extra -= more
+            # Tay cổ vũ giơ cao. Nếu chữ đã sát tên kênh thì hạ quả vừa đủ để chữ còn đọc được.
+            if extra > 0:
+                draw_y += extra
+                icon_x, draw_y = _snap_short_to_hand(
+                    lesson, beat, phase, icon_x, draw_y, scale, level=False
+                )
     return icon_x, draw_y, scale, lift
 
 
@@ -2738,8 +2767,188 @@ def _hop_lift(phase: int, scale: float) -> int:
 
 
 def _touch_pad(action: str) -> int:
-    """Hình đang cầm phải chạm tay. Hình được chỉ được cách tay một khoảng nhỏ."""
-    return 0 if action == "hold" else 8
+    """Hình đang cầm phải chạm tay. Hình được chỉ cách ngón tay một khoảng rất nhỏ."""
+    return 0 if action == "hold" else 2
+
+
+_SHORT_PROBE = (12, 18, 24)
+_SHORT_TIP_CACHE: dict[tuple[str, int], tuple[int, int] | None] = {}
+
+
+def _short_fingertip(pose: str, phase: int) -> tuple[int, int] | None:
+    """Mép phải và hàng giữa của ngón tay đang diễn trên Short."""
+    key = (pose, phase)
+    if key in _SHORT_TIP_CACHE:
+        return _SHORT_TIP_CACHE[key]
+    hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
+    if hand_top is None or hand_bot is None:
+        _SHORT_TIP_CACHE[key] = None
+        return None
+    walk = int(math.sin(phase / 3) * 28)
+    cx = 230 + walk
+    rabbit_img = Image.new("RGB", (1080, 1920), _SHORT_PROBE)
+    rabbit(ImageDraw.Draw(rabbit_img), cx, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, pose, phase, talking=True)
+    px = rabbit_img.load()
+    tip_x = None
+    rows: list[tuple[int, int]] = []
+    for y in range(max(0, hand_top), min(1920, hand_bot + 1)):
+        row_right = None
+        for x in range(max(0, cx - 20), min(1080, cx + 360)):
+            if px[x, y] != _SHORT_PROBE:
+                row_right = x
+        if row_right is None:
+            continue
+        rows.append((row_right, y))
+        tip_x = row_right if tip_x is None else max(tip_x, row_right)
+    if tip_x is None or not rows:
+        _SHORT_TIP_CACHE[key] = None
+        return None
+    finger_rows = [y for right, y in rows if right >= tip_x - 8]
+    tip = (tip_x, finger_rows[len(finger_rows) // 2])
+    _SHORT_TIP_CACHE[key] = tip
+    return tip
+
+
+def _short_edge_at_row(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y: int,
+) -> int | None:
+    """Mép trái của hình Short đúng hàng ngón tay đang chỉ."""
+    if y < 0 or y >= 1920:
+        return None
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    px = probe.load()
+    background = lesson["color"]
+    for x in range(1080):
+        if px[x, y] != background:
+            return x
+    return None
+
+
+def _short_apple_bounds(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
+    """Khung quả táo trên Short, bỏ chữ số phía trên để tay chỉ vào đúng quả."""
+    if lesson["slug"] not in NUMBER_SLUGS:
+        return _short_icon_bounds(lesson, cx, cy, phase, scale)
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    top = max(0, cy - int(36 * scale))
+    band = ImageChops.difference(probe, Image.new("RGB", probe.size, lesson["color"])).crop((0, top, 1080, 1920))
+    box = band.getbbox()
+    if not box:
+        return None
+    return box[0], box[1] + top, box[2], box[3] + top
+
+
+def _short_apple_row(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    finger_y: int,
+) -> tuple[int, int] | None:
+    """Hàng quả táo gần ngón tay. Nhóm hai hàng không lấy khe trống giữa hai hàng."""
+    apples = _short_apple_bounds(lesson, cx, cy, phase, scale)
+    if not apples:
+        return None
+    probe = Image.new("RGB", (1080, 1920), lesson["color"])
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    px = probe.load()
+    background = lesson["color"]
+    rows = []
+    for y in range(apples[1], apples[3] + 1):
+        # Chỉ lấy thân quả đỏ. Cuống nâu nối hai hàng sẽ làm ngón tay rơi vào khe trống.
+        if any(px[x, y][0] > 180 and px[x, y][1] < 100 and px[x, y][2] < 120 for x in range(apples[0], apples[2] + 1)):
+            rows.append(y)
+    if not rows:
+        return None
+    bands = []
+    start = prev = rows[0]
+    for y in rows[1:]:
+        if y > prev + 2:
+            bands.append((start, prev))
+            start = y
+        prev = y
+    bands.append((start, prev))
+    return min(bands, key=lambda band: abs(((band[0] + band[1]) // 2) - finger_y))
+
+
+def _level_short_apples(
+    lesson: dict,
+    action: str,
+    phase: int,
+    icon_x: int,
+    draw_y: int,
+    scale: float,
+) -> int:
+    """Đưa thân quả táo lên ngang ngón tay, không để quả nằm dưới bàn tay."""
+    if lesson["slug"] not in NUMBER_SLUGS or action not in {"point", "hop", "cheer"}:
+        return draw_y
+    tip = _short_fingertip(action, phase)
+    if tip is None:
+        return draw_y
+    band = _short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+    if band is None:
+        return draw_y
+    draw_y += tip[1] - (band[0] + band[1]) // 2
+    apples = _short_apple_bounds(lesson, icon_x, draw_y, phase, scale)
+    if apples and apples[3] > 1074:
+        draw_y -= apples[3] - 1074
+    return draw_y
+
+
+def _snap_short_to_hand(
+    lesson: dict,
+    beat: int,
+    phase: int,
+    icon_x: int,
+    draw_y: int,
+    scale: float,
+    level: bool = True,
+) -> tuple[int, int]:
+    """Kéo hình Short tới ngón tay đang diễn. Số thì quả nằm ngang ngón tay."""
+    action = pose_for(lesson, beat)
+    if _reach_hand(action, lesson["slug"], phase) is None or action == "hold":
+        return icon_x, draw_y
+    if level:
+        draw_y = _level_short_apples(lesson, action, phase, icon_x, draw_y, scale)
+    tip = _short_fingertip(action, phase)
+    if tip is None:
+        return icon_x, draw_y
+    want = _touch_pad(action)
+    contact_y = tip[1]
+    for _ in range(4):
+        edge = _short_edge_at_row(lesson, icon_x, draw_y, phase, scale, contact_y)
+        if edge is None:
+            band = _short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+            if band is None:
+                break
+            contact_y = (band[0] + band[1]) // 2
+            edge = _short_edge_at_row(lesson, icon_x, draw_y, phase, scale, contact_y)
+            if edge is None:
+                break
+        if abs((edge - tip[0]) - want) <= 1:
+            break
+        icon_x += (tip[0] + want) - edge
+    bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+    if bounds and bounds[2] > 1048:
+        icon_x -= bounds[2] - 1048
+        if level:
+            draw_y = _level_short_apples(lesson, action, phase, icon_x, draw_y, scale)
+    if bounds and bounds[0] < 36:
+        icon_x += 36 - bounds[0]
+    return icon_x, draw_y
 
 
 def _reach_hand(action: str, slug: str, phase: int) -> int | None:
@@ -2773,8 +2982,27 @@ def short_point_gap(lesson: dict, phase: int = 4, beat: int = 1) -> int | None:
     hand = _reach_hand(action, lesson["slug"], phase)
     if hand is None:
         return None
-    walk = int(math.sin(phase / 3) * 28)
     icon_x, draw_y, scale, _letter_lift = settle_short_picture(lesson, beat, phase)
+    if action != "hold":
+        tip = _short_fingertip(action, phase)
+        if tip is None:
+            return None
+        edge = _short_edge_at_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+        if edge is None:
+            band = _short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+            if band is not None:
+                edge = _short_edge_at_row(
+                    lesson, icon_x, draw_y, phase, scale, (band[0] + band[1]) // 2
+                )
+        if edge is None:
+            bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            if not bounds:
+                return None
+            if tip[1] < bounds[1]:
+                return bounds[1] - tip[1]
+            return tip[1] - bounds[3]
+        return edge - tip[0]
+    walk = int(math.sin(phase / 3) * 28)
     trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
     if not trial:
         return None
@@ -2782,7 +3010,6 @@ def short_point_gap(lesson: dict, phase: int = 4, beat: int = 1) -> int | None:
     hand_top, hand_bot, hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
     left = _short_icon_left(lesson, icon_x, draw_y, phase, scale, hand_top, hand_bot)
     if left is None:
-        # Hình chưa nằm ngang tầm tay.
         if hand_mid is not None and hand_mid < trial[1]:
             return trial[1] - hand_mid
         if hand_mid is not None and hand_mid > trial[3]:
@@ -3059,12 +3286,26 @@ def _snap_long_to_finger(
             lesson, pose, phase, icon_x, trial_y, scale, tip_x, contact_y, want
         )
         if _long_place_ok(lesson, pose, phase, trial_x, trial_y, scale, gap):
-            return trial_x, trial_y
+            if lesson["slug"] not in NUMBER_SLUGS or pose not in {"point", "cheer", "hop"}:
+                return trial_x, trial_y
+            apples = _long_apple_bounds(lesson, trial_x, trial_y, phase, scale)
+            if not apples:
+                return trial_x, trial_y
+            level = abs(((apples[1] + apples[3]) // 2) - contact_y)
+            if level <= 6:
+                return trial_x, trial_y
+            if best is None or level < best[0]:
+                best = (level, trial_x, trial_y)
+            continue
         if gap is None:
             continue
         if _long_face_hit(pose, phase, lesson, trial_x, trial_y, scale):
             continue
         err = abs(gap - want)
+        if lesson["slug"] in NUMBER_SLUGS and pose in {"point", "cheer", "hop"}:
+            apples = _long_apple_bounds(lesson, trial_x, trial_y, phase, scale)
+            if apples:
+                err = abs(((apples[1] + apples[3]) // 2) - contact_y) + err
         if best is None or err < best[0]:
             best = (err, trial_x, trial_y)
     if best is not None:
