@@ -339,16 +339,23 @@ def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
     cheer = folder / "dai" / "3-0.png"
     if not cheer.exists() or _long_frame_stale(first, cheer, "Nhắc lại", "cheer"):
         errors.append("dai-tuan: nhịp nhắc lại còn để hình của từ nằm xa tay đang giơ")
-    gaps = []
+    pointed = folder / "dai" / "2-0.png"
+    if not pointed.exists() or _long_frame_stale(first, pointed, first["sentence"], "point"):
+        errors.append("dai-tuan: nhịp chỉ còn để hình của từ nằm xa ngón tay")
+    loose = []
     for lesson in lessons:
         action = ve.pose_for(lesson, 2)
         for pose in dict.fromkeys((action, "point", "cheer")):
-            for phase in range(15):
-                gap = ve.long_point_gap(lesson, pose, phase)
-                if gap is not None:
-                    gaps.append(gap)
-    if gaps and (min(gaps) < 0 or max(gaps) > 28):
-        errors.append(f"dai-tuan: tay đang diễn chưa sát hình, cách {max(gaps)} px")
+            gaps = [ve.long_point_gap(lesson, pose, phase) for phase in range(15)]
+            gaps = [gap for gap in gaps if gap is not None]
+            if not gaps:
+                continue
+            # Hình đang cầm phải chạm tay. Ngón tay chỉ được cách hình tối đa 8 px.
+            low, high = (-64, 8) if pose == "hold" else (-2, 8)
+            if min(gaps) < low or max(gaps) > high:
+                loose.append(f"{lesson['word']} {max(gaps)} px")
+    if loose:
+        errors.append("dai-tuan: tay đang diễn chưa sát hình: " + ", ".join(loose[:4]))
     words = meta.get("words") or []
     if words and words[0] != first["word"]:
         errors.append("dai-tuan: từ mở đầu không khớp tuần đang ôn")

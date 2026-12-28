@@ -1024,8 +1024,9 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.line((cx + int(28 * s), cy + int(40 * s), cx + int(72 * s) + int(stride * s), cy + int(96 * s)), fill=INK, width=6)
         draw.ellipse(box(-48 - stride, 100, -16 - stride, 118), fill=(70, 48, 40))
         draw.ellipse(box(58 + stride, 86, 92 + stride, 104), fill=(70, 48, 40))
-        draw.line((cx - int(128 * s), cy - int(36 * s), cx - int(78 * s), cy - int(28 * s)), fill=(90, 110, 140), width=4)
-        draw.line((cx - int(138 * s), cy - int(8 * s), cx - int(88 * s), cy), fill=(90, 110, 140), width=4)
+        # Vệt chạy nằm phía sau, bên phải, để tay Thỏ thầy chạm vào bạn nhỏ chứ không chạm vệt.
+        draw.line((cx + int(108 * s), cy - int(36 * s), cx + int(158 * s), cy - int(28 * s)), fill=(90, 110, 140), width=4)
+        draw.line((cx + int(112 * s), cy - int(8 * s), cx + int(168 * s), cy), fill=(90, 110, 140), width=4)
     elif slug == "happy":
         skin = (255, 214, 120)
         draw.ellipse(box(-96, -96, 96, 96), fill=skin, outline=INK, width=5)
@@ -2857,6 +2858,220 @@ def _long_apple_bounds(
     return _icon_bounds(lesson, cx, cy, phase, scale, top, 720)
 
 
+def _long_fingertip(pose: str, phase: int) -> tuple[int, int] | None:
+    """Mép phải và hàng giữa của ngón tay đang diễn trên video ôn tuần."""
+    hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, 390, 1.2)
+    if hand_top is None or hand_bot is None:
+        return None
+    walk = int(math.sin(phase / 3) * 10)
+    cx = 230 + walk
+    rabbit_img = Image.new("RGB", (1280, 720), CREAM)
+    rabbit(ImageDraw.Draw(rabbit_img), cx, 390, 1.2, pose, phase, talking=True)
+    px = rabbit_img.load()
+    tip_x = None
+    rows: list[tuple[int, int]] = []
+    for y in range(max(0, hand_top), min(720, hand_bot + 1)):
+        row_right = None
+        for x in range(max(0, cx - 10), min(1280, cx + 280)):
+            if px[x, y] != CREAM:
+                row_right = x
+        if row_right is None:
+            continue
+        rows.append((row_right, y))
+        tip_x = row_right if tip_x is None else max(tip_x, row_right)
+    if tip_x is None or not rows:
+        return None
+    finger_rows = [y for right, y in rows if right >= tip_x - 6]
+    if not finger_rows:
+        return None
+    return tip_x, finger_rows[len(finger_rows) // 2]
+
+
+def _icon_left_at_row(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y: int,
+) -> int | None:
+    """Mép trái của hình đúng hàng ngón tay đang chỉ."""
+    if y < 0 or y >= 720:
+        return None
+    probe = Image.new("RGB", (1280, 720), CREAM)
+    icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
+    px = probe.load()
+    for x in range(1280):
+        if px[x, y] != CREAM:
+            return x
+    return None
+
+
+def _long_contact_bounds(
+    lesson: dict,
+    pose: str,
+    icon_x: int,
+    icon_y: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
+    """Khung hình mà ngón tay phải chạm. Số thì lấy thân quả, không lấy chữ số."""
+    if pose == "point" and lesson["slug"] in NUMBER_SLUGS:
+        return _long_apple_bounds(lesson, icon_x, icon_y, phase, scale)
+    return _icon_bounds(lesson, icon_x, icon_y, phase, scale)
+
+
+def _long_rabbit_cy(pose: str, phase: int) -> int:
+    """Tâm dọc của Thỏ thầy trên khung ôn, đã tính lúc nhảy."""
+    hop = _hop_lift(phase, 1.2) if pose == "hop" else 0
+    return 390 + hop
+
+
+def _long_face_hit(
+    pose: str,
+    phase: int,
+    lesson: dict,
+    icon_x: int,
+    icon_y: int,
+    scale: float,
+) -> bool:
+    """Hình ôn có đè lên mặt hoặc tai Thỏ thầy hay không."""
+    walk = int(math.sin(phase / 3) * 10)
+    cx = 230 + walk
+    cy = _long_rabbit_cy(pose, phase)
+    s = 1.2
+    probe = Image.new("RGB", (1280, 720), CREAM)
+    icon(ImageDraw.Draw(probe), lesson, icon_x, icon_y, phase, scale)
+    px = probe.load()
+    rx = 56 * s + 6
+    ry = 54 * s + 6
+    head_cy = cy + 4 * s
+    top = max(0, int(head_cy - ry))
+    bot = min(719, int(head_cy + ry))
+    left = max(0, int(cx - rx))
+    right = min(1279, int(cx + rx))
+    for y in range(top, bot + 1):
+        for x in range(left, right + 1):
+            nx = (x - cx) / rx
+            ny = (y - head_cy) / ry
+            if nx * nx + ny * ny <= 1 and px[x, y] != CREAM:
+                return True
+    ear_tilt = int(math.sin(phase / 2.4) * 7)
+    ears = (
+        (
+            cx + int(-40 * s) - 6,
+            cy + int((-112 + ear_tilt) * s) - 6,
+            cx + int(-8 * s) + 6,
+            cy + int((-28 + ear_tilt) * s) + 6,
+        ),
+        (
+            cx + int(8 * s) - 6,
+            cy + int((-112 - ear_tilt) * s) - 6,
+            cx + int(40 * s) + 6,
+            cy + int((-28 - ear_tilt) * s) + 6,
+        ),
+    )
+    for x0, y0, x1, y1 in ears:
+        for y in range(max(0, y0), min(720, y1 + 1)):
+            for x in range(max(0, x0), min(1280, x1 + 1)):
+                if px[x, y] != CREAM:
+                    return True
+    return False
+
+
+def _snap_long_x(
+    lesson: dict,
+    pose: str,
+    phase: int,
+    icon_x: int,
+    icon_y: int,
+    scale: float,
+    tip_x: int,
+    contact_y: int,
+    want: int,
+) -> tuple[int, int | None]:
+    """Dời hình ngang để mép đúng hàng ngón tay cách ngón tay đúng khoảng cần."""
+    edge = None
+    for _ in range(4):
+        edge = _icon_left_at_row(lesson, icon_x, icon_y, phase, scale, contact_y)
+        if edge is None:
+            return icon_x, None
+        if abs((edge - tip_x) - want) <= 1:
+            break
+        icon_x += (tip_x + want) - edge
+    bounds = _icon_bounds(lesson, icon_x, icon_y, phase, scale)
+    if bounds and bounds[2] > 1208:
+        icon_x -= bounds[2] - 1208
+    if bounds and bounds[0] < 48:
+        icon_x += 48 - bounds[0]
+    edge = _icon_left_at_row(lesson, icon_x, icon_y, phase, scale, contact_y)
+    gap = None if edge is None else edge - tip_x
+    return icon_x, gap
+
+
+def _long_place_ok(
+    lesson: dict,
+    pose: str,
+    phase: int,
+    icon_x: int,
+    icon_y: int,
+    scale: float,
+    gap: int | None,
+) -> bool:
+    """Hình ôn nằm trong khung, sát ngón tay, và không che mặt Thỏ thầy."""
+    if gap is None:
+        return False
+    low, high = (-64, 8) if pose == "hold" else (-2, 8)
+    if gap < low or gap > high:
+        return False
+    bounds = _icon_bounds(lesson, icon_x, icon_y, phase, scale)
+    if not bounds or bounds[1] < 120 or bounds[3] > 668 or bounds[0] < 48 or bounds[2] > 1216:
+        return False
+    return not _long_face_hit(pose, phase, lesson, icon_x, icon_y, scale)
+
+
+def _snap_long_to_finger(
+    lesson: dict,
+    pose: str,
+    phase: int,
+    icon_x: int,
+    icon_y: int,
+    scale: float,
+) -> tuple[int, int]:
+    """Kéo hình ôn tới đúng ngón tay. Hình rộng được nhích dọc để mặt vẫn hiện."""
+    if _reach_hand(pose, lesson["slug"], phase) is None:
+        return icon_x, icon_y
+    tip = _long_fingertip(pose, phase)
+    if tip is None:
+        return icon_x, icon_y
+    tip_x, contact_y = tip
+    want = -4 if pose == "hold" else 2
+    offsets = [0]
+    for step in range(2, 132, 2):
+        offsets.extend((-step, step))
+    best: tuple[int, int, int] | None = None
+    for dy in offsets:
+        trial_y = icon_y + dy
+        bounds = _long_contact_bounds(lesson, pose, icon_x, trial_y, phase, scale)
+        if not bounds or contact_y < bounds[1] or contact_y > bounds[3]:
+            continue
+        trial_x, gap = _snap_long_x(
+            lesson, pose, phase, icon_x, trial_y, scale, tip_x, contact_y, want
+        )
+        if _long_place_ok(lesson, pose, phase, trial_x, trial_y, scale, gap):
+            return trial_x, trial_y
+        if gap is None:
+            continue
+        if _long_face_hit(pose, phase, lesson, trial_x, trial_y, scale):
+            continue
+        err = abs(gap - want)
+        if best is None or err < best[0]:
+            best = (err, trial_x, trial_y)
+    if best is not None:
+        return best[1], best[2]
+    return icon_x, icon_y
+
+
 def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]:
     """Chỗ đặt hình ôn tuần, sát tay đang diễn."""
     walk = int(math.sin(phase / 3) * 10)
@@ -2904,82 +3119,29 @@ def _long_picture(lesson: dict, pose: str, phase: int) -> tuple[int, int, float]
     elif pose == "clap":
         icon_x = 500 + walk
         icon_y = 390 + int(_hand_mid_y("clap", phase) * 1.2)
-    reach = _reach_hand(pose, lesson["slug"], phase)
-    if reach is not None:
-        # Hình ôn nằm sát tay đang diễn. Điểm chỉ lấy mép ngang tầm tay.
-        if pose == "point":
-            trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale, 430, 520)
-        else:
-            trial = _icon_bounds(lesson, icon_x, icon_y, phase, icon_scale)
-        if trial:
-            hand_right = (230 + walk) + int(reach * 1.2)
-            left = trial[0]
-            # Kéo hình theo mép nằm ngang tầm tay, kể cả khi vành mũ hay tia nắng nằm ngoài tầm tay.
-            hand_top, hand_bot, _hand_mid = _hand_band(pose, phase, 390, 1.2)
-            band_left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
-            if band_left is not None:
-                left = band_left
-            icon_x += (hand_right + 2) - left
-    if pose == "point" and lesson["slug"] in NUMBER_SLUGS:
-        # Quả táo phải nằm ngang ngón tay. Chữ số phía trên không được tính là chỗ tay chỉ.
-        hand_top, hand_bot, hand_mid = _hand_band("point", phase, 390, 1.2)
-        apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
-        if apples and hand_mid is not None:
-            apple_mid = (apples[1] + apples[3]) // 2
-            if abs(apple_mid - hand_mid) > 16 or apples[1] > hand_bot - 8:
-                icon_y += hand_mid - apple_mid
-                apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
-                if apples and apples[3] > 660:
-                    icon_y -= apples[3] - 660
-                    apples = _long_apple_bounds(lesson, icon_x, icon_y, phase, icon_scale)
-                if apples and hand_top is not None and hand_bot is not None:
-                    reach = _reach_hand("point", lesson["slug"], phase)
-                    if reach is not None:
-                        hand_right = (230 + walk) + int(reach * 1.2)
-                        left = _long_icon_left(lesson, icon_x, icon_y, phase, icon_scale, hand_top, hand_bot)
-                        if left is None:
-                            left = apples[0]
-                        icon_x += (hand_right + 2) - left
+    # Hình ôn nằm sát ngón tay đang diễn, đo đúng hàng ngón tay chạm tới.
+    icon_x, icon_y = _snap_long_to_finger(lesson, pose, phase, icon_x, icon_y, icon_scale)
     return icon_x, icon_y, icon_scale
 
 
 def long_point_gap(lesson: dict, pose: str, phase: int = 0) -> int | None:
-    """Khoảng từ bàn tay đang diễn tới mép hình trên video ôn tuần."""
+    """Khoảng từ ngón tay đang diễn tới mép hình, đo đúng hàng ngón tay chạm tới."""
     if _reach_hand(pose, lesson["slug"], phase) is None:
         return None
-    walk = int(math.sin(phase / 3) * 10)
-    cx = 230 + walk
-    icon_x, icon_y, scale = _long_picture(lesson, pose, phase)
-    hand_top, hand_bot, hand_mid = _hand_band(pose, phase, 390, 1.2)
-    if hand_top is None or hand_bot is None:
+    tip = _long_fingertip(pose, phase)
+    if tip is None:
         return None
-    rabbit_img = Image.new("RGB", (1280, 720), CREAM)
-    rabbit(ImageDraw.Draw(rabbit_img), cx, 390, 1.2, pose, phase, talking=True)
-    rabbit_px = rabbit_img.load()
-    hand_right = None
-    for y in range(max(0, hand_top), min(720, hand_bot + 1)):
-        for x in range(max(0, cx - 10), min(1280, cx + 240)):
-            if rabbit_px[x, y] != CREAM:
-                hand_right = x if hand_right is None else max(hand_right, x)
-    counting = lesson["slug"] in NUMBER_SLUGS and pose == "point"
-    bounds = _long_apple_bounds(lesson, icon_x, icon_y, phase, scale) if counting else None
-    if counting and bounds and hand_mid is not None:
-        # Ngón tay phải chạm thân quả, không chỉ chạm chữ số phía trên.
-        if hand_mid < bounds[1]:
-            return bounds[1] - hand_mid
-        if hand_mid > bounds[3]:
-            return hand_mid - bounds[3]
-    left = _long_icon_left(lesson, icon_x, icon_y, phase, scale, hand_top, hand_bot)
-    if counting and bounds:
-        left = bounds[0] if left is None else max(left, bounds[0])
-    if hand_right is None or left is None:
-        bounds = bounds or _icon_bounds(lesson, icon_x, icon_y, phase, scale)
-        if hand_mid is not None and bounds and hand_mid < bounds[1]:
-            return bounds[1] - hand_mid
-        if hand_mid is not None and bounds and hand_mid > bounds[3]:
-            return hand_mid - bounds[3]
+    tip_x, contact_y = tip
+    icon_x, icon_y, scale = _long_picture(lesson, pose, phase)
+    bounds = _long_contact_bounds(lesson, pose, icon_x, icon_y, phase, scale)
+    if bounds and (contact_y < bounds[1] or contact_y > bounds[3]):
+        if contact_y < bounds[1]:
+            return bounds[1] - contact_y
+        return contact_y - bounds[3]
+    edge = _icon_left_at_row(lesson, icon_x, icon_y, phase, scale, contact_y)
+    if edge is None:
         return 99
-    return left - hand_right
+    return edge - tip_x
 
 
 def long_frame(
