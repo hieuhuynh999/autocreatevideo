@@ -361,6 +361,74 @@ def rabbit(
     )
 
 
+# Nhịp cổ vũ giơ tay cao. Chữ số đứng cạnh quả để nhóm táo còn ngang tay,
+# và chữ bay không phải đẩy quả xuống dưới ngón tay.
+_SHORT_CHEER_DIGIT_SIDE = 0
+_NUMBER_RIGHT = {
+    "one": 78,
+    "two": 112,
+    "three": 166,
+    "four": 157,
+    "five": 196,
+    "six": 112,
+    "seven": 130,
+    "eight": 130,
+    "nine": 136,
+    "ten": 136,
+}
+
+
+def _push_cheer_digit(lesson: dict, beat: int) -> bool:
+    global _SHORT_CHEER_DIGIT_SIDE
+    if lesson.get("slug") in _NUMBER_RIGHT and pose_for(lesson, beat) == "cheer":
+        _SHORT_CHEER_DIGIT_SIDE += 1
+        return True
+    return False
+
+
+def _pop_cheer_digit(pushed: bool) -> None:
+    global _SHORT_CHEER_DIGIT_SIDE
+    if pushed and _SHORT_CHEER_DIGIT_SIDE:
+        _SHORT_CHEER_DIGIT_SIDE -= 1
+
+
+def _draw_number_label(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    scale: float,
+    label: str,
+    face,
+    above: int,
+) -> None:
+    """Chữ số nằm trên nhóm táo. Khi cổ vũ thì đứng bên phải, ngang thân quả."""
+    box_t = draw.textbbox((0, 0), label, font=face)
+    width = box_t[2] - box_t[0]
+    height = box_t[3] - box_t[1]
+    if _SHORT_CHEER_DIGIT_SIDE:
+        right = _NUMBER_RIGHT.get(_number_slug_for_label(label), 120)
+        x = cx + int((right + 16) * scale)
+        y = cy + int(28 * scale) - height // 2
+        draw.text((x, y), label, font=face, fill=INK)
+        return
+    draw.text((cx - width // 2, cy - int(above * scale)), label, font=face, fill=INK)
+
+
+def _number_slug_for_label(label: str) -> str:
+    return {
+        "1": "one",
+        "2": "two",
+        "3": "three",
+        "4": "four",
+        "5": "five",
+        "6": "six",
+        "7": "seven",
+        "8": "eight",
+        "9": "nine",
+        "10": "ten",
+    }.get(label, "")
+
+
 def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int = 0, scale: float = 1.0) -> None:
     """Hình lớn đi cùng từ. Con vật chớp mắt, đuôi vẫy. Quả nảy và lắc lá."""
     slug = lesson["slug"]
@@ -561,8 +629,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         count = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}[slug]
         label = str(count)
         face = font(int(110 * s))
-        box_t = draw.textbbox((0, 0), label, font=face)
-        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(168 * s)), label, font=face, fill=INK)
+        _draw_number_label(draw, cx, cy, s, label, face, 168)
         radius = 78 if count == 1 else (58 if count <= 3 else 40)
         span = 0 if count == 1 else (108 if count <= 3 else 78)
         start = -((count - 1) * span) // 2
@@ -1045,8 +1112,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.ellipse(box(-28, 8 + tear, -12, 32 + tear), fill=(90, 150, 220))
     elif slug == "six":
         face = font(int(110 * s))
-        box_t = draw.textbbox((0, 0), "6", font=face)
-        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(176 * s)), "6", font=face, fill=INK)
+        _draw_number_label(draw, cx, cy, s, "6", face, 176)
         for row, y in enumerate((-6, 62)):
             for col in range(3):
                 ax = (col - 1) * 78
@@ -1252,8 +1318,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         count = 7 if slug == "seven" else 8
         face = font(int(110 * s))
         label = str(count)
-        box_t = draw.textbbox((0, 0), label, font=face)
-        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(176 * s)), label, font=face, fill=INK)
+        _draw_number_label(draw, cx, cy, s, label, face, 176)
         rows = (4, 3) if count == 7 else (4, 4)
         for row, amount in enumerate(rows):
             y = -8 + row * 68
@@ -1456,8 +1521,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         count = 9 if slug == "nine" else 10
         face = font(int(100 * s))
         label = str(count)
-        box_t = draw.textbbox((0, 0), label, font=face)
-        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(176 * s)), label, font=face, fill=INK)
+        _draw_number_label(draw, cx, cy, s, label, face, 176)
         rows = (5, 4) if count == 9 else (5, 5)
         for row, amount in enumerate(rows):
             y = -4 + row * 62
@@ -2510,12 +2574,16 @@ def short_frame(
     walk = int(math.sin(phase / 3) * 28)
     rabbit(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, pose, phase, talking=True)
     action = pose_for(lesson, beat)
-    icon_x, draw_y, scale, letter_lift = settle_short_picture(lesson, beat, phase)
-    letter_boxes = _letter_row(
-        image, lesson["word"], phase, beat, hopping=pose == "hop", lift=letter_lift
-    )
-    draw = ImageDraw.Draw(image)
-    icon(draw, lesson, icon_x, draw_y, phase, scale)
+    pushed = _push_cheer_digit(lesson, beat)
+    try:
+        icon_x, draw_y, scale, letter_lift = settle_short_picture(lesson, beat, phase)
+        letter_boxes = _letter_row(
+            image, lesson["word"], phase, beat, hopping=pose == "hop", lift=letter_lift
+        )
+        draw = ImageDraw.Draw(image)
+        icon(draw, lesson, icon_x, draw_y, phase, scale)
+    finally:
+        _pop_cheer_digit(pushed)
     if action == "eat":
         _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
     elif action == "hold":
@@ -2546,8 +2614,23 @@ def _short_icon_bounds(
     cy: int,
     phase: int,
     scale: float,
+    beat: int | None = None,
 ) -> tuple[int, int, int, int] | None:
     """Khung hình của từ trên Short dọc, để tay chỉ chạm đúng mép hình."""
+    pushed = _push_cheer_digit(lesson, beat) if beat is not None else False
+    try:
+        return _short_icon_bounds_drawn(lesson, cx, cy, phase, scale)
+    finally:
+        _pop_cheer_digit(pushed)
+
+
+def _short_icon_bounds_drawn(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
     probe = Image.new("RGB", (1080, 1920), lesson["color"])
     icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
     box = ImageChops.difference(probe, Image.new("RGB", probe.size, lesson["color"])).getbbox()
@@ -2676,6 +2759,15 @@ def _resnap_short_icon(
 
 
 def settle_short_picture(lesson: dict, beat: int, phase: int) -> tuple[int, int, float, int]:
+    """Giữ hình cạnh tay, và giữ chữ bay phía trên hình, dưới tên kênh."""
+    pushed = _push_cheer_digit(lesson, beat)
+    try:
+        return _settle_short_picture(lesson, beat, phase)
+    finally:
+        _pop_cheer_digit(pushed)
+
+
+def _settle_short_picture(lesson: dict, beat: int, phase: int) -> tuple[int, int, float, int]:
     """Giữ hình cạnh tay, và giữ chữ bay phía trên hình, dưới tên kênh."""
     icon_x, draw_y, scale = place_short_icon(lesson, beat, phase)
     # Nhịp hóa hình: chữ bay vào hình. Không tách chữ khỏi hình lúc đó.
@@ -2848,8 +2940,24 @@ def _short_edge_at_row(
     phase: int,
     scale: float,
     y: int,
+    beat: int | None = None,
 ) -> int | None:
     """Mép trái của hình Short đúng hàng ngón tay đang chỉ."""
+    pushed = _push_cheer_digit(lesson, beat) if beat is not None else False
+    try:
+        return _short_edge_at_row_drawn(lesson, cx, cy, phase, scale, y)
+    finally:
+        _pop_cheer_digit(pushed)
+
+
+def _short_edge_at_row_drawn(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    y: int,
+) -> int | None:
     if y < 0 or y >= 1920:
         return None
     probe = Image.new("RGB", (1080, 1920), lesson["color"])
@@ -2868,10 +2976,25 @@ def _short_apple_bounds(
     cy: int,
     phase: int,
     scale: float,
+    beat: int | None = None,
 ) -> tuple[int, int, int, int] | None:
     """Khung quả táo trên Short, bỏ chữ số phía trên để tay chỉ vào đúng quả."""
+    pushed = _push_cheer_digit(lesson, beat) if beat is not None else False
+    try:
+        return _short_apple_bounds_drawn(lesson, cx, cy, phase, scale)
+    finally:
+        _pop_cheer_digit(pushed)
+
+
+def _short_apple_bounds_drawn(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+) -> tuple[int, int, int, int] | None:
     if lesson["slug"] not in NUMBER_SLUGS:
-        return _short_icon_bounds(lesson, cx, cy, phase, scale)
+        return _short_icon_bounds_drawn(lesson, cx, cy, phase, scale)
     probe = Image.new("RGB", (1080, 1920), lesson["color"])
     icon(ImageDraw.Draw(probe), lesson, cx, cy, phase, scale)
     top = max(0, cy - int(36 * scale))
@@ -2889,9 +3012,25 @@ def _short_apple_row(
     phase: int,
     scale: float,
     finger_y: int,
+    beat: int | None = None,
 ) -> tuple[int, int] | None:
     """Hàng quả táo gần ngón tay. Nhóm hai hàng không lấy khe trống giữa hai hàng."""
-    apples = _short_apple_bounds(lesson, cx, cy, phase, scale)
+    pushed = _push_cheer_digit(lesson, beat) if beat is not None else False
+    try:
+        return _short_apple_row_drawn(lesson, cx, cy, phase, scale, finger_y)
+    finally:
+        _pop_cheer_digit(pushed)
+
+
+def _short_apple_row_drawn(
+    lesson: dict,
+    cx: int,
+    cy: int,
+    phase: int,
+    scale: float,
+    finger_y: int,
+) -> tuple[int, int] | None:
+    apples = _short_apple_bounds_drawn(lesson, cx, cy, phase, scale)
     if not apples:
         return None
     probe = Image.new("RGB", (1080, 1920), lesson["color"])
@@ -3019,15 +3158,15 @@ def short_point_gap(lesson: dict, phase: int = 4, beat: int = 1) -> int | None:
         tip = _short_fingertip(action, phase)
         if tip is None:
             return None
-        edge = _short_edge_at_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+        edge = _short_edge_at_row(lesson, icon_x, draw_y, phase, scale, tip[1], beat)
         if edge is None:
-            band = _short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+            band = _short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1], beat)
             if band is not None:
                 edge = _short_edge_at_row(
-                    lesson, icon_x, draw_y, phase, scale, (band[0] + band[1]) // 2
+                    lesson, icon_x, draw_y, phase, scale, (band[0] + band[1]) // 2, beat
                 )
         if edge is None:
-            bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            bounds = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale, beat)
             if not bounds:
                 return None
             if tip[1] < bounds[1]:

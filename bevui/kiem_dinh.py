@@ -187,7 +187,7 @@ def _short_errors(folder: Path, name: str) -> list[str]:
                     tip = ve._short_fingertip(action, phase)
                     icon_x, draw_y, scale, _lift = ve.settle_short_picture(lesson, beat, phase)
                     band = (
-                        ve._short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+                        ve._short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1], beat)
                         if tip
                         else None
                     )
@@ -359,7 +359,7 @@ def _letters_cover_picture(lesson: dict) -> bool:
             if not letters:
                 continue
             icon_x, draw_y, scale, _lift = ve.settle_short_picture(lesson, beat, phase)
-            icon = ve._short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
+            icon = ve._short_icon_bounds(lesson, icon_x, draw_y, phase, scale, beat)
             if icon and any(_overlaps(letter, icon) for letter in letters):
                 return True
     return False
