@@ -12,7 +12,7 @@ import {
 } from "./mail.ts";
 import { officeSnapshot, shiftOf, tickCompany, vnParts } from "./office.ts";
 import { remainingMonthUsd } from "./payroll.ts";
-import { CompanyStore, freshState } from "./store.ts";
+import { CompanyStore, freshState, hydrateState, runDailyLearning } from "./store.ts";
 import type { ChannelId, CompanyState } from "./types.ts";
 
 export { CompanyStore };
@@ -27,10 +27,7 @@ function store(env: Env): DurableObjectStub {
 }
 
 function normalize(state: CompanyState): CompanyState {
-  state.mails = state.mails ?? [];
-  state.previewOffice = Boolean(state.previewOffice);
-  state.weeklyDoneDay = state.weeklyDoneDay ?? "";
-  return state;
+  return hydrateState(state);
 }
 
 async function readState(env: Env): Promise<CompanyState> {
@@ -85,11 +82,13 @@ async function tickAndSave(env: Env): Promise<CompanyState> {
   if (!state.channels) {
     const fresh = freshState(env.LIVE_POST === "1");
     tickCompany(fresh);
+    await runDailyLearning(fresh, vnParts().day);
     await mailFinished(env, fresh);
     await writeState(env, fresh);
     return fresh;
   }
   tickCompany(state);
+  await runDailyLearning(state, vnParts().day);
   await mailFinished(env, state);
   await writeState(env, state);
   return state;
@@ -166,6 +165,12 @@ export default {
     }
     if (url.pathname === "/favicon.ico") {
       return new Response(null, { status: 204 });
+    }
+    if (request.method === "POST" && url.pathname === "/api/skills") {
+      const state = await readState(env);
+      await runDailyLearning(state, vnParts().day, true);
+      await writeState(env, state);
+      return Response.json(present(state));
     }
     if (request.method === "POST" && url.pathname === "/api/pause") {
       const body = (await request.json()) as { paused?: boolean };

@@ -8,6 +8,9 @@ export const CHANNELS: Channel[] = [
     language: "en-US",
     pipeline: "us-daily",
     niche: "U.S. news and public data",
+    youtubeId: "UCE056WfiFMV6k4N5irnIDnA",
+    genre: "Tin tức và số liệu Mỹ",
+    researchQuery: "United States news today",
   },
   {
     id: "be-vui-english",
@@ -16,6 +19,9 @@ export const CHANNELS: Channel[] = [
     language: "en",
     pipeline: "cartoon",
     niche: "English for children",
+    youtubeId: "UCaPmY_-r53SO7qrmvAPlr4g",
+    genre: "Tiếng Anh cho trẻ em",
+    researchQuery: "toddler English songs shorts",
   },
   {
     id: "hieu-iot",
@@ -24,6 +30,9 @@ export const CHANNELS: Channel[] = [
     language: "vi",
     pipeline: "hieu-iot",
     niche: "IoT lessons",
+    youtubeId: "UC0pADHlLG9O7N79EIcpKAkQ",
+    genre: "Bài học IoT",
+    researchQuery: "ESP32 Arduino IoT lesson",
   },
 ];
 

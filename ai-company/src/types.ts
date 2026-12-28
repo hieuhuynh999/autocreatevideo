@@ -10,6 +10,9 @@ export interface Channel {
   language: string;
   pipeline: string;
   niche: string;
+  youtubeId: string;
+  genre: string;
+  researchQuery: string;
 }
 
 export interface AgentSeat {
@@ -114,6 +117,81 @@ export interface OfficeState {
   lastTickMinute: string;
 }
 
+export interface SkillItem {
+  id: string;
+  name: string;
+  level: number;
+  peak: number;
+  note: string;
+  source: string;
+  updatedDay: string;
+}
+
+export interface AgentSkillBook {
+  agentId: string;
+  channelId: ChannelId;
+  role: AgentRole;
+  genre: string;
+  level: number;
+  peak: number;
+  skills: SkillItem[];
+  lastUpdateDay: string;
+  lastSource: string;
+  lastFinding: string;
+  lastError: string;
+}
+
+export interface ResearchItem {
+  title: string;
+  source: string;
+  url: string;
+}
+
+export interface ChannelResearch {
+  channelId: ChannelId;
+  day: string;
+  ok: boolean;
+  query: string;
+  items: ResearchItem[];
+  error: string;
+  at: string;
+}
+
+export interface GoalMark {
+  id: string;
+  label: string;
+  current: number | null;
+  target: number | null;
+  unit: string;
+  met: boolean;
+  note: string;
+}
+
+export interface ChannelProgress {
+  channelId: ChannelId;
+  day: string;
+  subscribers: number | null;
+  recentViews: number[];
+  recentTitles: string[];
+  shortsOver500: number | null;
+  medianViews: number | null;
+  source: string;
+  error: string;
+  goals: GoalMark[];
+  skillsUpdated: number;
+  skillsTotal: number;
+}
+
+export type CompanyStandingStatus = "working" | "reward" | "risk";
+
+export interface CompanyStanding {
+  status: CompanyStandingStatus;
+  summary: string;
+  rewardNote: string;
+  riskNote: string;
+  deadline: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -128,6 +206,11 @@ export interface CompanyState {
   office: OfficeState;
   previewOffice: boolean;
   weeklyDoneDay: string;
+  skills: Record<string, AgentSkillBook>;
+  skillDay: string;
+  research: Record<string, ChannelResearch>;
+  progress: Record<string, ChannelProgress>;
+  standing: CompanyStanding;
 }
 
 export interface RunOptions {

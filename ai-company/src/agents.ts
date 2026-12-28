@@ -52,16 +52,22 @@ const TOPICS: Record<ChannelId, { title: string; hook: string; source: string; s
   },
 };
 
-export function runCreate(channelId: ChannelId, run: DayRun, brief?: WeeklyBrief): { report: AgentReport; artifact: Artifact } {
+export function runCreate(
+  channelId: ChannelId,
+  run: DayRun,
+  brief?: WeeklyBrief,
+  skillHint = "",
+): { report: AgentReport; artifact: Artifact } {
   const channel = channelById(channelId);
   const topic = TOPICS[channelId];
   const revision = (run.artifact?.revision ?? 0) + 1;
+  const learned = skillHint ? ` Skill hôm nay: ${skillHint}.` : "";
   const artifact: Artifact = {
     id: `${channelId}-${run.date}-r${revision}`,
     channelId,
     title: topic.title,
-    script: brief ? `${topic.script} Weekly direction: ${brief.nextDirection[0] ?? "keep the current lesson shape"}.` : topic.script,
-    source: topic.source,
+    script: `${brief ? `${topic.script} Weekly direction: ${brief.nextDirection[0] ?? "keep the current lesson shape"}.` : topic.script}${learned}`,
+    source: skillHint || topic.source,
     durationSec: channelId === "be-vui-english" ? 32 : 41,
     hook: topic.hook,
     createdAt: nowIso(),
@@ -79,6 +85,7 @@ export function runCreate(channelId: ChannelId, run: DayRun, brief?: WeeklyBrief
         `Hook: ${artifact.hook}`,
         `Nguồn: ${artifact.source}`,
         `Pipeline: ${channel?.pipeline ?? "unknown"}`,
+        skillHint ? `Dùng skill vừa học: ${skillHint}` : "Chưa có skill mạng hôm nay, dùng bộ skill hiện có.",
       ],
       artifact.id,
     ),

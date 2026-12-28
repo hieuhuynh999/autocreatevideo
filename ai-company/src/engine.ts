@@ -2,6 +2,7 @@ import { runCompare, runCreate, runPost, runReview, runWeekly } from "./agents.t
 import { CHANNELS } from "./catalog.ts";
 import { applyReport, canPost, emptyRun, MAX_ATTEMPTS, runKey, shouldStop } from "./loop.ts";
 import { canSpend, refillIfNewDay, spend } from "./payroll.ts";
+import { skillHint } from "./skills.ts";
 import type { AgentRole, ChannelId, CompanyState, DayRun, LoopEvent } from "./types.ts";
 
 function stamp(): string {
@@ -60,7 +61,7 @@ export function runOneStep(state: CompanyState, channelId: ChannelId, date: stri
       state.runs[key] = broke;
       return state;
     }
-    const created = runCreate(channelId, run, brief);
+    const created = runCreate(channelId, run, brief, skillHint(state, channelId, "create"));
     run = applyReport(run, created.report, created.artifact);
     pushEvent(state, channelId, run.step, created.report.summary);
     state.runs[key] = run;

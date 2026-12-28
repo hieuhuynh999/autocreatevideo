@@ -84,6 +84,10 @@ export const DASHBOARD_HTML = `<!doctype html>
     .bar { height:7px; background:#24344d; border-radius:99px; overflow:hidden; margin-top:8px; }
     .bar > span { display:block; height:100%; background:linear-gradient(90deg,#3dbe7a,#6ec8ff); }
     .ok { color:var(--ok); } .bad { color:var(--bad); } .acc { color:var(--acc); }
+    .standing { margin-top:12px; border-radius:16px; padding:12px 14px; border:1px solid var(--line); background:rgba(22,32,51,.92); }
+    .standing.reward { box-shadow:0 0 0 1px #3dbe7a; }
+    .standing.risk { box-shadow:0 0 0 1px #e06b6b; }
+    .skill { font-size:12px; margin-top:6px; color:#d5e4ff; }
     .grid2 { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; margin-top:14px; }
     ul { margin:8px 0 0; padding-left:18px; }
     #banner { color:#ffd27a; }
@@ -100,7 +104,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     <div class="top">
       <div>
         <h1>Văn phòng AI</h1>
-        <p class="muted">Mỗi phòng một robot ngồi laptop. Việc đi theo dây chuyền Create → Review → Compare → Post. Ca 8:00–17:00 giờ Việt Nam, làm đủ 30/30 ngày, kể cả thứ 7, chủ nhật và ngày lễ.</p>
+        <p class="muted">Mỗi phòng một robot ngồi laptop. Việc đi theo dây chuyền Create → Review → Compare → Post. Ca 8:00–17:00 giờ Việt Nam, làm đủ 30/30 ngày, kể cả thứ 7, chủ nhật và ngày lễ. Mỗi ngày 15 robot lên mạng cập nhật skill theo thể loại kênh. Skill chỉ tiến lên.</p>
       </div>
       <div class="clockbox">
         <div class="muted" id="weekday">Hôm nay</div>
@@ -114,6 +118,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       <div class="stat"><span class="muted">Lương token hôm nay</span><b id="todayPay">--</b></div>
       <div class="stat"><span class="muted">Robot đang làm</span><b id="workingCount">--</b></div>
     </div>
+    <div class="standing" id="standingBox">Đang tải mục tiêu công ty.</div>
     <div class="row">
       <select id="channel"></select>
       <button class="primary" id="preview">Xem robot làm việc</button>
@@ -123,6 +128,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       <button id="weekly">Review Weekly</button>
       <button id="pause">Pause / Resume</button>
       <button id="reset">Reset ngày xem thử</button>
+      <button id="skills">Cập nhật skill hôm nay</button>
     </div>
     <p id="banner" hidden></p>
   </header>
@@ -144,6 +150,16 @@ export const DASHBOARD_HTML = `<!doctype html>
       <div class="card">
         <h2>Lương token từng robot</h2>
         <div id="payBox" class="muted">Mỗi sáng cấp lương. Hết lương thì nghỉ, không làm thêm.</div>
+      </div>
+    </section>
+    <section class="grid2">
+      <div class="card">
+        <h2>Mục tiêu kênh</h2>
+        <div id="goalBox" class="muted">Đang tải mục tiêu.</div>
+      </div>
+      <div class="card">
+        <h2>Skill từng robot</h2>
+        <div id="skillBox" class="muted">Mỗi ngày lên Google News và YouTube theo thể loại kênh.</div>
       </div>
     </section>
     <section class="card" style="margin-top:12px">
@@ -244,14 +260,28 @@ export const DASHBOARD_HTML = `<!doctype html>
         const w = wallet(agent.id);
         const pct = w.salaryTokens ? Math.min(100, Math.round(w.usedTokens / w.salaryTokens * 100)) : 0;
         const report = agent.role === "review-weekly" ? (data.weekly[agent.channelId] && data.weekly[agent.channelId].summary) : (run.reports[agent.role] && run.reports[agent.role].summary);
+        const book = (data.skills && data.skills[agent.id]) || { level:10, lastFinding:"", lastUpdateDay:"", lastError:"" };
         const card = '<article class="desk '+duty+'"><div class="muted">'+agent.room+'</div>'+robotSvg(agent.role, duty)
           + '<div class="name">'+agent.name+'</div><div class="duty '+(duty==="working"?"acc":duty==="blocked"?"bad":"muted")+'">'+dutyText(duty)+'</div>'
           + '<div class="muted">'+(report || agent.mission)+'</div>'
+          + '<div class="skill">Skill '+book.level+(book.lastUpdateDay ? " · học "+book.lastUpdateDay : " · chưa học hôm nay")+'</div>'
+          + '<div class="muted">'+(book.lastFinding || book.lastError || "Chờ cập nhật từ mạng")+'</div>'
           + '<div class="bar"><span style="width:'+pct+'%"></span></div>'
           + '<div class="muted">'+w.usedTokens.toLocaleString("vi-VN")+' / '+w.salaryTokens.toLocaleString("vi-VN")+' token</div></article>';
         return card + (index < agents.length - 1 ? '<div class="connector" aria-hidden="true"></div>' : '');
       }).join("");
       $("workingCount").textContent = String(working) + " / 5";
+      const standing = data.standing || {};
+      $("standingBox").className = "standing " + (standing.status || "working");
+      $("standingBox").innerHTML = "<strong>"+(standing.status === "reward" ? "Đủ điều kiện thưởng" : standing.status === "risk" ? "Nguy cơ giải thể" : "Đang chạy để đạt mục tiêu")+"</strong>"
+        + "<p>"+(standing.summary || "")+"</p><p class='muted'>"+(standing.rewardNote || "")+" "+(standing.riskNote || "")+"</p>";
+      const progress = (data.progress && data.progress[state.channel]) || { goals:[] };
+      $("goalBox").innerHTML = (progress.goals || []).length ? "<ul>"+progress.goals.map(goal => "<li><span class='"+(goal.met?"ok":"muted")+"'>"+goal.label+"</span>: "+(goal.current ?? "chưa có số")+(goal.target != null ? " / "+goal.target : "")+" "+goal.unit+"<div class='muted'>"+goal.note+"</div></li>").join("")+"</ul>" : "Chưa có số công khai.";
+      $("skillBox").innerHTML = "<ul>"+agents.map(agent => {
+        const book = (data.skills && data.skills[agent.id]) || { level:10, skills:[], lastSource:"", lastFinding:"", lastError:"", genre:"" };
+        const lines = (book.skills || []).map(skill => skill.name+" "+skill.level).join(" · ");
+        return "<li><strong>"+agent.name+"</strong> · skill "+book.level+" · "+(book.genre || "")+"<div class='muted'>"+lines+"</div><div class='muted'>"+(book.lastSource || "chưa có nguồn")+" · "+(book.lastFinding || book.lastError || "chưa cập nhật")+"</div></li>";
+      }).join("")+"</ul>";
       $("loopTitle").textContent = "Ca hôm nay · " + data.channels.find(c => c.id === state.channel).name;
       const reports = ["create","review","compare","post"].map(role => {
         const item = run.reports[role];
@@ -281,6 +311,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     $("pause").onclick = () => api("/api/pause", { paused: !state.data.paused });
     $("reset").onclick = () => api("/api/reset", {});
     $("preview").onclick = () => api("/api/preview", { preview: !state.data.previewOffice });
+    $("skills").onclick = () => api("/api/skills", {});
     api("/api/state");
     setInterval(() => api("/api/tick", {}), 3000);
   </script>

@@ -14,6 +14,10 @@ Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuy�
 
 Gói vận hành 20 USD/tháng. Mỗi sáng mỗi robot nhận lương token trong ngày. Hết lương thì nghỉ, không làm thêm, để còn token tới cuối tháng.
 
+Mỗi robot có bộ skill riêng theo phòng và theo thể loại kênh: tin tức Mỹ, tiếng Anh cho trẻ em, bài học IoT. Mỗi ngày cả 15 robot lên Google News và feed YouTube công khai để cập nhật skill làm video. Mức skill chỉ tăng hoặc giữ, không đi lùi. Nếu mạng lỗi, giữ skill cũ và thử lại.
+
+Dashboard hiện mục tiêu kênh, số công khai khi đọc được, và trạng thái công ty: đang chạy, đủ điều kiện thưởng, hoặc nguy cơ giải thể. Mốc 30 ngày của AMERICAN DATA DAILY giữ nguyên: 40 subscriber, 32134 view Shorts, 3 Short trên 500 view, trung vị 120, hạn 21/01/2027. Bé Vui English và Hiếu IoT giữ mục tiêu video tốt hơn và doanh thu kênh. Dashboard không bịa số Studio.
+
 Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không đổi lịch `us-daily`.
 
 Mail chỉ gửi khi Post xong và khi Review Weekly. Người nhận: `huynhtronghieuiuh@gmail.com`. Create, Review và Compare không gửi mail.
