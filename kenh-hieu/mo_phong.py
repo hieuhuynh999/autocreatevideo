@@ -98,7 +98,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "VÍ DỤ": "serial",
             "BIT": "adc",
             "MV": "adc",
-            "NGUỒN": "board",
+            "NGUỒN": "adc",
         },
         "ledc": {
             "LEDC": "pwm",
@@ -174,7 +174,7 @@ def picture_lead(scene: str) -> str:
         "scan": "Trên hình, ESP32 đang quét Wi-Fi.",
         "serial": "Trên hình là cửa sổ Serial của ESP32.",
         "cloud": "Trên hình, ESP32 gửi dữ liệu lên ThingSpeak.",
-        "adc": "Trên hình, cảm biến analog nối vào chân ADC của ESP32.",
+        "adc": "Trên hình, cảm biến analog nối vào chân ADC.",
         "pwm": "Trên hình, đèn LED đổi độ sáng theo xung PWM.",
         "softap": "Trên hình, ESP32 tự phát một mạng Wi-Fi.",
         "code": "Trên hình là board ESP32 và đoạn code của bước này.",
@@ -339,6 +339,9 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
     items = extra.get(lesson_id, [])
     if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
         items = []
+    if lesson_id == "adc" and kicker == "VÍ DỤ":
+        lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(2)", "analogReadMilliVolts(2)"]
+        return lines
     for item in items:
         if item not in lines:
             lines.append(item)
@@ -459,6 +462,23 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         sensor = draw_sensor(draw, sx, sy, t)
         _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
         _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
+        # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và trạng thái tài liệu nêu.
+        adc_labels = {
+            "ADC": ("ADC", "đổi điện áp thành số"),
+            "ONESHOT": ("OneShot", "một lần chuyển đổi"),
+            "THÔ": ("analogRead", "chưa hiệu chuẩn"),
+            "MILLIVOLT": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
+            "ĐỘ PHÂN GIẢI": ("12 bit", "ESP32-S3: 13 bit"),
+            "SUY HAO": ("4 mức suy hao", "xem bảng từng chip"),
+            "MV": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
+            "BIT": ("12 bit", "ESP32-S3: 13 bit"),
+            "NGUỒN": ("ADC", "nguồn Espressif"),
+        }
+        title, note = adc_labels.get(beat.get("kicker") or "", ("ADC", "cảm biến analog"))
+        label_x = sx + 86 if tall else sx + 92
+        label_y = sy + 8
+        _label(draw, (label_x, label_y), title, 18, AMBER)
+        _label(draw, (label_x, label_y + 28), note, 18, WHITE)
     elif scene == "serial":
         if tall:
             sx0 = box[2] + 28

@@ -14,7 +14,7 @@ VI_ASCII = {
     "qua", "ra", "sai", "sao", "sau", "theo", "thi", "tin", "trang", "trong",
     "trung", "truy", "vi", "xem", "xong", "xung", "la", "va", "cua", "mot",
     "cac", "nay", "de", "tu", "voi", "khong", "duoc", "thi", "se", "da",
-    "quanh", "tham", "thay", "an", "toan", "luong",
+    "quanh", "tham", "thay", "an", "toan", "luong", "sang", "suy", "hao",
 }
 ONES = (
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -28,7 +28,7 @@ WORDISH = {
     "true", "false", "client", "static", "auto", "reconnect", "disconnect",
     "multi", "scan", "network", "channel", "setup", "loop", "input", "output",
     "high", "low", "falling", "rising", "change", "analog", "read", "write",
-    "digital", "resolution", "milli", "volts", "attach", "detach", "fade",
+    "digital", "resolution", "milli", "volts", "millivolt", "millivolts", "attach", "detach", "fade",
     "frequency", "interrupt", "soft", "access", "point", "address", "station",
     "field", "update", "header", "key", "keys", "write", "data", "internet",
     "arduino", "espressif", "bluetooth", "thingspeak", "mathworks", "wokwi",
@@ -36,7 +36,7 @@ WORDISH = {
     "windows", "macos", "core", "manager", "examples", "getting", "started",
     "systems", "guest", "pin", "duty", "clock", "callback", "passive",
     "async", "bit", "run", "post", "get", "connected", "pull", "up", "down",
-    "event", "remove", "server", "scan", "code", "hostname",
+    "event", "remove", "server", "scan", "code", "hostname", "oneshot", "short",
 }
 ACRONYM = {
     "ssid", "rssi", "gpio", "adc", "pwm", "nvs", "usb", "api", "http", "https",
