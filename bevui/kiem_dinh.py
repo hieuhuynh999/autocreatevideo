@@ -164,6 +164,8 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: từ năm hoặc sáu chữ bị tách hàng khi Thỏ thầy nhảy, bé khó đọc")
     if lesson and _phrase_row_broken(lesson):
         errors.append(f"{name}: cụm từ bị tách giữa chữ, bé không đọc được Thank you")
+    if lesson and _long_word_row_broken(lesson):
+        errors.append(f"{name}: từ dài bị tách giữa chữ, bé khó đọc")
     if lesson:
         for beat in (1, 4, 7):
             action = ve.pose_for(lesson, beat)
@@ -300,6 +302,34 @@ def _phrase_row_broken(lesson: dict) -> bool:
             top = "".join(spot["char"] for spot in ordered if spot["y"] < (min(ys) + max(ys)) / 2)
             if top != first:
                 return True
+    return False
+
+
+def _long_word_row_broken(lesson: dict) -> bool:
+    """Từ dài khi không nhảy phải nằm một hàng nếu vừa khung. Khi tách thì tách đúng chỗ đọc được."""
+    word = lesson.get("word") or ""
+    letters = [char for char in word if char != " "]
+    if len(letters) < 7 or " " in word:
+        return False
+    split = ve.READABLE_SPLITS.get(word)
+    for beat in range(1, 8):
+        hopping = ve.pose_for(lesson, beat) == "hop"
+        for phase in range(ve.FRAMES):
+            spots = ve._letter_layout(word, phase, beat, hopping=hopping)
+            if len(spots) < len(letters):
+                continue
+            ys = [spot["y"] for spot in spots]
+            wrapped = max(ys) - min(ys) > 56
+            if not hopping and not wrapped:
+                continue
+            # Từ 7 đến 9 chữ vẫn vừa một hàng ở giây đầu. Tách sớm làm bé đọc thành hai mảnh.
+            if not hopping and wrapped and len(letters) <= 9:
+                return True
+            if wrapped and split:
+                ordered = sorted(spots, key=lambda spot: spot["index"])
+                top = "".join(spot["char"] for spot in ordered if spot["y"] < (min(ys) + max(ys)) / 2)
+                if top != word[:split]:
+                    return True
     return False
 
 
