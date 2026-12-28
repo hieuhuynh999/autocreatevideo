@@ -101,19 +101,19 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "NGUỒN": "adc",
         },
         "ledc": {
-            "LEDC": "pwm",
-            "KÊNH": "board",
-            "GẮN": "code",
-            "BIT": "pwm",
-            "GHI": "pwm",
-            "MỜ": "pwm",
-            "VÍ DỤ": "pwm",
-            "ANALOGWRITE": "pwm",
-            "BÁO XONG": "pwm",
-            "ÂM THANH": "pwm",
-            "ĐỔI VÀ GỠ": "code",
-            "PWM": "pwm",
-            "NGUỒN": "board",
+            "LEDC": "ledc",
+            "KÊNH": "ledc",
+            "GẮN": "ledc",
+            "BIT": "ledc",
+            "GHI": "ledc",
+            "MỜ": "ledc",
+            "VÍ DỤ": "ledc",
+            "ANALOGWRITE": "ledc",
+            "BÁO XONG": "ledc",
+            "ÂM THANH": "ledc",
+            "ĐỔI VÀ GỠ": "ledc",
+            "PWM": "ledc",
+            "NGUỒN": "ledc",
         },
         "softap": {
             "AP": "softap",
@@ -160,7 +160,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
     return table.get(lesson_id, {}).get(key, "board")
 
 
-def picture_lead(scene: str, beat: dict | None = None) -> str:
+def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) -> str:
     # Bài ADC đổi nhãn cạnh cảm biến theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
     if scene == "adc":
         leads = {
@@ -168,13 +168,51 @@ def picture_lead(scene: str, beat: dict | None = None) -> str:
             "ONESHOT": "Trên hình, cạnh cảm biến hiện chữ OneShot.",
             "THÔ": "Trên hình, cạnh cảm biến hiện analogRead và dòng chưa hiệu chuẩn.",
             "MILLIVOLT": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
-            "ĐỘ PHÂN GIẢI": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S3 là 13 bit.",
+            "ĐỘ PHÂN GIẢI": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S2 bản v0.0 là 13 bit.",
             "SUY HAO": "Trên hình, cạnh cảm biến hiện bốn mức suy hao và dòng xem bảng từng chip.",
             "MV": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
-            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S3 là 13 bit.",
+            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S2 bản v0.0 là 13 bit.",
             "NGUỒN": "Trên hình, cạnh cảm biến hiện ADC và dòng nguồn Espressif.",
         }
         kicker = (beat or {}).get("kicker") or ""
+        short_leads = {
+            "ADC": "Trên hình, cạnh cảm biến hiện chữ ADC.",
+            "THÔ": "Trên hình, cạnh cảm biến hiện analogRead.",
+            "MV": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts.",
+            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit.",
+            "NGUỒN": "Trên hình, cạnh cảm biến hiện ADC.",
+        }
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
+    # Bài LEDC đổi nhãn cạnh đèn theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if scene == "ledc":
+        leads = {
+            "LEDC": "Trên hình, cạnh đèn LED hiện chữ LEDC và dòng độ sáng theo PWM.",
+            "KÊNH": "Trên hình, cạnh đèn LED hiện ESP32 có 16 kênh và dòng xem bảng từng chip.",
+            "GẮN": "Trên hình, cạnh đèn LED hiện ledcAttach và dòng kênh chọn tự động.",
+            "BIT": "Trên hình, cạnh đèn LED hiện 1 đến 14 bit và dòng ESP32 tới 20 bit.",
+            "GHI": "Trên hình, cạnh đèn LED hiện ledcWrite và dòng sáng hẳn là 2 mũ độ phân giải.",
+            "MỜ": "Trên hình, cạnh đèn LED hiện ledcFade và dòng duty đầu tới duty đích.",
+            "VÍ DỤ": "Trên hình, cạnh đèn LED hiện 5000 Hz, 12 bit và dòng duty 0 tới 4096.",
+            "ANALOGWRITE": "Trên hình, cạnh đèn LED hiện analogWrite và dòng 0 tắt, 255 sáng.",
+            "BÁO XONG": "Trên hình, cạnh đèn LED hiện ledcFadeWithInterrupt và dòng gọi hàm khi xong.",
+            "ÂM THANH": "Trên hình, cạnh đèn LED hiện ledcWriteTone và dòng xung 50 phần trăm.",
+            "ĐỔI VÀ GỠ": "Trên hình, cạnh đèn LED hiện ledcChangeFrequency và ledcDetach.",
+            "PWM": "Trên hình, cạnh đèn LED hiện chữ LEDC và dòng độ sáng theo PWM.",
+            "NGUỒN": "Trên hình, cạnh đèn LED hiện LEDC và dòng nguồn Espressif.",
+        }
+        short_leads = {
+            "PWM": "Trên hình, cạnh đèn LED hiện chữ LEDC.",
+            "GẮN": "Trên hình, cạnh đèn LED hiện ledcAttach.",
+            "GHI": "Trên hình, cạnh đèn LED hiện ledcWrite.",
+            "MỜ": "Trên hình, cạnh đèn LED hiện ledcFade.",
+            "NGUỒN": "Trên hình, cạnh đèn LED hiện LEDC.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
         if kicker in leads:
             return leads[kicker]
     return {
@@ -192,6 +230,7 @@ def picture_lead(scene: str, beat: dict | None = None) -> str:
         "cloud": "Trên hình, ESP32 gửi dữ liệu lên ThingSpeak.",
         "adc": "Trên hình, cảm biến analog nối vào chân ADC.",
         "pwm": "Trên hình, đèn LED đổi độ sáng theo xung PWM.",
+        "ledc": "Trên hình, đèn LED đổi độ sáng theo xung PWM.",
         "softap": "Trên hình, ESP32 tự phát một mạng Wi-Fi.",
         "code": "Trên hình là board ESP32 và đoạn code của bước này.",
     }.get(scene, "Trên hình là board ESP32.")
@@ -363,7 +402,7 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
     if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
         items = []
     if lesson_id == "adc" and kicker == "VÍ DỤ":
-        lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(2)", "analogReadMilliVolts(2)"]
+        lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(A0)", "analogReadMilliVolts(A0)"]
         return lines
     for item in items:
         if item not in lines:
@@ -399,8 +438,8 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         _label(draw, (x - 18, foot[1] + 8), "LED", label, WHITE)
         return foot
 
-    if scene in {"led", "pwm", "button-led"}:
-        on = blink if scene != "pwm" else (0.15 + 0.85 * (0.5 + 0.5 * math.sin(t * 1.6)))
+    if scene in {"led", "pwm", "ledc", "button-led"}:
+        on = blink if scene not in {"pwm", "ledc"} else (0.15 + 0.85 * (0.5 + 0.5 * math.sin(t * 1.6)))
         if scene == "button-led":
             on = 1.0 if press else 0.08
             if tall:
@@ -419,6 +458,37 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             led = place_led(led_x, led_y, on)
             _wire(draw, pins["R3"], led, WIRE_RED)
             _wire(draw, pins["R5"], (led[0] + 16, led[1]), WIRE_BLACK)
+            if scene == "ledc":
+                # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và số kênh tài liệu nêu.
+                ledc_labels = {
+                    "LEDC": ("LEDC", "độ sáng theo PWM"),
+                    "KÊNH": ("ESP32: 16 kênh", "xem bảng từng chip"),
+                    "GẮN": ("ledcAttach", "kênh chọn tự động"),
+                    "BIT": ("1 đến 14 bit", "ESP32 tới 20 bit"),
+                    "GHI": ("ledcWrite", "sáng hẳn: 2 mũ độ phân giải"),
+                    "MỜ": ("ledcFade", "duty đầu tới duty đích"),
+                    "VÍ DỤ": ("5000 Hz, 12 bit", "duty 0 tới 4096"),
+                    "ANALOGWRITE": ("analogWrite", "0 tắt, 255 sáng"),
+                    "BÁO XONG": ("ledcFadeWithInterrupt", "gọi hàm khi xong"),
+                    "ÂM THANH": ("ledcWriteTone", "xung 50 phần trăm"),
+                    "ĐỔI VÀ GỠ": ("ledcChangeFrequency", "ledcDetach"),
+                    "PWM": ("LEDC", "độ sáng theo PWM"),
+                    "NGUỒN": ("LEDC", "nguồn Espressif"),
+                }
+                title, note = ledc_labels.get(beat.get("kicker") or "", ("LEDC", "độ sáng theo PWM"))
+                # Short đặt nhãn cạnh đèn LED, vì câu dẫn nói nhãn nằm cạnh đèn.
+                # Tấm nền che dây đỏ để chữ không bị dây cắt.
+                label_x = led[0] + 118 if tall else led[0] + 56
+                label_y = led[1] - 78 if tall else led[1] - 18
+                face = _font(18, True)
+                plate_w = max(face.getlength(title), face.getlength(note))
+                draw.rounded_rectangle(
+                    (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
+                    radius=8,
+                    fill=PANEL,
+                )
+                _label(draw, (label_x, label_y), title, 18, AMBER)
+                _label(draw, (label_x, label_y + 28), note, 18, WHITE)
     elif scene in {"button", "pullup"}:
         btn_x = box[0] + 8 if tall else side_x + 20
         btn_y = below_y + 12 if tall else board_y + 36
@@ -492,10 +562,10 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             "ONESHOT": ("OneShot", "một lần chuyển đổi"),
             "THÔ": ("analogRead", "chưa hiệu chuẩn"),
             "MILLIVOLT": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
-            "ĐỘ PHÂN GIẢI": ("12 bit", "ESP32-S3: 13 bit"),
+            "ĐỘ PHÂN GIẢI": ("12 bit", "S2 v0.0: 13 bit"),
             "SUY HAO": ("4 mức suy hao", "xem bảng từng chip"),
             "MV": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
-            "BIT": ("12 bit", "ESP32-S3: 13 bit"),
+            "BIT": ("12 bit", "S2 v0.0: 13 bit"),
             "NGUỒN": ("ADC", "nguồn Espressif"),
         }
         title, note = adc_labels.get(beat.get("kicker") or "", ("ADC", "cảm biến analog"))
