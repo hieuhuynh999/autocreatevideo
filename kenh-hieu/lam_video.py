@@ -531,14 +531,14 @@ def draw_thumb(dest: Path, words: str, size: tuple[int, int]) -> None:
     image.save(dest, quality=90)
 
 
-def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str) -> list[dict]:
+def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str, compact: bool = False) -> list[dict]:
     stamped = []
     for index, beat in enumerate(beats):
         row = dict(beat)
         row["source"] = source
         row["lesson"] = lesson_id
         row["scene"] = mo_phong.scene_for(lesson_id, row)
-        lead = mo_phong.picture_lead(row["scene"], row)
+        lead = mo_phong.picture_lead(row["scene"], row, compact=compact)
         spoken = row["spoken"]
         if not spoken.startswith("Trên hình"):
             row["spoken"] = f"{lead} {spoken}"
@@ -563,7 +563,7 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
         draw_long,
     )
     short_path, _short_beats, _short_spans = render(
-        _stamp(lesson["short_beats"], lesson["source_label"], lesson["id"], pack["short_hook"]),
+        _stamp(lesson["short_beats"], lesson["source_label"], lesson["id"], pack["short_hook"], compact=True),
         folder,
         "short-iot",
         (1080, 1920),
