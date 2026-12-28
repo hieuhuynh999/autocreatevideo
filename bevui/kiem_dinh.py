@@ -319,7 +319,7 @@ def _long_frame_stale(lesson: dict, source: Path, line: str, pose: str) -> bool:
     if saved.size != fresh.size:
         return True
     diff = ImageChops.difference(saved, fresh.convert("RGB"))
-    return ImageStat.Stat(diff).mean[0] > 0.8
+    return ImageStat.Stat(diff).mean[0] > 0.2
 
 
 def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
@@ -335,7 +335,7 @@ def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
     first = lessons[0]
     intro = folder / "dai" / "intro-0.png"
     if not intro.exists() or _long_frame_stale(first, intro, f"Look! {first['word']}!", ve.pose_for(first, 1)):
-        errors.append("dai-tuan: khung mở đầu còn để hình của từ rời khỏi tay đang diễn")
+        errors.append("dai-tuan: khung mở đầu chưa hiện Look và hình sát tay đang diễn")
     cheer = folder / "dai" / "3-0.png"
     if not cheer.exists() or _long_frame_stale(first, cheer, "Nhắc lại", "cheer"):
         errors.append("dai-tuan: nhịp nhắc lại còn để hình của từ nằm xa tay đang giơ")
