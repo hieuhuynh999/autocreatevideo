@@ -36,6 +36,12 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
 8. YouTube does not make URLs in a Short description clickable. The last spoken line of each Short must say the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
 
+## Lịch giờ Việt Nam
+
+- 07:00 mỗi ngày: dựng video của ngày đó, chạy `python3 kenh-hieu/kiem_dinh.py`, và chỉ đăng ngay sau khi cổng in `ĐẠT`. Nếu chưa đạt thì dựng lại, không đăng.
+- 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
+- Không đăng bài trước ngày đã xếp. Không merge vào `main`.
+
 ## Mỗi lần chạy
 
 Mục tiêu cố định: làm video hay hơn và tiến tới kiếm tiền. Không bịa số.
