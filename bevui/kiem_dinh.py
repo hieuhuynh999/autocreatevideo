@@ -273,6 +273,18 @@ def _long_errors(folder: Path) -> list[str]:
         errors.append("dai-tuan: nhân vật và hình của từ chưa chuyển động")
     if not _frames_move(video):
         errors.append("dai-tuan: các khung hình gần như đứng yên")
+    work = folder / "dai"
+    short_beats = []
+    for clip in sorted(work.glob("*.mp4")):
+        if clip.name in {"raw.mp4"} or clip.stem.endswith("-hold"):
+            continue
+        if not (clip.stem.isdigit() or clip.stem in {"intro", "end"}):
+            continue
+        duration = probe(clip)["duration"] or 0
+        if duration < 2.2:
+            short_beats.append(f"{clip.name} {duration:.2f}s")
+    if short_beats:
+        errors.append("dai-tuan: nhịp ôn quá nhanh, bé chưa kịp nhắc lại: " + ", ".join(short_beats[:4]))
     source = folder / "dai" / "intro-0.png"
     if source.exists():
         gap = _frame_gap(video, source)

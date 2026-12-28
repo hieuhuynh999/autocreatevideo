@@ -21,6 +21,18 @@ import ve
 
 OUT = ROOT / "output" / "bevui"
 LONG_FRAMES = 15
+PACE = "on-nhip-nhac-lai"
+
+
+def beat_hold(speech: str) -> float:
+    """Giữ khung sau câu đọc để bé kịp nhìn và nhắc lại."""
+    if speech.startswith("Say "):
+        return 3.2
+    if speech.startswith("Look!") or speech.startswith("Goodbye"):
+        return 2.6
+    if " " in speech.strip().rstrip(".!?"):
+        return 2.8
+    return 2.4
 
 
 def render_clip(work: Path, name: str, lesson: dict, line: str, pose: str, speech: str) -> list[list[int]]:
@@ -37,6 +49,9 @@ def render_clip(work: Path, name: str, lesson: dict, line: str, pose: str, speec
         dung.trim_pause(raw_voice, mp3, keep=keep)
         raw_voice.unlink(missing_ok=True)
     dung.frames_clip(work / f"{name}-%d.png", mp3, mp4, (1280, 720), fps=10)
+    held = work / f"{name}-hold.mp4"
+    dung.hold_to(mp4, held, beat_hold(speech))
+    held.replace(mp4)
     return boxes
 
 
@@ -80,6 +95,11 @@ def build(day: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     work = folder / "dai"
     work.mkdir(parents=True, exist_ok=True)
+    stamp = work / "pace.txt"
+    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != PACE:
+        for old in work.glob("*.mp3"):
+            old.unlink()
+        stamp.write_text(PACE + "\n", encoding="utf-8")
     lessons = giao_an.week_lessons(when)
     clips = []
     layout = []
@@ -106,9 +126,9 @@ def build(day: str) -> Path:
     raw = work / "raw.mp4"
     final = folder / "dai-tuan.mp4"
     dung.concat(clips, raw)
-    # Trẻ cần nghe lại. Lặp phần ôn cho đến khi video dài từ 3 phút, tối đa 3 vòng.
+    # Trẻ cần nghe lại. Lặp phần ôn đến khoảng 5 phút, tối đa 3 vòng.
     rounds = 1
-    while (kiem_dinh.probe(raw)["duration"] or 0) < 190 and rounds < 3:
+    while (kiem_dinh.probe(raw)["duration"] or 0) < 300 and rounds < 3:
         clips.extend(clips[1:-1])
         dung.concat(clips, raw)
         rounds += 1
