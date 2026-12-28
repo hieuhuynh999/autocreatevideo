@@ -71,6 +71,17 @@ export interface WeeklyBrief {
   at: string;
 }
 
+export interface MailRecord {
+  key: string;
+  kind: "post" | "weekly";
+  channelId: ChannelId | "all";
+  to: string;
+  subject: string;
+  ok: boolean;
+  detail: string;
+  at: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -80,6 +91,7 @@ export interface CompanyState {
   weekly: Record<string, WeeklyBrief>;
   events: LoopEvent[];
   forceFail: Partial<Record<ChannelId, "review" | "compare" | null>>;
+  mails: MailRecord[];
 }
 
 export interface RunOptions {

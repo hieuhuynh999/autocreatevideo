@@ -27,7 +27,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <body>
   <header>
     <h1>CEO Dashboard</h1>
-    <p>Create → Review → Compare → Post. Mỗi tuần: Review Weekly. Bản xem thử không đăng YouTube và không đổi lịch production.</p>
+    <p>Create → Review → Compare → Post. Mỗi tuần: Review Weekly. Mail chỉ gửi khi Post xong và khi Review Weekly. Bản xem thử không đăng YouTube và không đổi lịch production.</p>
     <div class="row">
       <select id="channel"></select>
       <button class="primary" id="run">Chạy vòng hôm nay</button>
@@ -52,6 +52,10 @@ export const DASHBOARD_HTML = `<!doctype html>
     <section class="card" style="margin-top:14px">
       <h2>Review Weekly</h2>
       <div id="weeklyBox" class="muted">Chưa chạy.</div>
+    </section>
+    <section class="card" style="margin-top:14px">
+      <h2>Mail</h2>
+      <div id="mailBox" class="muted">Chỉ gửi phần đăng và Review Weekly tới hòm báo cáo kênh.</div>
     </section>
     <section class="card" style="margin-top:14px">
       <h2>Nhật ký</h2>
@@ -97,6 +101,8 @@ export const DASHBOARD_HTML = `<!doctype html>
       $("banner").textContent = data.paused ? "CEO đang pause. Vòng không chạy." : "";
       const weekly = data.weekly[state.channel];
       $("weeklyBox").innerHTML = weekly ? "<p>"+weekly.summary+"</p><ul>"+weekly.nextDirection.map(x => "<li>"+x+"</li>").join("")+"</ul>" : "Chưa chạy.";
+      const mails = (data.mails || []).slice(0,8);
+      $("mailBox").innerHTML = mails.length ? "<ul>"+mails.map(m => "<li><span class='"+(m.ok?"ok":"bad")+"'>"+(m.ok?"đã gửi":"chưa gửi")+"</span> · "+m.kind+" · "+m.subject+" · "+m.detail+"</li>").join("")+"</ul>" : "Chưa có mail. Chỉ gửi khi Post xong hoặc Review Weekly.";
       $("events").innerHTML = "<ul>"+data.events.filter(e => e.channelId === state.channel).slice(0,12).map(e => "<li>"+e.step+" · "+e.message+"</li>").join("")+"</ul>";
       $("pause").textContent = data.paused ? "Resume" : "Pause";
     }

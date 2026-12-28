@@ -10,7 +10,19 @@ Dashboard CEO cho 3 kênh YouTube. Mỗi kênh có 5 phòng ban riêng:
 
 Vòng ngày: Create → Review → Compare → Post. Bước chưa đạt trả về bước trước. Post chỉ nhận hàng khi Review và Compare cùng đạt trên một artifact.
 
-Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không gửi mail, không đổi lịch `us-daily`.
+Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không đổi lịch `us-daily`.
+
+Mail chỉ gửi khi Post xong và khi Review Weekly. Người nhận: `huynhtronghieuiuh@gmail.com`. Create, Review và Compare không gửi mail.
+
+Worker cần secret `MAIL_APP_PASSWORD`, cùng mật khẩu ứng dụng Gmail mà lịch kênh đang dùng. Không ghi mật khẩu vào repo.
+
+Local: đặt `MAIL_APP_PASSWORD` trong `ai-company/.dev.vars`.
+
+Deploy kèm secret:
+
+```bash
+npx wrangler deploy --temporary --secrets-file .dev.vars
+```
 
 ## Chạy local
 

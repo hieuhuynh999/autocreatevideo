@@ -11,6 +11,7 @@ export function freshState(livePost = false): CompanyState {
     weekly: {},
     events: [],
     forceFail: {},
+    mails: [],
   };
 }
 
@@ -29,6 +30,7 @@ export class CompanyStore {
       saved.livePost = this.env.LIVE_POST === "1";
       saved.channels = CHANNELS;
       saved.agents = buildAgents();
+      saved.mails = saved.mails ?? [];
       return saved;
     }
     return freshState(this.env.LIVE_POST === "1");
