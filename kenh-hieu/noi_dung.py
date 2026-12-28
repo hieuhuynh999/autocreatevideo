@@ -349,7 +349,7 @@ LESSONS = [
         "long_title": "ESP32 bắt sự kiện nút bằng ngắt GPIO",
         "short_title": "ESP32 gắn ngắt FALLING cho nút nhấn",
         "long_beats": [
-            _beat("NGẮT", "GPIO của ESP32 hỗ trợ ngắt", ["Không cần hỏi chân liên tục"], "Tài liệu GPIO của Espressif ghi ngoại vi GPIO trên ESP32 hỗ trợ ngắt."),
+            _beat("NGẮT", "GPIO của ESP32 hỗ trợ ngắt", ["attachInterrupt gắn hàm vào chân"], "Tài liệu GPIO của Espressif ghi ngoại vi GPIO trên ESP32 hỗ trợ ngắt."),
             _beat("GẮN", "attachInterrupt gắn hàm xử lý vào chân", ["pin", "handler", "mode"], "attachInterrupt gắn ngắt vào một chân. Cần số chân, hàm xử lý, và chế độ ngắt.", "attachInterrupt(pin, handler, mode);"),
             _beat("CHẾ ĐỘ", "Có RISING, FALLING và CHANGE", ["Còn DISABLED, ONLOW, ONHIGH"], "Các chế độ tài liệu liệt kê gồm DISABLED, RISING, FALLING, CHANGE, ONLOW, ONHIGH, ONLOW_WE và ONHIGH_WE."),
             _beat("THAM SỐ", "attachInterruptArg truyền thêm con trỏ", ["Dùng khi hàm cần dữ liệu"], "attachInterruptArg gắn ngắt và truyền thêm một con trỏ đối số vào hàm xử lý.", "attachInterruptArg(pin, isr, &button, FALLING);"),
@@ -473,8 +473,8 @@ PACKAGING = {
         "short_thumb": "CHƯA NỐI",
     },
     "interrupt": {
-        "long_hook": "Bạn bỏ lỡ lần nhấn nút vì ESP32 chỉ hỏi chân trong loop. Vì sao?",
-        "short_hook": "Ngắt FALLING bắt lúc nút ESP32 vừa nhấn, nếu không sẽ lỡ. Vì sao?",
+        "long_hook": "Bạn gắn nút vào ESP32. Lần nhấn bị mất nếu chưa gọi attachInterrupt. Vì sao?",
+        "short_hook": "Bạn gắn nút vào ESP32. Lần nhấn bị mất nếu chưa gắn ngắt FALLING. Vì sao?",
         "long_thumb": "BỎ LỠ",
         "short_thumb": "BẮT XUỐNG",
     },
