@@ -158,6 +158,8 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: chữ bay đè lên hình của từ")
     if lesson and _letters_overlap(lesson):
         errors.append(f"{name}: chữ bay đè lên nhau, bé không đọc được từ")
+    if lesson and _letter_too_small(lesson):
+        errors.append(f"{name}: chữ cái còn nhỏ, bé khó nhìn trong hai giây đầu")
     if lesson:
         gaps = []
         for beat in (1, 4, 7):
@@ -207,11 +209,20 @@ def _letters_cover_ears(lesson: dict) -> bool:
         hint = "Nhắc lại ba lần" if beat == 4 else "Nhìn này"
         for phase in range(ve.FRAMES):
             _image, boxes = ve.short_frame(lesson, lesson["word"], hint, phase=phase, beat=beat)
-            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
+            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 280]
             ears = ve.short_ears(phase, hopping=hopping)
             if any(_overlaps(letter, ear) for letter in letters for ear in ears):
                 return True
     return False
+
+
+def _letter_too_small(lesson: dict) -> bool:
+    """Một chữ cái phải to hơn chữ trong từ dài, nếu không bé không kịp nhìn."""
+    letters = [char for char in lesson.get("word", "") if char != " "]
+    if len(letters) != 1:
+        return False
+    spots = ve._letter_layout(lesson["word"], 0, 1)
+    return not spots or spots[0]["bubble"] < 150
 
 
 def _letters_overlap(lesson: dict) -> bool:
@@ -236,7 +247,7 @@ def _letters_cover_picture(lesson: dict) -> bool:
     for beat, hint in hints.items():
         for phase in range(ve.FRAMES):
             _image, boxes = ve.short_frame(lesson, lesson["word"], hint, phase=phase, beat=beat)
-            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 230]
+            letters = [box for box in boxes if 330 < box[1] < 1000 and box[2] - box[0] < 280]
             if not letters:
                 continue
             icon_x, draw_y, scale, _lift = ve.settle_short_picture(lesson, beat, phase)

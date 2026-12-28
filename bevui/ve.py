@@ -2302,7 +2302,8 @@ def _letter_layout(
         left_limit = 368
     right_limit = 724
     span = right_limit - left_limit
-    prefer = 108 if len(letters) <= 4 else 96 if len(letters) <= 6 else 80
+    # Một chữ cái phải thật to ngay giây đầu, nếu không bé không kịp nhìn chữ A, B, C.
+    prefer = 168 if len(letters) == 1 else 108 if len(letters) <= 4 else 96 if len(letters) <= 6 else 80
     bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer)
     one_row = len(letters) < 7 and len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
     if one_row:
