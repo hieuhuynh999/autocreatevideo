@@ -17,6 +17,33 @@ from kenh import CHANNEL_ID
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Thẻ chỉ lấy tên hàm và tên chip đã có trong bài. Không thêm chủ đề ngoài bài.
+LESSON_TAGS = {
+    "thingspeak": ["ESP32", "ThingSpeak", "MathWorks", "WiFi", "Arduino", "IoT"],
+    "gpio": ["ESP32", "GPIO", "Arduino", "INPUT_PULLUP", "IoT"],
+    "wifi-sta": ["ESP32", "WiFi", "STA", "WL_CONNECTED", "Arduino", "IoT"],
+    "wifi-scan": ["ESP32", "WiFi", "scanNetworks", "getNetworkInfo", "RSSI", "IoT"],
+    "adc": ["ESP32", "ADC", "analogRead", "analogReadMilliVolts", "Arduino", "IoT"],
+    "ledc": ["ESP32", "LEDC", "PWM", "ledcAttach", "Arduino", "IoT"],
+    "softap": ["ESP32", "WiFi", "softAP", "Arduino", "IoT"],
+    "interrupt": ["ESP32", "GPIO", "attachInterrupt", "FALLING", "Arduino", "IoT"],
+    "gioi-thieu": ["ESP32", "Arduino", "WiFi", "Bluetooth", "IoT"],
+    "i2c": ["ESP32", "I2C", "Wire", "SDA", "SCL", "Arduino", "IoT"],
+}
+
+
+def video_tags(item: dict) -> list[str]:
+    tags: list[str] = []
+    for tag in LESSON_TAGS.get(item.get("lesson") or "", []):
+        if tag not in tags:
+            tags.append(tag)
+    for part in (item.get("description") or "").split():
+        if part.startswith("#"):
+            tag = part.lstrip("#").strip(".,")
+            if tag and tag not in tags:
+                tags.append(tag)
+    return tags[:12]
+
 
 def _require_local_pass(folder: Path) -> None:
     path = Path(__file__).resolve().parent / "kiem_dinh.py"
@@ -33,14 +60,14 @@ def _require_local_pass(folder: Path) -> None:
 def _upload(token: str, item: dict) -> str:
     video = Path(item["file"])
     size = video.stat().st_size
-    tags = [part.lstrip("#") for part in (item.get("description") or "").split() if part.startswith("#")]
     meta = {
         "snippet": {
             "title": item["title"][:100],
             "description": item["description"],
             "categoryId": item.get("category", "28"),
-            "tags": tags[:12],
+            "tags": video_tags(item),
             "defaultLanguage": item.get("language", "vi"),
+            "defaultAudioLanguage": item.get("language", "vi"),
         },
         "status": {
             "privacyStatus": "public",
