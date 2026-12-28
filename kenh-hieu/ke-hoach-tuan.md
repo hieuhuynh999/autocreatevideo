@@ -1,0 +1,24 @@
+# Kế hoạch tuần kênh Hiếu IoT
+
+Kế hoạch mới nhất nằm trên cùng. Review lúc 19:00 Chủ nhật giờ Việt Nam thêm kế hoạch của tuần sau vào đây.
+
+## Tuần 28/12/2026 – 03/01/2027
+
+Đây là kế hoạch khởi đầu, lập ngày 28/12/2026 từ số liệu Studio. Lần review Chủ nhật đầu tiên là 19:00 ngày 03/01/2027.
+
+### Số liệu đầu tuần
+
+- 2 người đăng ký. 28 ngày: 508 lượt xem và 0,6 giờ xem.
+- Trang Kiếm tiền, dữ liệu đến 22/12/2026: 0 giờ xem đủ điều kiện, 92 lượt xem Shorts đủ điều kiện.
+- Short GPIO INPUT_PULLUP: 15,3% ở lại xem, 84,7% bỏ qua. Video này mở bằng thẻ chữ.
+- Short quét Wi-Fi ngày 28/12: 11 lượt xem, tỷ lệ đã xem trung bình 19,0%. Cảnh đầu của Short này dài khoảng 22 giây.
+
+### Hướng chính
+
+Giữ người xem Short lâu hơn và dẫn họ sang video dài, vì giờ xem đủ điều kiện của kênh vẫn là 0.
+
+### Việc cần làm
+
+1. Rút ngắn cảnh mở đầu của Short để thao tác chính hiện sớm. Số chấm: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short mới.
+2. Hiện rõ tên bài dài trên hình ở cuối Short. Số chấm: lượt xem của video dài cùng bài.
+3. Khi chủ kênh xác minh xong, gắn video liên quan cho mọi Short. Số chấm: số Short đã có video liên quan.

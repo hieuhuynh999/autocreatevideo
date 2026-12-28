@@ -42,6 +42,21 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 - 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
 - Không đăng bài trước ngày đã xếp. Không merge vào `main`.
 
+## Review Chủ nhật
+
+Review cuối tuần quyết định việc làm của tuần sau. Lượt review không đăng video.
+
+1. Đọc Studio trong 7 ngày và 28 ngày: người đăng ký, lượt xem, giờ xem, nguồn truy cập, và trang Kiếm tiền kèm ngày dữ liệu. Nếu hai thẻ Studio cho số khác nhau thì ghi cả hai.
+2. Với từng video đăng trong tuần, ghi lượt xem, tỷ lệ ở lại xem và bỏ qua của Short, tỷ lệ đã xem trung bình, lượt thích, người đăng ký và bình luận thật của người xem. Bình luận dẫn link của chính kênh không tính là câu hỏi của người xem.
+3. So với kế hoạch tuần trước trong `kenh-hieu/ke-hoach-tuan.md`: việc nào đã làm, số đo nào đổi, việc nào bỏ.
+4. So với đối thủ cùng ngách bằng số đo được.
+5. Chọn một hướng chính cho tuần sau để tiến tới doanh thu, kèm tối đa ba việc cụ thể. Mỗi việc có lý do bằng số đo, cách làm và số sẽ dùng để chấm vào Chủ nhật sau.
+6. Ghi kế hoạch mới vào `kenh-hieu/ke-hoach-tuan.md`, giữ lịch sử các tuần trước trong cùng file, rồi commit lên nhánh Hiếu IoT đang dùng.
+7. Chuẩn bị đủ bài cho tuần sau từ tài liệu gốc của Espressif hoặc MathWorks.
+8. Gửi chủ kênh số liệu thật, đánh giá tuần, hướng tuần sau và bước tiếp theo.
+
+Mỗi lượt dựng video trong tuần đọc `kenh-hieu/ke-hoach-tuan.md` trước và làm theo hướng đã chọn.
+
 ## Mỗi lần chạy
 
 Mục tiêu cố định: làm video hay hơn và tiến tới kiếm tiền. Không bịa số.

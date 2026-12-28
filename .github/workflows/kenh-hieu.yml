@@ -2,10 +2,10 @@ name: kenh-hieu
 
 on:
   schedule:
-    # 19:00 Vietnam = 12:00 UTC. Dựng, kiểm định, đăng kênh Hiếu IoT.
-    - cron: "0 12 * * *"
-    # Chủ nhật 21:00 Vietnam = 14:00 UTC. Review kênh và so đối thủ.
-    - cron: "0 14 * * 0"
+    # 07:00 Vietnam = 00:00 UTC. Dựng, kiểm định, đăng kênh Hiếu IoT.
+    - cron: "0 0 * * *"
+    # Chủ nhật 19:00 Vietnam = 12:00 UTC. Review tuần và so đối thủ.
+    - cron: "0 12 * * 0"
   workflow_dispatch:
     inputs:
       job:
@@ -34,7 +34,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 12 * * 0" ]; then
             echo "mode=review" >> "$GITHUB_OUTPUT"
           else
             echo "mode=dang" >> "$GITHUB_OUTPUT"

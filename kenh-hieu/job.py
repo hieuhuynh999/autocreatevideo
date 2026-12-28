@@ -69,6 +69,11 @@ def main() -> int:
         _mail("Hiếu IoT: không chọn được bài hôm nay", str(exc))
         return 1
     print(f"Bài hôm nay: {lesson['long_title']}")
+    plan = ROOT / "kenh-hieu" / "ke-hoach-tuan.md"
+    if plan.exists():
+        weeks = plan.read_text(encoding="utf-8").split("\n## ")
+        if len(weeks) > 1:
+            print(f"Kế hoạch tuần: {weeks[1].strip()}")
     os.environ["KENH_HIEU_LESSON"] = lesson["id"]
     folder.mkdir(parents=True, exist_ok=True)
     spec = importlib.util.spec_from_file_location("kiem_dinh_hieu", ROOT / "kenh-hieu" / "kiem_dinh.py")
