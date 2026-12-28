@@ -161,7 +161,7 @@ def _short_errors(folder: Path, name: str) -> list[str]:
     if lesson and _letter_too_small(lesson):
         errors.append(f"{name}: chữ cái còn nhỏ, bé khó nhìn trong hai giây đầu")
     if lesson and _hop_word_split(lesson):
-        errors.append(f"{name}: từ năm chữ bị tách hàng khi Thỏ thầy nhảy, bé khó đọc")
+        errors.append(f"{name}: từ năm hoặc sáu chữ bị tách hàng khi Thỏ thầy nhảy, bé khó đọc")
     if lesson:
         for beat in (1, 4, 7):
             action = ve.pose_for(lesson, beat)
@@ -258,21 +258,22 @@ def _letter_too_small(lesson: dict) -> bool:
 
 
 def _hop_word_split(lesson: dict) -> bool:
-    """Từ năm chữ khi nhảy phải nằm một hàng, không tách thành hai mảnh."""
+    """Từ năm hoặc sáu chữ khi nhảy phải nằm một hàng, không tách thành hai mảnh."""
     letters = [char for char in lesson.get("word", "") if char != " "]
-    if len(letters) != 5:
+    if len(letters) not in {5, 6}:
         return False
+    floor = 72 if len(letters) == 5 else 62
     for beat in range(1, 8):
         if ve.pose_for(lesson, beat) != "hop":
             continue
         for phase in range(ve.FRAMES):
             spots = ve._letter_layout(lesson["word"], phase, beat, hopping=True)
-            if len(spots) < 5:
+            if len(spots) < len(letters):
                 continue
             ys = [spot["y"] for spot in spots]
             if max(ys) - min(ys) > 56:
                 return True
-            if min(spot["bubble"] for spot in spots) < 72:
+            if min(spot["bubble"] for spot in spots) < floor:
                 return True
     return False
 
