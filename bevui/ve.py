@@ -2313,6 +2313,10 @@ def _letter_layout(
     floor = 62 if hopping and len(letters) == 6 else 72
     bubble, gap = _fit_letter_bubble(max(1, len(letters)), span, prefer, floor=floor)
     fits = len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
+    # Rectangle không vừa ở cỡ 72. Thu nhẹ để giây đầu vẫn đọc được cả từ trên một hàng.
+    if not fits and not hopping and len(letters) >= 7:
+        bubble, gap = _fit_letter_bubble(len(letters), span, prefer, floor=64)
+        fits = len(letters) * bubble + max(0, len(letters) - 1) * gap <= span
     # Từ dài vẫn một hàng khi vừa khung và Thỏ thầy không nhảy. Hàng chữ đứng cao hơn tai.
     one_row = fits and (len(letters) < 7 or not hopping)
     if one_row:
@@ -2323,7 +2327,7 @@ def _letter_layout(
             # Thank you phải tách Thank / you, không tách Than / kyou.
             split = len(parts[0])
         else:
-            split = (len(letters) + 1) // 2
+            split = READABLE_SPLITS.get(word, (len(letters) + 1) // 2)
         longest = max(split, len(letters) - split)
         # Hai hàng có thể xuống gần tai. Chữ phải đứng bên phải tai Thỏ thầy.
         if not hopping:
@@ -2447,6 +2451,21 @@ def _confetti(draw: ImageDraw.ImageDraw, phase: int) -> None:
         color = LETTER_COLORS[index % len(LETTER_COLORS)]
         draw.ellipse((x, y, x + 16, y + 16), fill=color)
 
+
+# Chỗ tách hàng khi từ dài không vừa một hàng. Tách giữa âm tiết để bé còn đọc được.
+READABLE_SPLITS = {
+    "Triangle": 3,
+    "Rectangle": 4,
+    "Grandma": 5,
+    "Grandpa": 5,
+    "Brother": 3,
+    "Chicken": 5,
+    "Elephant": 3,
+    "Mountain": 5,
+    "Goodbye": 4,
+    "Noodles": 4,
+    "Watermelon": 5,
+}
 
 # Thỏ thầy đứng thấp hơn hàng chữ, để chữ nhảy trong hai giây đầu không đè lên tai.
 SHORT_RABBIT_Y = 812
