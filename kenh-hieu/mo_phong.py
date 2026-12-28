@@ -215,6 +215,27 @@ def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) ->
             return short_leads[kicker]
         if kicker in leads:
             return leads[kicker]
+    # Bài Soft AP đổi nhãn cạnh bộ phát theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if scene == "softap":
+        leads = {
+            "AP": "Trên hình, cạnh bộ phát hiện Soft AP và dòng ESP32 tự phát mạng.",
+            "DÙNG": "Trên hình, cạnh bộ phát hiện HTTP trên ESP32 và dòng máy khác vào mạng.",
+            "ĐẾM": "Trên hình, cạnh bộ phát hiện softAPgetStationNum và dòng số máy đang nối.",
+            "TÊN": "Trên hình, cạnh bộ phát hiện softAPSSID và dòng tên mạng đang phát.",
+            "TẮT": "Trên hình, cạnh bộ phát hiện softAPdisconnect và dòng wifioff mặc định false.",
+            "MẬT KHẨU": "Trên hình, cạnh bộ phát hiện mật khẩu và dòng dài hơn 7 ký tự.",
+            "VÍ DỤ": "Trên hình, cạnh bộ phát hiện NetworkServer và dòng cổng 80.",
+            "SỰ KIỆN": "Trên hình, cạnh bộ phát hiện AP_STACONNECTED và dòng AP_STAIPASSIGNED.",
+        }
+        short_leads = {
+            "AP": "Trên hình, cạnh bộ phát hiện Soft AP.",
+            "ĐẾM": "Trên hình, cạnh bộ phát hiện softAPgetStationNum.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
     return {
         "board": "Trên hình là board ESP32.",
         "led": "Trên hình, đèn LED nối với ESP32 đang đổi sáng tối.",
@@ -396,10 +417,13 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         "gpio": ["digitalRead", "HIGH", "LOW"],
         "adc": ["analogRead", "analogReadMilliVolts"],
         "interrupt": ["pressed", "FALLING"],
-        "softap": ["softAPIP()", "station"],
+        "softap": ["softAPIP()"],
     }
     items = extra.get(lesson_id, [])
     if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
+        items = []
+    # Nhịp IP tĩnh nói softAPConfig. Không chèn softAPIP vào cửa sổ Serial của nhịp đó.
+    if lesson_id == "softap" and kicker != "IP":
         items = []
     if lesson_id == "adc" and kicker == "VÍ DỤ":
         lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(A0)", "analogReadMilliVolts(A0)"]
@@ -530,7 +554,30 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
                 for i, name in enumerate(fields[:shown]):
                     _label(draw, (label_x, label_y + 56 + i * 28), name, 18, AMBER)
         elif scene == "softap":
-            _label(draw, (rx, note_y), "ESP32 phát Wi-Fi", 18, WHITE)
+            # Nhãn theo nhịp. Chỉ nói hàm và số tài liệu Wi-Fi nêu, không bịa số máy đang nối.
+            softap_labels = {
+                "AP": ("Soft AP", "ESP32 tự phát mạng"),
+                "DÙNG": ("HTTP trên ESP32", "máy khác vào mạng"),
+                "ĐẾM": ("softAPgetStationNum", "số máy đang nối"),
+                "TÊN": ("softAPSSID", "tên mạng đang phát"),
+                "TẮT": ("softAPdisconnect", "wifioff mặc định false"),
+                "MẬT KHẨU": ("mật khẩu", "dài hơn 7 ký tự"),
+                "VÍ DỤ": ("NetworkServer", "cổng 80"),
+                "SỰ KIỆN": ("AP_STACONNECTED", "AP_STAIPASSIGNED"),
+            }
+            title, note = softap_labels.get(beat.get("kicker") or "", ("Soft AP", "ESP32 tự phát mạng"))
+            # Nhãn nằm cạnh bộ phát, đúng câu dẫn. Short còn chỗ trống bên phải bộ phát.
+            label_x = rx + int(120 * scale) + 28 if tall else rx
+            label_y = ry if tall else note_y
+            face = _font(18, True)
+            plate_w = max(face.getlength(title), face.getlength(note))
+            draw.rounded_rectangle(
+                (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
+                radius=8,
+                fill=PANEL,
+            )
+            _label(draw, (label_x, label_y), title, 18, AMBER)
+            _label(draw, (label_x, label_y + 28), note, 18, WHITE)
         elif scene == "wifi-off":
             _label(draw, (rx, note_y), "đã ngắt Wi-Fi", 18, AMBER)
         elif scene == "wifi-retry":

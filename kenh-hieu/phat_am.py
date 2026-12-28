@@ -41,7 +41,7 @@ WORDISH = {
 ACRONYM = {
     "ssid", "rssi", "gpio", "adc", "pwm", "nvs", "usb", "api", "http", "https",
     "led", "sta", "ip", "ap", "ide", "com", "ram", "iot", "pwm", "ledc",
-    "bps", "url", "rgb", "sda", "scl", "gnd", "vin",
+    "bps", "url", "rgb", "sda", "scl", "gnd", "vin", "ftm",
 }
 
 
@@ -119,8 +119,23 @@ def _say_part(part: str) -> str:
     return " ".join(spoken)
 
 
+NAMED = {
+    "softap": "soft A P",
+    "softapip": "soft A P I P",
+    "softapgetstationnum": "soft A P get station number",
+    "softapssid": "soft A P S S I D",
+    "softapdisconnect": "soft A P disconnect",
+    "softapconfig": "soft A P config",
+    "wifioff": "wifi off",
+    "ftm": "F T M",
+}
+
+
 def english_speech(token: str) -> str:
     core = _core(token)
+    named = NAMED.get(core.lower())
+    if named:
+        return named
     core = core.replace("Wi-Fi", "wifi").replace("WiFi", "wifi")
     core = core.replace("/", " slash ").replace(".", " dot ").replace("_", " ").replace("-", " ")
     parts = [part for part in re.split(r"\s+", core) if part]
