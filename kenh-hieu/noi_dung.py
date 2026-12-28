@@ -22,6 +22,7 @@ WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/wi
 ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/adc.html"
 LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/ledc.html"
 START = "https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html"
+I2C = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/i2c.html"
 
 
 def _beat(kicker, title, lines, spoken, code=""):
@@ -424,6 +425,49 @@ LESSONS = [
             "#Shorts #ESP32 #IoT",
         ]),
     },
+    {
+        "id": "i2c",
+        "source_label": "Nguồn: Espressif I2C",
+        "sources": (I2C,),
+        "must_cite": ("Espressif", "endTransmission"),
+        "long_must_cite": ("Wire",),
+        "long_title": "ESP32 đọc thiết bị trên bus I2C",
+        "short_title": "ESP32 nối SDA và SCL cho bus I2C",
+        "long_beats": [
+            _beat("I2C", "I2C nối thiết bị bằng hai dây", ["SDA là dây dữ liệu", "SCL là dây clock"], "Tài liệu I2C của Espressif ghi I2C, còn gọi là TWI, là cách giao tiếp nối tiếp dùng trong khoảng cách ngắn. Hai dây đó là SDA, dây dữ liệu, và SCL, dây clock."),
+            _beat("ĐỊA CHỈ", "Mỗi thiết bị có địa chỉ 7 bit", ["Tối đa 128 thiết bị trên bus"], "Nhiều thiết bị có thể nằm trên cùng hai dây. Mỗi thiết bị có một địa chỉ bảy bit riêng, tối đa một trăm hai mươi tám thiết bị."),
+            _beat("KÉO LÊN", "SDA và SCL cần điện trở kéo lên", ["Giá trị xem datasheet của thiết bị"], "Tài liệu ghi dây SDA và SCL cần điện trở kéo lên. Giá trị điện trở và điện áp làm việc phải xem datasheet của thiết bị."),
+            _beat("MASTER", "Master tạo clock và mở giao tiếp", ["Slave trả lời khi đúng địa chỉ"], "Ở chế độ master, ESP32 tạo tín hiệu clock và mở giao tiếp với thiết bị slave. Slave dùng clock của master và trả lời khi địa chỉ đích trùng địa chỉ của nó."),
+            _beat("CHÂN", "Generic ESP32 mặc định GPIO21 và GPIO22", ["setPins gọi trước begin"], "Trên board Generic ESP32, chân mặc định là GPIO hai mươi mốt cho SDA và GPIO hai mươi hai cho SCL. setPins đổi chân và phải gọi trước begin.", "Wire.setPins(21, 22);"),
+            _beat("GHI", "write chỉ đưa dữ liệu vào bộ đệm", ["endTransmission mới gửi tới slave"], "write không ghi thẳng tới thiết bị. Hàm này đưa dữ liệu vào bộ đệm. endTransmission mới gửi các byte trong bộ đệm tới slave.", "Wire.endTransmission(true);"),
+            _beat("ĐỌC", "requestFrom hỏi số byte cần đọc", ["readBytes lấy dữ liệu đã nhận"], "requestFrom hỏi thiết bị theo địa chỉ và số byte. Hàm trả về số byte đã đọc. readBytes lấy các byte đó.", "Wire.requestFrom(0x55, 16);"),
+            _beat("VÍ DỤ", "Ví dụ master dùng địa chỉ 0x55", ["Chờ 5000 ms", "Đọc 16 byte"], "Ví dụ WireMaster mở Wire bằng begin, chờ năm nghìn mili giây, gửi tới địa chỉ 0x55, rồi gọi requestFrom để đọc mười sáu byte."),
+            _beat("SLAVE", "slaveWrite chỉ bắt buộc trên ESP32", ["Không gọi trong onRequest"], "slaveWrite chỉ bắt buộc trên ESP32. ESP32-S2 và ESP32-C3 không cần hàm này. Không gọi slaveWrite bên trong onRequest. Trong callback đó dùng Wire.write.", "Wire.slaveWrite(message, size);"),
+            _beat("TIMEOUT", "Timeout mặc định là 50 ms", ["setTimeOut đổi thời gian chờ"], "setTimeOut đặt thời gian chờ của bus, đơn vị mili giây. Giá trị mặc định là năm mươi mili giây.", "Wire.setTimeOut(50);"),
+            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["I2C API của Arduino ESP32"], "Nguồn của video này là trang I2C trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 nối SDA và SCL cho bus I2C. Đăng ký kênh để xem bài ESP32 tiếp theo."),
+        ],
+        "short_beats": [
+            _beat("I2C", "I2C dùng hai dây SDA và SCL", ["Khoảng cách ngắn"], "I2C nối thiết bị bằng hai dây SDA và SCL."),
+            _beat("KÉO LÊN", "SDA và SCL cần điện trở kéo lên", ["Xem datasheet"], "SDA và SCL cần điện trở kéo lên. Giá trị xem datasheet."),
+            _beat("CHÂN", "Generic ESP32 dùng chân 21 và 22", ["SDA rồi SCL"], "Trên Generic ESP32, SDA mặc định ở chân hai mươi mốt và SCL ở chân hai mươi hai."),
+            _beat("GHI", "endTransmission mới gửi byte", ["write chỉ vào bộ đệm"], "write chỉ đưa byte vào bộ đệm. endTransmission mới gửi tới thiết bị."),
+            _beat("NGUỒN", "Espressif I2C", ["Bài dài: ESP32 đọc thiết bị trên bus I2C"], "Nguồn Espressif. Bài dài: ESP32 đọc thiết bị trên bus I2C."),
+        ],
+        "long_description": "\n".join([
+            "ESP32 đọc thiết bị trên bus I2C bằng Wire. write đưa dữ liệu vào bộ đệm, endTransmission mới gửi tới slave.",
+            "Trên Generic ESP32, SDA mặc định là GPIO21 và SCL mặc định là GPIO22. SDA và SCL cần điện trở kéo lên.",
+            "",
+            "Nguồn:",
+            "Espressif, Arduino-ESP32 I2C:",
+            I2C,
+        ]),
+        "short_description": "\n".join([
+            "ESP32 nối SDA và SCL cho bus I2C. write vào bộ đệm, endTransmission mới gửi.",
+            "Nguồn: Espressif Arduino-ESP32 I2C.",
+            I2C,
+            "#Shorts #ESP32 #I2C #IoT",
+        ]),
+    },
 ]
 
 
@@ -483,6 +527,12 @@ PACKAGING = {
         "short_hook": "Bạn làm IoT. Vì sao ESP32 chưa gửi dữ liệu nếu chưa dùng Wi-Fi 2.4 GHz có sẵn?",
         "long_thumb": "CÀI CORE",
         "short_thumb": "SÓNG SẴN",
+    },
+    "i2c": {
+        "long_hook": "Bạn nối thiết bị I2C vào ESP32. Vì sao byte chưa tới thiết bị nếu chưa gọi endTransmission?",
+        "short_hook": "Bạn nối SDA và SCL vào ESP32. Vì sao bus I2C chưa chạy nếu chưa có điện trở kéo lên?",
+        "long_thumb": "CÒN ĐỆM",
+        "short_thumb": "CẦN KÉO",
     },
 }
 

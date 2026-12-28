@@ -157,6 +157,19 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "NGỦ": "board",
             "NGUỒN": "board",
         },
+        "i2c": {
+            "I2C": "i2c",
+            "ĐỊA CHỈ": "i2c",
+            "KÉO LÊN": "i2c",
+            "MASTER": "i2c",
+            "CHÂN": "i2c",
+            "GHI": "i2c",
+            "ĐỌC": "i2c",
+            "VÍ DỤ": "serial",
+            "SLAVE": "code",
+            "TIMEOUT": "code",
+            "NGUỒN": "i2c",
+        },
     }
     return table.get(lesson_id, {}).get(key, "board")
 
@@ -280,6 +293,32 @@ def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) ->
             "NGỦ": "Trên hình hiện thức theo chu kỳ.",
             "CORE": "Trên hình hiện Boards Manager.",
             "NGUỒN": "Trên hình hiện Getting Started.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
+    if scene == "i2c" or (beat or {}).get("lesson") == "i2c":
+        leads = {
+            "I2C": "Trên hình, cạnh thiết bị hiện SDA và SCL và dòng hai dây I2C.",
+            "ĐỊA CHỈ": "Trên hình, cạnh thiết bị hiện địa chỉ 7 bit và dòng tối đa 128 thiết bị.",
+            "KÉO LÊN": "Trên hình, cạnh thiết bị hiện điện trở kéo lên và dòng xem datasheet.",
+            "MASTER": "Trên hình, cạnh thiết bị hiện master tạo clock và dòng slave trả lời đúng địa chỉ.",
+            "CHÂN": "Trên hình, cạnh thiết bị hiện GPIO21 SDA và dòng GPIO22 SCL.",
+            "GHI": "Trên hình, cạnh thiết bị hiện write vào bộ đệm và dòng endTransmission mới gửi.",
+            "ĐỌC": "Trên hình, cạnh thiết bị hiện requestFrom và dòng readBytes.",
+            "VÍ DỤ": "Trên hình là cửa sổ Serial của ví dụ địa chỉ 0x55.",
+            "SLAVE": "Trên hình là đoạn code slaveWrite.",
+            "TIMEOUT": "Trên hình là đoạn code setTimeOut.",
+            "NGUỒN": "Trên hình, cạnh thiết bị hiện I2C và dòng nguồn Espressif.",
+        }
+        short_leads = {
+            "I2C": "Trên hình hiện SDA và SCL.",
+            "KÉO LÊN": "Trên hình hiện điện trở kéo lên.",
+            "CHÂN": "Trên hình hiện chân 21 và 22.",
+            "GHI": "Trên hình hiện endTransmission.",
+            "NGUỒN": "Trên hình hiện I2C.",
         }
         kicker = (beat or {}).get("kicker") or ""
         if compact and kicker in short_leads:
@@ -468,6 +507,7 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         "adc": ["analogRead", "analogReadMilliVolts"],
         "interrupt": ["pressed", "số lần nhấn", "FALLING"],
         "softap": ["softAPIP()"],
+        "i2c": ["địa chỉ 0x55", "requestFrom 16", "endTransmission"],
     }
     items = extra.get(lesson_id, [])
     if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
@@ -478,6 +518,9 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
     if lesson_id == "adc" and kicker == "VÍ DỤ":
         lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(A0)", "analogReadMilliVolts(A0)"]
         return lines
+    if lesson_id == "i2c" and kicker == "VÍ DỤ":
+        # Chỉ hiện hàm và số trong ví dụ WireMaster. Không bịa byte slave trả về.
+        return ["Wire.begin()", "delay 5000", "địa chỉ 0x55", "requestFrom 16"]
     for item in items:
         if item not in lines:
             lines.append(item)
@@ -707,6 +750,38 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         py = int(start[1] + (cloud[1] - start[1]) * travel)
         draw.ellipse((px - 8, py - 8, px + 8, py + 8), fill=AMBER)
         _label(draw, (cx, cy + 168), "gói dữ liệu", 18, AMBER)
+    elif scene == "i2c":
+        dx = box[0] + 28 if tall else side_x
+        dy = below_y + 18 if tall else board_y + 48
+        draw.rounded_rectangle((dx, dy, dx + 150, dy + 78), radius=8, fill=(32, 48, 72), outline=TEAL, width=2)
+        _label(draw, (dx + 16, dy + 26), "I2C", 22, WHITE)
+        if tall:
+            _wire(draw, (box[0] + 36, box[3]), (dx + 28, dy), WIRE_YELLOW)
+            _wire(draw, (box[0] + 78, box[3]), (dx + 88, dy), WIRE_BLUE)
+        else:
+            _wire(draw, pins["R2"], (dx, dy + 22), WIRE_YELLOW)
+            _wire(draw, pins["R4"], (dx, dy + 52), WIRE_BLUE)
+        labels = {
+            "I2C": ("SDA và SCL", "hai dây I2C"),
+            "ĐỊA CHỈ": ("địa chỉ 7 bit", "tối đa 128 thiết bị"),
+            "KÉO LÊN": ("điện trở kéo lên", "xem datasheet"),
+            "MASTER": ("master tạo clock", "đúng địa chỉ mới trả lời"),
+            "CHÂN": ("GPIO21 SDA", "GPIO22 SCL"),
+            "GHI": ("write vào bộ đệm", "endTransmission mới gửi"),
+            "ĐỌC": ("requestFrom", "readBytes"),
+            "NGUỒN": ("I2C", "nguồn Espressif"),
+        }
+        title, note = labels.get(beat.get("kicker") or "", ("SDA và SCL", "hai dây I2C"))
+        label_x = dx + 166
+        label_y = dy + 8
+        if tall:
+            label_x = box[2] + 28
+            label_y = board_y + 28
+        face = _font(18, True)
+        plate_w = max(face.getlength(title), face.getlength(note))
+        draw.rounded_rectangle((label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54), radius=8, fill=PANEL)
+        _label(draw, (label_x, label_y), title, 18, AMBER)
+        _label(draw, (label_x, label_y + 28), note, 18, WHITE)
     elif scene == "adc":
         sx = box[0] + 30 if tall else side_x
         sy = below_y if tall else board_y + 36

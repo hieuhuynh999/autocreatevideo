@@ -143,6 +143,7 @@ NAMED = {
     "esp32-s2": "E S P thirty two S two",
     "esp32-s3": "E S P thirty two S three",
     "esp32-s31": "E S P thirty two S three one",
+    "0x55": "zero x five five",
 }
 
 
