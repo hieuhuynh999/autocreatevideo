@@ -24,6 +24,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. Every beat names what is on screen. Picture, spoken line, and caption describe the same step.
 6. Vietnamese sentences use the Vietnamese voice. English words use an English voice. Letter codes such as ESP32, GPIO, and SSID are spelled in English. Captions keep the source spelling.
 7. Captions stay outside the simulation stage.
+8. Short hooks stay short, about 12 to 14 words. Each Short beat starts with `Trên hình` and names the on-screen label once, so the same term is not spoken twice.
 
 ## After a video
 
@@ -34,13 +35,14 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
-8. YouTube does not make URLs in a Short description clickable. The last spoken line of each Short must say the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
+8. YouTube does not make URLs in a Short description clickable. The last Short beat keeps the kicker `NGUỒN`, and `lam_video.py` turns it into a card that shows and speaks the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
 
 ## Lịch giờ Việt Nam
 
 - 07:00 mỗi ngày: dựng video của ngày đó, chạy `python3 kenh-hieu/kiem_dinh.py`, và chỉ đăng ngay sau khi cổng in `ĐẠT`. Nếu chưa đạt thì dựng lại, không đăng.
 - 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
 - Không đăng bài trước ngày đã xếp. Không merge vào `main`.
+- Chỉ tự chạy theo hai lịch trên. Làm xong một lượt thì dừng và chờ lịch kế tiếp. Không tạo mục tiêu chạy liên tục.
 
 ## Review Chủ nhật
 

@@ -22,3 +22,9 @@ Giữ người xem Short lâu hơn và dẫn họ sang video dài, vì giờ xem
 1. Rút ngắn cảnh mở đầu của Short để thao tác chính hiện sớm. Số chấm: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short mới.
 2. Hiện rõ tên bài dài trên hình ở cuối Short. Số chấm: lượt xem của video dài cùng bài.
 3. Khi chủ kênh xác minh xong, gắn video liên quan cho mọi Short. Số chấm: số Short đã có video liên quan.
+
+### Đã làm ngày 28/12/2026
+
+- Việc 1: hook Short gọn hơn và mỗi nhịp chỉ đọc tên nhãn một lần. Nhãn trên Short được phóng to cạnh board.
+- Việc 2: cảnh cuối Short hiện thẻ có tên bài dài và đọc đúng tên đó.
+- Việc 3: vẫn chờ chủ kênh xác minh.

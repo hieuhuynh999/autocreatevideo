@@ -27,6 +27,8 @@ MUTED = (186, 206, 202)
 TEAL = (46, 196, 182)
 AMBER = (255, 196, 72)
 PANEL = (10, 28, 32)
+# Mép phải an toàn của Short dọc, tránh cột nút của YouTube.
+SHORT_SAFE_RIGHT = 916
 
 
 def scene_for(lesson_id: str, beat: dict) -> str:
@@ -362,6 +364,81 @@ def _label(draw: ImageDraw.ImageDraw, xy, text: str, size: int = 22, fill=WHITE)
     draw.text(xy, text, font=_font(size, True), fill=fill)
 
 
+def _wrap(text: str, face, width: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for word in text.split():
+        trial = word if not current else current + " " + word
+        if current and face.getlength(trial) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = trial
+    if current:
+        lines.append(current)
+    return lines or [text]
+
+
+def _fit(text: str, size: int, width: int, floor: int = 24):
+    face = _font(size, True)
+    while face.size > floor and any(face.getlength(word) > width for word in text.split()):
+        face = _font(face.size - 2, True)
+    return face
+
+
+def _step_label(draw, title: str, note: str, x: int, y: int, stage, box, tall: bool) -> None:
+    """Nhãn của nhịp. Short dọc phóng to nhãn vào khoảng trống bên phải board."""
+    if not tall:
+        face = _font(18, True)
+        plate_w = max(face.getlength(title), face.getlength(note))
+        draw.rounded_rectangle((x - 8, y - 6, x + plate_w + 10, y + 54), radius=8, fill=PANEL)
+        _label(draw, (x, y), title, 18, AMBER)
+        _label(draw, (x, y + 28), note, 18, WHITE)
+        return
+    left = box[2] + 40
+    right = min(stage[2] - 24, SHORT_SAFE_RIGHT)
+    width = right - left - 40
+    top = box[1] + 20
+    title_face = _fit(title, 44, width)
+    note_face = _fit(note, 32, width)
+    rows = [(line, title_face, AMBER) for line in _wrap(title, title_face, width)]
+    rows += [(line, note_face, WHITE) for line in _wrap(note, note_face, width)]
+    height = sum(int(face.size * 1.35) for _line, face, _color in rows) + 36
+    draw.rounded_rectangle((left, top, right, top + height), radius=16, fill=(6, 16, 20), outline=TEAL, width=2)
+    cursor = top + 16
+    for line, face, color in rows:
+        draw.text((left + 20, cursor), line, font=face, fill=color)
+        cursor += int(face.size * 1.35)
+
+
+def _draw_next_lesson(draw, stage, box, title: str, t: float) -> None:
+    """Cảnh cuối Short: tên bài dài cùng chủ đề hiện to cạnh board."""
+    left = box[2] + 40
+    right = min(stage[2] - 24, SHORT_SAFE_RIGHT)
+    width = right - left - 48
+    top = box[1]
+    face = _fit(title, 46, width)
+    lines = _wrap(title, face, width)
+    step = int(face.size * 1.3)
+    bottom = top + 96 + step * len(lines) + 150
+    draw.rounded_rectangle((left, top, right, bottom), radius=20, fill=(6, 16, 20), outline=AMBER, width=3)
+    kicker = _fit("BÀI", 28, width)
+    while kicker.size > 20 and kicker.getlength("BÀI DÀI CÙNG CHỦ ĐỀ") > width:
+        kicker = _font(kicker.size - 2, True)
+    draw.text((left + 24, top + 24), "BÀI DÀI CÙNG CHỦ ĐỀ", font=kicker, fill=AMBER)
+    cursor = top + 84
+    for line in lines:
+        draw.text((left + 24, cursor), line, font=face, fill=WHITE)
+        cursor += step
+    pulse = 1.0 + 0.08 * math.sin(t * 4.0)
+    cx, cy = left + 70, cursor + 66
+    r = int(40 * pulse)
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=TEAL)
+    draw.polygon(((cx - 12, cy - 20), (cx - 12, cy + 20), (cx + 22, cy)), fill=INK)
+    _label(draw, (cx + 64, cy - 36), "Xem trên kênh", 28, WHITE)
+    _label(draw, (cx + 64, cy + 2), "Hiếu IoT", 28, TEAL)
+
+
 def draw_board(draw: ImageDraw.ImageDraw, x: int, y: int, scale: float = 1.0, blink: float = 0.0) -> dict:
     w, h = int(168 * scale), int(280 * scale)
     draw.rounded_rectangle((x, y, x + w, y + h), radius=int(16 * scale), fill=PCB, outline=PCB_EDGE, width=3)
@@ -429,9 +506,22 @@ def draw_waves(draw, cx, cy, t: float, color=TEAL) -> None:
         draw.arc((cx - r, cy - r, cx + r, cy + r), 200, 340, fill=alpha_color, width=3)
 
 
-def draw_serial(draw, box, lines: list[str], t: float) -> None:
+def draw_serial(draw, box, lines: list[str], t: float, tall: bool = False) -> None:
     x0, y0, x1, y1 = box
     draw.rounded_rectangle(box, radius=12, fill=(6, 12, 14), outline=TEAL, width=2)
+    if tall:
+        _label(draw, (x0 + 20, y0 + 16), "Serial Monitor", 28, TEAL)
+        width = x1 - x0 - 40
+        y = y0 + 70
+        for line in lines[: min(len(lines), 1 + int(t * 1.6))]:
+            face = _fit(line, 32, width)
+            for row in _wrap(line, face, width):
+                if y + face.size > y1 - 12:
+                    return
+                draw.text((x0 + 20, y), row, font=face, fill=AMBER)
+                y += int(face.size * 1.3)
+            y += 8
+        return
     _label(draw, (x0 + 16, y0 + 10), "Serial Monitor", 20, TEAL)
     shown = lines[: min(len(lines), 1 + int(t * 1.6))]
     face = _font(20)
@@ -522,12 +612,14 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         # Chỉ hiện hàm và số trong ví dụ WireMaster. Không bịa byte slave trả về.
         return ["Wire.begin()", "delay 5000", "địa chỉ 0x55", "requestFrom 16"]
     for item in items:
+        if item == "softAPIP()" and "softAPIP" in code:
+            continue
         if item not in lines:
             lines.append(item)
     return lines[:5]
 
 
-def _draw_gioi_thieu_label(draw, beat: dict, box, board_y: int, tall: bool, scale: float, scene: str) -> None:
+def _draw_gioi_thieu_label(draw, beat: dict, box, board_y: int, tall: bool, stage, scene: str) -> None:
     # Nhãn theo nhịp, đặt cạnh board để câu dẫn gọi đúng chữ đang hiện.
     labels = {
         "ESP32": ("Wi-Fi và Bluetooth", "SoC băng 2.4 GHz"),
@@ -545,24 +637,13 @@ def _draw_gioi_thieu_label(draw, beat: dict, box, board_y: int, tall: bool, scal
         "NGUỒN": ("Getting Started", "nguồn Espressif"),
     }
     title, note = labels.get(beat.get("kicker") or "", ("Wi-Fi và Bluetooth", "SoC băng 2.4 GHz"))
-    if tall:
-        label_x = box[2] + 28
-        label_y = board_y + 24
-    elif scene == "code":
+    if scene == "code":
         label_x = box[0]
         label_y = box[3] + 16
     else:
         label_x = box[2] + 48
         label_y = board_y + 48
-    face = _font(18, True)
-    plate_w = max(face.getlength(title), face.getlength(note))
-    draw.rounded_rectangle(
-        (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
-        radius=8,
-        fill=PANEL,
-    )
-    _label(draw, (label_x, label_y), title, 18, AMBER)
-    _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+    _step_label(draw, title, note, label_x, label_y, stage, box, tall)
 
 
 def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: float) -> str:
@@ -581,6 +662,11 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
     side_x = box[2] + (70 if tall else 90)
     below_y = box[3] + 28
     label = 22 if tall else 20
+
+    if tall and beat.get("next_title"):
+        draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
+        _draw_next_lesson(draw, stage, box, beat["next_title"], t)
+        return scene
 
     def place_button(x, y):
         draw_button(draw, x, y, press, scale)
@@ -610,9 +696,11 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         else:
             led_x = box[0] + 70 if tall else side_x + 40
             led_y = below_y + 40 if tall else board_y + 90
+            if tall and scene == "ledc":
+                led_x, led_y = box[2] + 240, board_y + 340
             led = place_led(led_x, led_y, on)
-            _wire(draw, pins["R3"], led, WIRE_RED)
-            _wire(draw, pins["R5"], (led[0] + 16, led[1]), WIRE_BLACK)
+            _wire(draw, pins["R5" if tall and scene == "ledc" else "R3"], led, WIRE_RED)
+            _wire(draw, pins["R7" if tall and scene == "ledc" else "R5"], (led[0] + 16, led[1]), WIRE_BLACK)
             if scene == "ledc":
                 # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và số kênh tài liệu nêu.
                 ledc_labels = {
@@ -631,27 +719,22 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
                     "NGUỒN": ("LEDC", "nguồn Espressif"),
                 }
                 title, note = ledc_labels.get(beat.get("kicker") or "", ("LEDC", "độ sáng theo PWM"))
-                # Short đặt nhãn cạnh đèn LED, vì câu dẫn nói nhãn nằm cạnh đèn.
                 # Tấm nền che dây đỏ để chữ không bị dây cắt.
-                label_x = led[0] + 118 if tall else led[0] + 56
-                label_y = led[1] - 78 if tall else led[1] - 18
-                face = _font(18, True)
-                plate_w = max(face.getlength(title), face.getlength(note))
-                draw.rounded_rectangle(
-                    (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
-                    radius=8,
-                    fill=PANEL,
-                )
-                _label(draw, (label_x, label_y), title, 18, AMBER)
-                _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+                label_x = led[0] + 56
+                label_y = led[1] - 18
+                _step_label(draw, title, note, label_x, label_y, stage, box, tall)
     elif scene in {"button", "pullup"}:
         btn_x = box[0] + 8 if tall else side_x + 20
         btn_y = below_y + 12 if tall else board_y + 36
-        btn = place_button(btn_x, btn_y)
         anchor = (box[0] + 40, box[3]) if tall else pins["R2"]
-        _wire(draw, anchor, (btn[0], btn[1] - int(18 * scale)), WIRE_YELLOW)
+        if tall and scene == "button" and lesson_id == "interrupt":
+            btn_x, btn_y = box[2] + 200, board_y + 300
+            anchor = pins["R6"]
+        btn = place_button(btn_x, btn_y)
+        target = (btn_x, btn_y + int(27 * scale)) if anchor == pins["R6"] else (btn[0], btn[1] - int(18 * scale))
+        _wire(draw, anchor, target, WIRE_YELLOW)
         if scene == "button" and lesson_id == "interrupt":
-            # Nhãn theo nhịp, đặt cạnh nút để câu dẫn gọi đúng chữ đang hiện.
+            # Nhãn theo nhịp để câu dẫn gọi đúng chữ đang hiện.
             interrupt_labels = {
                 "NGẮT": ("ngắt GPIO", "ESP32 hỗ trợ ngắt"),
                 "CHẾ ĐỘ": ("FALLING", "RISING và CHANGE"),
@@ -662,15 +745,7 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             title, note = interrupt_labels.get(beat.get("kicker") or "", ("ngắt GPIO", "ESP32 hỗ trợ ngắt"))
             label_x = btn_x + int(54 * scale) + 28
             label_y = btn_y
-            face = _font(18, True)
-            plate_w = max(face.getlength(title), face.getlength(note))
-            draw.rounded_rectangle(
-                (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
-                radius=8,
-                fill=PANEL,
-            )
-            _label(draw, (label_x, label_y), title, 18, AMBER)
-            _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+            _step_label(draw, title, note, label_x, label_y, stage, box, tall)
         if scene == "pullup":
             rx = btn_x + 150
             ry = btn_y + 18
@@ -682,11 +757,15 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
     elif scene in {"wifi", "wifi-modes", "scan", "softap", "wifi-off", "wifi-retry"}:
         rx = box[0] + 20 if tall else side_x
         ry = below_y + 36 if tall else board_y + 78
+        start = (box[2], board_y + 48)
+        if tall and scene == "softap":
+            rx, ry = box[2] + 180, board_y + 340
+            start = pins["R6"]
         router = draw_router(draw, rx, ry, scale)
         if scene != "wifi-off":
             draw_waves(draw, router[0], ry - 8, t)
             draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t + 0.4, AMBER)
-            _wire(draw, (box[2], board_y + 48), (rx, ry + 10), WIRE_BLUE, 3)
+            _wire(draw, start, (rx, ry + 10), WIRE_BLUE, 3)
         else:
             _wire(draw, (box[2], board_y + 48), (rx, ry + 10), (90, 96, 100), 3)
         note_y = ry + int(70 * scale)
@@ -720,18 +799,9 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
                 "SỰ KIỆN": ("AP_STACONNECTED", "AP_STAIPASSIGNED"),
             }
             title, note = softap_labels.get(beat.get("kicker") or "", ("Soft AP", "ESP32 tự phát mạng"))
-            # Nhãn nằm cạnh bộ phát, đúng câu dẫn. Short còn chỗ trống bên phải bộ phát.
-            label_x = rx + int(120 * scale) + 28 if tall else rx
-            label_y = ry if tall else note_y
-            face = _font(18, True)
-            plate_w = max(face.getlength(title), face.getlength(note))
-            draw.rounded_rectangle(
-                (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
-                radius=8,
-                fill=PANEL,
-            )
-            _label(draw, (label_x, label_y), title, 18, AMBER)
-            _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+            label_x = rx
+            label_y = note_y
+            _step_label(draw, title, note, label_x, label_y, stage, box, tall)
         elif scene == "wifi-off":
             _label(draw, (rx, note_y), "đã ngắt Wi-Fi", 18, AMBER)
         elif scene == "wifi-retry":
@@ -751,13 +821,13 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         draw.ellipse((px - 8, py - 8, px + 8, py + 8), fill=AMBER)
         _label(draw, (cx, cy + 168), "gói dữ liệu", 18, AMBER)
     elif scene == "i2c":
-        dx = box[0] + 28 if tall else side_x
-        dy = below_y + 18 if tall else board_y + 48
+        dx = box[2] + 200 if tall else side_x
+        dy = board_y + 300 if tall else board_y + 48
         draw.rounded_rectangle((dx, dy, dx + 150, dy + 78), radius=8, fill=(32, 48, 72), outline=TEAL, width=2)
         _label(draw, (dx + 16, dy + 26), "I2C", 22, WHITE)
         if tall:
-            _wire(draw, (box[0] + 36, box[3]), (dx + 28, dy), WIRE_YELLOW)
-            _wire(draw, (box[0] + 78, box[3]), (dx + 88, dy), WIRE_BLUE)
+            _wire(draw, pins["R5"], (dx, dy + 22), WIRE_YELLOW)
+            _wire(draw, pins["R7"], (dx, dy + 56), WIRE_BLUE)
         else:
             _wire(draw, pins["R2"], (dx, dy + 22), WIRE_YELLOW)
             _wire(draw, pins["R4"], (dx, dy + 52), WIRE_BLUE)
@@ -774,20 +844,17 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         title, note = labels.get(beat.get("kicker") or "", ("SDA và SCL", "hai dây I2C"))
         label_x = dx + 166
         label_y = dy + 8
-        if tall:
-            label_x = box[2] + 28
-            label_y = board_y + 28
-        face = _font(18, True)
-        plate_w = max(face.getlength(title), face.getlength(note))
-        draw.rounded_rectangle((label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54), radius=8, fill=PANEL)
-        _label(draw, (label_x, label_y), title, 18, AMBER)
-        _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+        _step_label(draw, title, note, label_x, label_y, stage, box, tall)
     elif scene == "adc":
-        sx = box[0] + 30 if tall else side_x
-        sy = below_y if tall else board_y + 36
+        sx = box[2] + 200 if tall else side_x
+        sy = board_y + 300 if tall else board_y + 36
         sensor = draw_sensor(draw, sx, sy, t)
-        _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
-        _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
+        if tall:
+            _wire(draw, pins["R5"], (sx, sy + 30), WIRE_YELLOW)
+            _wire(draw, pins["R7"], (sx, sy + 64), WIRE_BLACK)
+        else:
+            _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
+            _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
         draw_sensor_label(draw, sx, sy)
         # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và trạng thái tài liệu nêu.
         adc_labels = {
@@ -802,36 +869,60 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             "NGUỒN": ("ADC", "nguồn Espressif"),
         }
         title, note = adc_labels.get(beat.get("kicker") or "", ("ADC", "cảm biến analog"))
-        label_x = sx + 86 if tall else sx + 92
-        label_y = sy + 8
-        _label(draw, (label_x, label_y), title, 18, AMBER)
-        _label(draw, (label_x, label_y + 28), note, 18, WHITE)
+        if tall:
+            _step_label(draw, title, note, 0, 0, stage, box, tall)
+        else:
+            label_x = sx + 92
+            label_y = sy + 8
+            _label(draw, (label_x, label_y), title, 18, AMBER)
+            _label(draw, (label_x, label_y + 28), note, 18, WHITE)
     elif scene == "serial":
         if tall:
             sx0 = box[2] + 28
             sy0 = board_y
-            sx1 = x1 - 24
+            sx1 = min(x1 - 24, SHORT_SAFE_RIGHT)
             sy1 = min(y1 - 70, board_y + int(280 * scale))
         else:
             sx0 = side_x - 10
             sy0 = board_y + 16
             sx1 = x1 - 28
             sy1 = min(y1 - 64, sy0 + 280)
-        draw_serial(draw, (sx0, sy0, sx1, sy1), _serial_lines(lesson_id, beat), t)
+        draw_serial(draw, (sx0, sy0, sx1, sy1), _serial_lines(lesson_id, beat), t, tall)
+    elif scene == "code" and tall and lesson_id == "gioi-thieu":
+        draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
+        _draw_gioi_thieu_label(draw, beat, box, board_y, tall, stage, scene)
+    elif scene == "code" and tall:
+        sx0 = box[2] + 40
+        sx1 = min(x1 - 24, SHORT_SAFE_RIGHT)
+        width = sx1 - sx0 - 40
+        code = beat.get("code") or "setup / loop"
+        face = _fit(code, 36, width)
+        rows = _wrap(code, face, width)
+        step = int(face.size * 1.35)
+        sy0 = board_y
+        sy1 = sy0 + 80 + step * len(rows) + 60
+        draw.rounded_rectangle((sx0, sy0, sx1, sy1), radius=16, fill=(6, 12, 14), outline=AMBER, width=2)
+        _label(draw, (sx0 + 20, sy0 + 16), "Code", 28, AMBER)
+        for i, row in enumerate(rows):
+            draw.text((sx0 + 20, sy0 + 70 + i * step), row, font=face, fill=WHITE)
+        if int(t * 2) % 2 == 0:
+            cursor_y = sy0 + 76 + step * len(rows)
+            draw.rectangle((sx0 + 22, cursor_y, sx0 + 36, cursor_y + 32), fill=AMBER)
+        draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
     elif scene == "code":
-        sx0 = x0 + 28 if tall else side_x - 10
-        sy0 = below_y if tall else board_y + 28
+        sx0 = side_x - 10
+        sy0 = board_y + 28
         sx1 = x1 - 28
         draw_code(draw, (sx0, sy0, sx1, sy0 + 130), beat.get("code") or "")
         if int(t * 2) % 2 == 0:
             draw.rectangle((sx0 + 18, sy0 + 78, sx0 + 28, sy0 + 104), fill=AMBER)
         draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
         if lesson_id == "gioi-thieu":
-            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, scale, scene)
+            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, stage, scene)
     else:
         draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
         if lesson_id == "gioi-thieu":
-            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, scale, scene)
+            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, stage, scene)
         else:
             lx = box[0] + 20 if tall else side_x
             ly = below_y if tall else board_y + 48
@@ -839,7 +930,17 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             _label(draw, (lx, ly + 34), "Wi-Fi", 22, TEAL)
             _label(draw, (lx, ly + 68), "Bluetooth", 22, TEAL)
 
-    if beat.get("code") and scene != "code":
+    if beat.get("code") and scene != "code" and tall:
+        if scene != "serial":
+            code_top = y1 - 70
+            code_right = min(x1 - 24, SHORT_SAFE_RIGHT)
+            draw.rounded_rectangle((x0 + 24, code_top, code_right, y1 - 14), radius=10, fill=(6, 12, 14))
+            room = code_right - x0 - 56
+            face = _fit(beat["code"], 30, room)
+            while face.size > 20 and face.getlength(beat["code"]) > room:
+                face = _font(face.size - 2, True)
+            draw.text((x0 + 40, code_top + (56 - face.size) // 2 - 2), beat["code"], font=face, fill=AMBER)
+    elif beat.get("code") and scene != "code":
         code_top = y1 - 58
         draw.rounded_rectangle((x0 + 24, code_top, x1 - 24, y1 - 16), radius=10, fill=(6, 12, 14))
         draw.text((x0 + 40, code_top + 12), beat["code"][:64], font=_font(20), fill=AMBER)
