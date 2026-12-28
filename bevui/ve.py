@@ -220,6 +220,18 @@ def pose_for(lesson: dict, beat: int) -> str:
     }.get(beat, "idle")
 
 
+def picture_pose(lesson: dict, beat: int) -> str:
+    """Nhịp nhảy của bài cầm vẫn giữ hình trong tay, để bé nhắc lại vẫn thấy Thỏ thầy đang cầm."""
+    pose = pose_for(lesson, beat)
+    if pose == "hop" and WORD_ACTION.get(lesson.get("slug")) == "hold":
+        return "holdhop"
+    return pose
+
+
+def _holding(action: str) -> bool:
+    return action in {"hold", "holdhop"}
+
+
 def _hold_hands(
     draw: ImageDraw.ImageDraw,
     icon_x: int,
@@ -277,7 +289,7 @@ def rabbit(
     """Thỏ thầy có động tác: đứng, vẫy tay, nhảy, chỉ vào từ, chớp mắt, mở miệng."""
     s = scale
     hop = 0
-    if pose == "hop":
+    if pose in {"hop", "holdhop"}:
         hop = -int((0, 22, 44, 56, 36, 10)[phase % 6] * s)
     elif pose == "walk":
         hop = -int(abs(math.sin(phase / 2)) * 14 * s)
@@ -302,7 +314,7 @@ def rabbit(
         reach = 10 if phase % 4 < 2 else 0
         draw.ellipse(box(28, 50, 96 + reach, 80), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
-    elif pose == "hold":
+    elif pose in {"hold", "holdhop"}:
         reach = 8 if phase % 6 < 3 else 0
         # Hai tay đưa sang phải để ôm hình đang cầm. Mặt vẫn hiện.
         draw.ellipse(box(18, 42, 108 + reach, 84), fill=WHITE, outline=INK, width=3)
@@ -337,7 +349,7 @@ def rabbit(
     draw.ellipse(box(-28, 8, -12, 22), fill=(255, 196, 206))
     draw.ellipse(box(12, 8, 28, 22), fill=(255, 196, 206))
     blink = phase % 12 == 0
-    gaze = 5 if pose in {"look", "eat", "hold", "point"} else 0
+    gaze = 5 if pose in {"look", "eat", "hold", "holdhop", "point"} else 0
     if blink:
         draw.arc(box(-26 + gaze, -10, -6 + gaze, 8), 200, 340, fill=INK, width=3)
         draw.arc(box(6 + gaze, -10, 26 + gaze, 8), 200, 340, fill=INK, width=3)
@@ -2572,8 +2584,8 @@ def short_frame(
     _confetti(draw, phase)
     pose = pose_for(lesson, beat)
     walk = int(math.sin(phase / 3) * 28)
-    rabbit(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, pose, phase, talking=True)
-    action = pose_for(lesson, beat)
+    action = picture_pose(lesson, beat)
+    rabbit(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, action, phase, talking=True)
     pushed = _push_cheer_digit(lesson, beat)
     try:
         icon_x, draw_y, scale, letter_lift = settle_short_picture(lesson, beat, phase)
@@ -2586,7 +2598,7 @@ def short_frame(
         _pop_cheer_digit(pushed)
     if action == "eat":
         _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
-    elif action == "hold":
+    elif _holding(action):
         _hold_hands(draw, icon_x, draw_y, phase, scale)
     if beat == 3 and phase >= 16:
         _spark(draw, icon_x, draw_y, phase)
@@ -2641,7 +2653,7 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
     """Vị trí hình của từ trên Short. Hình được chỉ nằm sát tay chỉ."""
     walk = int(math.sin(phase / 3) * 28)
     # Nhịp 4 Thỏ thầy nhảy. Hình của từ đứng sát tay đang nhảy, không đứng chỗ cũ.
-    action = pose_for(lesson, beat)
+    action = picture_pose(lesson, beat)
     pop = 1.0
     if beat == 3:
         pop = min(1.22, 0.72 + phase * 0.02)
@@ -2654,9 +2666,12 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
     elif action == "eat":
         icon_x = 500 + walk
         icon_y = 882
-    elif action == "hold":
+    elif _holding(action):
         icon_x = 548 + walk
         icon_y = 900
+        if action == "holdhop":
+            # Nhảy nhưng vẫn cầm: hình đi lên cùng tay, không đứng lại dưới chân.
+            icon_y += _hop_lift(phase, SHORT_RABBIT_SCALE)
     elif action == "point" and lesson["slug"] in NUMBER_SLUGS:
         half = {
             "one": 110,
@@ -2694,7 +2709,7 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
         if action == "point":
             icon_y = 890
             draw_y = icon_y + int((1.18 - pop) * 30)
-        if action != "hold":
+        if not _holding(action):
             icon_x, draw_y = _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
             # Hình cao như cánh diều không được chui xuống thẻ chữ.
@@ -2728,14 +2743,14 @@ def _resnap_short_icon(
     scale: float,
 ) -> tuple[int, int]:
     """Kéo hình về sát tay sau khi hạ hình để chữ không đè lên hình."""
-    action = pose_for(lesson, beat)
+    action = picture_pose(lesson, beat)
     hand = _reach_hand(action, lesson["slug"], phase)
     if hand is None:
         trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
         if trial and trial[3] > 1074:
             draw_y -= trial[3] - 1074
         return icon_x, draw_y
-    if action != "hold":
+    if not _holding(action):
         return _snap_short_to_hand(lesson, beat, phase, icon_x, draw_y, scale)
     walk = int(math.sin(phase / 3) * 28)
     hand_top, hand_bot, _hand_mid = _hand_band(action, phase, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE)
@@ -2782,7 +2797,7 @@ def _settle_short_picture(lesson: dict, beat: int, phase: int) -> tuple[int, int
     letter_top = min(box[1] for box in letters)
     letter_bot = max(box[3] for box in letters)
     need = letter_bot + 12 - bounds[1]
-    action = pose_for(lesson, beat)
+    action = picture_pose(lesson, beat)
     number_level = lesson["slug"] in NUMBER_SLUGS and action in {"point", "hop", "cheer"}
     if need <= 0:
         if number_level:
@@ -2831,7 +2846,7 @@ def _hand_band(action: str, phase: int, cy: int, scale: float) -> tuple[int | No
     mid = _hand_mid_y(action, phase)
     if mid is None:
         return None, None, None
-    lift = _hop_lift(phase, scale) if action == "hop" else 0
+    lift = _hop_lift(phase, scale) if action in {"hop", "holdhop"} else 0
     half = 26 if action == "cheer" else 22
     return (
         cy + lift + int((mid - half) * scale),
@@ -2879,7 +2894,7 @@ def _hand_mid_y(action: str, phase: int) -> int | None:
         return 76 - int(math.sin(phase / 2) * 12)
     if action == "point":
         return 65
-    if action == "hold":
+    if action in {"hold", "holdhop"}:
         # Hai tay ôm nằm giữa thân hình đang cầm.
         return 76
     return None
@@ -2892,7 +2907,7 @@ def _hop_lift(phase: int, scale: float) -> int:
 
 def _touch_pad(action: str) -> int:
     """Hình đang cầm phải chạm tay. Hình được chỉ cách ngón tay một khoảng rất nhỏ."""
-    return 0 if action == "hold" else 2
+    return 0 if _holding(action) else 2
 
 
 _SHORT_PROBE = (12, 18, 24)
@@ -3089,8 +3104,8 @@ def _snap_short_to_hand(
     level: bool = True,
 ) -> tuple[int, int]:
     """Kéo hình Short tới ngón tay đang diễn. Số thì quả nằm ngang ngón tay."""
-    action = pose_for(lesson, beat)
-    if _reach_hand(action, lesson["slug"], phase) is None or action == "hold":
+    action = picture_pose(lesson, beat)
+    if _reach_hand(action, lesson["slug"], phase) is None or _holding(action):
         return icon_x, draw_y
     if level:
         draw_y = _level_short_apples(lesson, action, phase, icon_x, draw_y, scale)
@@ -3141,7 +3156,7 @@ def _reach_hand(action: str, slug: str, phase: int) -> int | None:
     if action == "hop":
         # Bạn nhỏ đang nhảy đứng cạnh tay Thỏ thầy, không che mặt.
         return 82
-    if action == "hold":
+    if action in {"hold", "holdhop"}:
         # Mép tay ôm phải chạm hình đang cầm, không để hình đứng xa.
         return 108 + (8 if phase % 6 < 3 else 0)
     return None
@@ -3149,12 +3164,12 @@ def _reach_hand(action: str, slug: str, phase: int) -> int | None:
 
 def short_point_gap(lesson: dict, phase: int = 4, beat: int = 1) -> int | None:
     """Khoảng từ bàn tay đang diễn tới mép hình. None nếu bài không cần tay chạm hình."""
-    action = pose_for(lesson, beat)
+    action = picture_pose(lesson, beat)
     hand = _reach_hand(action, lesson["slug"], phase)
     if hand is None:
         return None
     icon_x, draw_y, scale, _letter_lift = settle_short_picture(lesson, beat, phase)
-    if action != "hold":
+    if not _holding(action):
         tip = _short_fingertip(action, phase)
         if tip is None:
             return None

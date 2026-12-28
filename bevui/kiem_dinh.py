@@ -168,13 +168,13 @@ def _short_errors(folder: Path, name: str) -> list[str]:
         errors.append(f"{name}: từ dài bị tách giữa chữ, bé khó đọc")
     if lesson:
         for beat in (1, 4, 7):
-            action = ve.pose_for(lesson, beat)
+            action = ve.picture_pose(lesson, beat)
             gaps = [ve.short_point_gap(lesson, phase, beat) for phase in range(ve.FRAMES)]
             gaps = [gap for gap in gaps if gap is not None]
             if not gaps:
                 continue
             # Hình đang cầm phải chạm tay. Hình được chỉ được cách ngón tay tối đa 8 px.
-            low, high = (-64, 8) if action == "hold" else (-2, 8)
+            low, high = (-64, 8) if ve._holding(action) else (-2, 8)
             if min(gaps) < low or max(gaps) > high:
                 errors.append(f"{name}: tay đang diễn chưa sát hình, cách {max(gaps)} px")
                 break
