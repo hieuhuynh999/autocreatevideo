@@ -14,6 +14,7 @@ VI_ASCII = {
     "qua", "ra", "sai", "sao", "sau", "theo", "thi", "tin", "trang", "trong",
     "trung", "truy", "vi", "xem", "xong", "xung", "la", "va", "cua", "mot",
     "cac", "nay", "de", "tu", "voi", "khong", "duoc", "thi", "se", "da",
+    "quanh", "tham", "thay", "an", "toan", "luong",
 }
 ONES = (
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",

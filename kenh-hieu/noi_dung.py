@@ -178,7 +178,7 @@ LESSONS = [
         "long_title": "ESP32 quét mạng Wi-Fi xung quanh",
         "short_title": "ESP32 lấy tên mạng và RSSI sau khi quét",
         "long_beats": [
-            _beat("QUÉT", "ESP32 quét được mạng Wi-Fi gần đó", ["scanNetworks", "ssid", "RSSI", "channel"], "ESP32 gọi scanNetworks để quét các điểm truy cập gần đó. Trên hình lần lượt hiện ssid, RSSI và channel. Tài liệu Wi-Fi của Espressif ghi API này hỗ trợ quét, ngoài chế độ STA và AP.", "WiFi.scanNetworks();"),
+            _beat("QUÉT", "ESP32 quét được mạng Wi-Fi gần đó", ["scanNetworks", "ssid", "RSSI", "channel"], "ESP32 gọi scanNetworks để quét các điểm truy cập gần đó. Trên hình đã hiện ssid, RSSI và channel sau khi quét xong. Tài liệu Wi-Fi của Espressif ghi API này hỗ trợ quét, ngoài chế độ STA và AP.", "WiFi.scanNetworks();"),
             _beat("BẮT ĐẦU", "scanNetworks bắt đầu lần quét", ["Có chế độ đồng bộ và bất đồng bộ"], "Hàm scanNetworks bắt đầu quét mạng Wi-Fi đang có. Tham số async chọn quét bất đồng bộ. show_hidden chọn có hiện mạng ẩn hay không.", "WiFi.scanNetworks();"),
             _beat("BẤT ĐỒNG BỘ", "scanComplete đọc trạng thái khi quét async", ["Gọi sau khi đã bắt đầu"], "Khi quét ở chế độ bất đồng bộ, scanComplete được gọi để lấy trạng thái của lần quét.", "WiFi.scanComplete();"),
             _beat("ĐỌC", "getNetworkInfo lấy thông tin từng mạng", ["ssid", "kiểu mã hóa", "RSSI", "BSSID", "kênh"], "getNetworkInfo nạp thông tin của một mạng đã quét vào các biến: ssid, encryptionType, RSSI, BSSID và channel.", "WiFi.getNetworkInfo(...)"),
@@ -191,7 +191,7 @@ LESSONS = [
             _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Wi-Fi API của Arduino ESP32"], "Nguồn của video này là trang Wi-Fi API trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 lấy tên mạng và RSSI sau khi quét. Đăng ký kênh để xem bài ESP32 tiếp theo."),
         ],
         "short_beats": [
-            _beat("QUÉT", "ESP32 quét mạng Wi-Fi", ["scanNetworks", "ssid", "RSSI"], "ESP32 gọi scanNetworks. Trên hình lần lượt hiện ssid và RSSI.", "WiFi.scanNetworks();"),
+            _beat("QUÉT", "ESP32 quét mạng Wi-Fi", ["scanNetworks", "ssid", "RSSI"], "ESP32 gọi scanNetworks. Trên hình đã hiện ssid và RSSI sau khi quét xong.", "WiFi.scanNetworks();"),
             _beat("CHỜ", "Quét async thì gọi scanComplete", ["Đọc trạng thái lần quét"], "Nếu quét bất đồng bộ, gọi scanComplete để biết trạng thái.", "WiFi.scanComplete();"),
             _beat("ĐỌC", "getNetworkInfo lấy ssid và RSSI", ["Kèm kênh và kiểu mã hóa"], "getNetworkInfo lấy ssid, kiểu mã hóa, RSSI, BSSID và kênh của mạng đã quét.", "WiFi.getNetworkInfo(...);"),
             _beat("DỌN", "scanDelete xóa kết quả cũ", ["Xóa khỏi RAM"], "scanDelete xóa kết quả lần quét trước khỏi RAM.", "WiFi.scanDelete();"),
@@ -447,8 +447,8 @@ PACKAGING = {
         "short_thumb": "ĐÃ NỐI",
     },
     "wifi-scan": {
-        "long_hook": "Bạn quét Wi-Fi xong mà ESP32 vẫn chưa cho đọc tên mạng. Vì sao?",
-        "short_hook": "Bạn quét Wi-Fi trên ESP32 rồi mà chưa lấy được ssid. Vì sao?",
+        "long_hook": "Bạn quét Wi-Fi xong mà ESP32 vẫn chưa in ssid. Bỏ getNetworkInfo thì chưa đọc được tên mạng. Vì sao?",
+        "short_hook": "Bạn quét Wi-Fi trên ESP32 rồi mà chưa lấy được ssid. Bỏ bước đọc thì chưa có tên mạng. Vì sao?",
         "long_thumb": "CHƯA ĐỌC",
         "short_thumb": "CÒN THIẾU",
     },

@@ -421,10 +421,18 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             _label(draw, (rx, note_y + 28), "AP: ESP32 tự phát mạng", 18, WHITE)
         elif scene == "scan":
             fields = ["ssid", "RSSI", "channel"]
-            shown = min(3, 1 + int(t))
-            _label(draw, (rx, note_y), "Trường đọc sau khi quét", 18, WHITE)
-            for i, name in enumerate(fields[:shown]):
-                _label(draw, (rx, note_y + 26 + i * 26), name, 18, AMBER)
+            # Chỉ nhịp QUÉT mới hiện trường sau khi quét. Các nhịp khác giữ "đang quét" khớp câu dẫn.
+            reveal_fields = beat.get("kicker") == "QUÉT"
+            scanning = (not reveal_fields) or t < 15.0
+            # Short dọc: đặt chữ bên phải board để không đè thanh code ở đáy vùng hình.
+            label_x = box[2] + 36 if tall else rx
+            label_y = board_y + 8 if tall else note_y
+            _label(draw, (label_x, label_y), "đang quét Wi-Fi" if scanning else "quét xong", 18, AMBER if scanning else TEAL)
+            if not scanning:
+                shown = min(3, 1 + int(t - 15.0))
+                _label(draw, (label_x, label_y + 28), "Trường đọc sau khi quét", 18, WHITE)
+                for i, name in enumerate(fields[:shown]):
+                    _label(draw, (label_x, label_y + 56 + i * 28), name, 18, AMBER)
         elif scene == "softap":
             _label(draw, (rx, note_y), "ESP32 phát Wi-Fi", 18, WHITE)
         elif scene == "wifi-off":
