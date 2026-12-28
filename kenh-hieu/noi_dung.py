@@ -17,8 +17,8 @@ THINGSPEAK = (
     "https://www.mathworks.com/help/thingspeak/channel-settings.html",
     "https://docs.wokwi.com/guides/esp32-wifi",
 )
-GPIO = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/gpio.html"
-WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html"
+GPIO = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/gpio.html"
+WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/wifi.html"
 ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/adc.html"
 LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/ledc.html"
 START = "https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html"
@@ -307,14 +307,14 @@ LESSONS = [
         "long_beats": [
             _beat("AP", "Soft AP để thiết bị khác nối vào ESP32", ["ESP32 tự phát một mạng"], "Tài liệu Wi-Fi của Espressif nói ở chế độ AP, ESP32 làm điểm truy cập và nhận kết nối từ các máy khác bằng cách phát một mạng Wi-Fi."),
             _beat("DÙNG", "Có thể chạy máy chủ HTTP trên ESP32", ["Máy khác vào mạng của ESP32"], "Tài liệu nêu chế độ này dùng được để phục vụ máy chủ HTTP hoặc HTTPS ngay trên ESP32."),
-            _beat("BẬT", "softAP nhận tên mạng và mật khẩu", ["Kênh mặc định là 1", "Tối đa kết nối mặc định là 4"], "softAP cấu hình điểm truy cập. Tham số gồm ssid, mật khẩu, kênh mặc định 1, ẩn tên mạng mặc định 0, số kết nối tối đa mặc định 4.", 'WiFi.softAP(ssid, password);'),
+            _beat("BẬT", "softAP nhận tên mạng và mật khẩu", ["Kênh mặc định là 1", "Tối đa kết nối mặc định là 4"], "softAP cấu hình điểm truy cập và trả về true nếu thành công. Tham số gồm ssid, mật khẩu, kênh mặc định 1, ẩn tên mạng mặc định 0, số kết nối tối đa mặc định 4. ftm_responder mặc định false, chỉ dùng cho ESP32-S2 và ESP32-C3.", 'WiFi.softAP(ssid, password);'),
             _beat("IP", "softAPIP trả địa chỉ của điểm truy cập", ["Địa chỉ IP nội bộ"], "softAPIP trả địa chỉ IP của Soft AP.", "WiFi.softAPIP();"),
             _beat("ĐẾM", "softAPgetStationNum đếm máy đang nối", ["Số máy đang kết nối"], "softAPgetStationNum trả về số máy đang nối vào Soft AP.", "WiFi.softAPgetStationNum();"),
             _beat("TÊN", "softAPSSID đọc lại tên mạng đang phát", ["SSID của AP"], "softAPSSID trả về SSID của điểm truy cập.", "WiFi.softAPSSID();"),
             _beat("TẮT", "softAPdisconnect ngắt chế độ AP", ["Có thể tắt luôn Wi-Fi"], "softAPdisconnect ngắt Soft AP. Tham số wifioff mặc định là false.", "WiFi.softAPdisconnect();"),
             _beat("MẬT KHẨU", "Mật khẩu phải dài hơn 7 ký tự", ["Bỏ mật khẩu thì mạng mở"], "Ví dụ WiFiAccessPoint trong tài liệu ghi chú: mật khẩu hợp lệ phải dài hơn bảy ký tự. Muốn mạng mở thì bỏ tham số mật khẩu.", 'WiFi.softAP("yourAP", "yourPassword");'),
-            _beat("IP TĨNH", "softAPConfig đặt IP cố định cho AP", ["Địa chỉ IP", "Gateway", "Subnet"], "softAPConfig đặt địa chỉ IP cố định cho điểm truy cập, cùng với gateway và subnet. Hàm trả về true nếu cấu hình thành công.", "WiFi.softAPConfig(ip, gateway, subnet);"),
-            _beat("VÍ DỤ", "Phát Wi-Fi rồi mở web cổng 80", ["softAP trả false là lỗi", "WiFiServer ở cổng 80"], "Ví dụ WiFiAccessPoint gọi softAP. Nếu hàm trả về false thì báo lỗi tạo Soft AP thất bại. Nếu thành công, ví dụ in địa chỉ từ softAPIP, rồi mở máy chủ web ở cổng 80 bằng WiFiServer.", "WiFiServer server(80);"),
+            _beat("IP TĨNH", "softAPConfig đặt IP cố định cho AP", ["Mặt nạ từ /24 đến /28", "Sai mặt nạ thì trả false"], "softAPConfig đặt địa chỉ IP cố định cho điểm truy cập, cùng với gateway và subnet. Hàm trả về true nếu cấu hình thành công. Mặt nạ subnet của Soft AP phải liên tục và nằm từ hai mươi tư đến hai mươi tám. Mặt nạ không hợp lệ thì hàm trả về false, không đổi IP đang có và không đổi trạng thái máy chủ DHCP.", "WiFi.softAPConfig(ip, gateway, subnet);"),
+            _beat("VÍ DỤ", "Phát Wi-Fi rồi mở web cổng 80", ["softAP trả false là lỗi", "NetworkServer ở cổng 80"], "Ví dụ WiFiAccessPoint nạp WiFi.h, WiFiAP.h và NetworkClient.h, rồi gọi softAP. Nếu hàm trả về false thì ghi lỗi tạo Soft AP thất bại. Nếu thành công, ví dụ in địa chỉ từ softAPIP, rồi mở NetworkServer ở cổng 80.", "NetworkServer server(80);"),
             _beat("SỰ KIỆN", "Biết khi có máy nối vào", ["AP_STACONNECTED", "AP_STAIPASSIGNED"], "Khi có máy nối vào, Wi-Fi API phát sự kiện ARDUINO_EVENT_WIFI_AP_STACONNECTED. Khi ESP32 cấp địa chỉ IP cho máy đó, sự kiện là ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED.", "WiFi.onEvent(onWiFiEvent);"),
             _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Wi-Fi API của Arduino ESP32"], "Nguồn của video này là trang Wi-Fi API trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 phát Wi-Fi riêng bằng softAP. Đăng ký kênh để xem bài ESP32 tiếp theo."),
         ],
@@ -327,7 +327,7 @@ LESSONS = [
         ],
         "long_description": "\n".join([
             "ESP32 tự phát Wi-Fi bằng softAP, đọc địa chỉ IP bằng softAPIP và đếm máy đang nối bằng softAPgetStationNum.",
-            "Thêm: softAPConfig đặt IP tĩnh, softAPdisconnect và ví dụ WiFiAccessPoint.",
+            "Thêm: softAPConfig đặt IP tĩnh với mặt nạ từ /24 đến /28, softAPdisconnect, và ví dụ WiFiAccessPoint dùng NetworkServer ở cổng 80.",
             "",
             "Nguồn:",
             "Espressif, Arduino-ESP32 Wi-Fi API:",
@@ -467,10 +467,10 @@ PACKAGING = {
         "short_thumb": "TẦN SỐ",
     },
     "softap": {
-        "long_hook": "Vì sao máy khác chưa vào được mạng Wi-Fi do ESP32 tự phát?",
-        "short_hook": "Vì sao ESP32 chưa phát Wi-Fi riêng khi softAP chưa chạy?",
+        "long_hook": "Bạn phát Wi-Fi từ ESP32. Vì sao máy khác chưa vào được mạng khi chưa gọi softAP?",
+        "short_hook": "Bạn phát Wi-Fi từ ESP32. Vì sao máy khác chưa vào được khi chưa gọi softAP?",
         "long_thumb": "CHƯA VÀO",
-        "short_thumb": "SOFT AP",
+        "short_thumb": "CHƯA NỐI",
     },
     "interrupt": {
         "long_hook": "Bạn bỏ lỡ lần nhấn nút vì ESP32 chỉ hỏi chân trong loop. Vì sao?",
