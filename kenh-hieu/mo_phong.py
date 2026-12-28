@@ -236,6 +236,26 @@ def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) ->
             return short_leads[kicker]
         if kicker in leads:
             return leads[kicker]
+    # Bài ngắt đổi nhãn cạnh nút theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if (beat or {}).get("lesson") == "interrupt" and scene in {"button", "pullup"}:
+        leads = {
+            "NGẮT": "Trên hình, cạnh nút hiện ngắt GPIO và dòng ESP32 hỗ trợ ngắt.",
+            "CHẾ ĐỘ": "Trên hình, cạnh nút hiện FALLING và dòng RISING và CHANGE.",
+            "VÍ DỤ": "Trên hình, cạnh nút hiện chân 23 và 18 và dòng INPUT_PULLUP, FALLING.",
+            "GỠ": "Trên hình, cạnh nút hiện detachInterrupt và dòng gỡ sau 10000 ms.",
+            "FALLING": "Trên hình, cạnh nút hiện FALLING và dòng tín hiệu xuống.",
+            "KÉO LÊN": "Trên hình, cạnh nút hiện điện trở kéo lên và dòng khoảng 45 kΩ.",
+        }
+        short_leads = {
+            "NGẮT": "Trên hình, cạnh nút hiện ngắt GPIO.",
+            "FALLING": "Trên hình, cạnh nút hiện FALLING.",
+            "GỠ": "Trên hình, cạnh nút hiện detachInterrupt.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
     return {
         "board": "Trên hình là board ESP32.",
         "led": "Trên hình, đèn LED nối với ESP32 đang đổi sáng tối.",
@@ -416,7 +436,7 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         "thingspeak": ["field1", "HTTP 200", "entry id"],
         "gpio": ["digitalRead", "HIGH", "LOW"],
         "adc": ["analogRead", "analogReadMilliVolts"],
-        "interrupt": ["pressed", "FALLING"],
+        "interrupt": ["pressed", "số lần nhấn", "FALLING"],
         "softap": ["softAPIP()"],
     }
     items = extra.get(lesson_id, [])
@@ -519,11 +539,34 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         btn = place_button(btn_x, btn_y)
         anchor = (box[0] + 40, box[3]) if tall else pins["R2"]
         _wire(draw, anchor, (btn[0], btn[1] - int(18 * scale)), WIRE_YELLOW)
+        if scene == "button" and lesson_id == "interrupt":
+            # Nhãn theo nhịp, đặt cạnh nút để câu dẫn gọi đúng chữ đang hiện.
+            interrupt_labels = {
+                "NGẮT": ("ngắt GPIO", "ESP32 hỗ trợ ngắt"),
+                "CHẾ ĐỘ": ("FALLING", "RISING và CHANGE"),
+                "VÍ DỤ": ("chân 23 và 18", "INPUT_PULLUP, FALLING"),
+                "GỠ": ("detachInterrupt", "gỡ sau 10000 ms" if any("10000" in line for line in (beat.get("lines") or [])) else "gỡ theo số chân"),
+                "FALLING": ("FALLING", "tín hiệu xuống"),
+            }
+            title, note = interrupt_labels.get(beat.get("kicker") or "", ("ngắt GPIO", "ESP32 hỗ trợ ngắt"))
+            label_x = btn_x + int(54 * scale) + 28
+            label_y = btn_y
+            face = _font(18, True)
+            plate_w = max(face.getlength(title), face.getlength(note))
+            draw.rounded_rectangle(
+                (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
+                radius=8,
+                fill=PANEL,
+            )
+            _label(draw, (label_x, label_y), title, 18, AMBER)
+            _label(draw, (label_x, label_y + 28), note, 18, WHITE)
         if scene == "pullup":
             rx = btn_x + 150
             ry = btn_y + 18
             draw.rectangle((rx, ry, rx + 86, ry + 24), outline=AMBER, width=3)
             _label(draw, (rx, ry + 32), "điện trở kéo lên", 18, AMBER)
+            if lesson_id == "interrupt":
+                _label(draw, (rx, ry + 56), "khoảng 45 kΩ", 18, WHITE)
             _wire(draw, (btn[0] + int(28 * scale), btn_y + 20), (rx, ry + 12), WIRE_YELLOW)
     elif scene in {"wifi", "wifi-modes", "scan", "softap", "wifi-off", "wifi-retry"}:
         rx = box[0] + 20 if tall else side_x

@@ -128,6 +128,9 @@ NAMED = {
     "softapconfig": "soft A P config",
     "wifioff": "wifi off",
     "ftm": "F T M",
+    "attachinterruptarg": "attach interrupt arg",
+    "onhigh": "O N H I G H",
+    "onhigh_we": "O N H I G H W E",
 }
 
 
