@@ -160,7 +160,32 @@ def scene_for(lesson_id: str, beat: dict) -> str:
     return table.get(lesson_id, {}).get(key, "board")
 
 
-def picture_lead(scene: str) -> str:
+def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) -> str:
+    # Bài ADC đổi nhãn cạnh cảm biến theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if scene == "adc":
+        leads = {
+            "ADC": "Trên hình, cạnh cảm biến hiện chữ ADC.",
+            "ONESHOT": "Trên hình, cạnh cảm biến hiện chữ OneShot.",
+            "THÔ": "Trên hình, cạnh cảm biến hiện analogRead và dòng chưa hiệu chuẩn.",
+            "MILLIVOLT": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
+            "ĐỘ PHÂN GIẢI": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S2 bản v0.0 là 13 bit.",
+            "SUY HAO": "Trên hình, cạnh cảm biến hiện bốn mức suy hao và dòng xem bảng từng chip.",
+            "MV": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
+            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S2 bản v0.0 là 13 bit.",
+            "NGUỒN": "Trên hình, cạnh cảm biến hiện ADC và dòng nguồn Espressif.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        short_leads = {
+            "ADC": "Trên hình, cạnh cảm biến hiện chữ ADC.",
+            "THÔ": "Trên hình, cạnh cảm biến hiện analogRead.",
+            "MV": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts.",
+            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit.",
+            "NGUỒN": "Trên hình, cạnh cảm biến hiện ADC.",
+        }
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
     return {
         "board": "Trên hình là board ESP32.",
         "led": "Trên hình, đèn LED nối với ESP32 đang đổi sáng tối.",
@@ -312,8 +337,15 @@ def draw_sensor(draw, x, y, t: float) -> tuple[int, int]:
     level = 0.35 + 0.45 * (0.5 + 0.5 * math.sin(t * 2.0))
     top = y + 78 - int(60 * level)
     draw.rectangle((x + 24, top, x + 46, y + 78), fill=AMBER)
-    _label(draw, (x - 6, y + 96), "Cảm biến", 18, WHITE)
+    # Nhãn vẽ sau dây nối. Dây đen đi xuống bên trái cảm biến và cắt chữ nếu vẽ nhãn trước.
     return (x + 70, y + 40)
+
+
+def draw_sensor_label(draw, x, y) -> None:
+    face = _font(18, True)
+    text = "Cảm biến"
+    width = face.getlength(text)
+    _label(draw, (x + 35 - width / 2, y + 96), text, 18, WHITE)
 
 
 def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
@@ -340,7 +372,7 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
     if lesson_id == "wifi-scan" and kicker != "IN DANH SÁCH":
         items = []
     if lesson_id == "adc" and kicker == "VÍ DỤ":
-        lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(2)", "analogReadMilliVolts(2)"]
+        lines = ["Serial 115200", "analogReadResolution(12)", "analogRead(A0)", "analogReadMilliVolts(A0)"]
         return lines
     for item in items:
         if item not in lines:
@@ -462,16 +494,17 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         sensor = draw_sensor(draw, sx, sy, t)
         _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
         _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
+        draw_sensor_label(draw, sx, sy)
         # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và trạng thái tài liệu nêu.
         adc_labels = {
             "ADC": ("ADC", "đổi điện áp thành số"),
             "ONESHOT": ("OneShot", "một lần chuyển đổi"),
             "THÔ": ("analogRead", "chưa hiệu chuẩn"),
             "MILLIVOLT": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
-            "ĐỘ PHÂN GIẢI": ("12 bit", "ESP32-S3: 13 bit"),
+            "ĐỘ PHÂN GIẢI": ("12 bit", "S2 v0.0: 13 bit"),
             "SUY HAO": ("4 mức suy hao", "xem bảng từng chip"),
             "MV": ("analogReadMilliVolts", "millivolt đã hiệu chuẩn"),
-            "BIT": ("12 bit", "ESP32-S3: 13 bit"),
+            "BIT": ("12 bit", "S2 v0.0: 13 bit"),
             "NGUỒN": ("ADC", "nguồn Espressif"),
         }
         title, note = adc_labels.get(beat.get("kicker") or "", ("ADC", "cảm biến analog"))

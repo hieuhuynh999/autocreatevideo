@@ -19,7 +19,7 @@ THINGSPEAK = (
 )
 GPIO = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/gpio.html"
 WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html"
-ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html"
+ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/adc.html"
 LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ledc.html"
 START = "https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html"
 
@@ -221,25 +221,25 @@ LESSONS = [
         "long_title": "ESP32 đọc cảm biến analog bằng ADC",
         "short_title": "ESP32 đổi số analogRead sang millivolt",
         "long_beats": [
-            _beat("ADC", "ADC đổi điện áp thành số", ["Dùng cho cảm biến analog"], "Cạnh cảm biến hiện chữ ADC. Tài liệu ADC của Espressif nói bộ chuyển đổi này đổi tín hiệu analog, chẳng hạn điện áp, thành dạng số để vi điều khiển đọc và xử lý. Nhiều cảm biến nhiệt độ, áp suất, lực đưa ra điện áp analog."),
-            _beat("ONESHOT", "analogRead đọc một lần", ["Tương thích hàm Arduino"], "Cạnh cảm biến hiện chữ OneShot. Chế độ OneShot tương thích với analogRead của Arduino. Gọi analogRead hoặc analogReadMilliVolts sẽ trả về kết quả của một lần chuyển đổi trên chân đã chọn."),
-            _beat("THÔ", "analogRead trả giá trị thô", ["Chưa hiệu chuẩn"], "Cạnh cảm biến hiện analogRead và dòng chưa hiệu chuẩn. analogRead trả giá trị analog thô, chưa hiệu chuẩn, của chân hoặc kênh ADC.", "analogRead(pin);"),
-            _beat("MILLIVOLT", "analogReadMilliVolts trả millivolt đã hiệu chuẩn", ["Đơn vị millivolt"], "Cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn. analogReadMilliVolts đọc rồi đổi sang kết quả đã hiệu chuẩn, đơn vị millivolt. Trong tài liệu tên hàm viết là analogReadMilliVolts.", "analogReadMilliVolts(pin);"),
-            _beat("ĐỘ PHÂN GIẢI", "Mặc định 12 bit, riêng ESP32-S3 là 13 bit", ["analogReadResolution đổi độ phân giải"], "Cạnh cảm biến hiện 12 bit và dòng ESP32-S3 là 13 bit. Độ phân giải mặc định của analogRead là 12 bit, dải từ 0 đến 4095, trừ ESP32-S3 mặc định 13 bit, dải từ 0 đến 8191. analogReadResolution đặt lại độ phân giải này.", "analogReadResolution(12);"),
-            _beat("SUY HAO", "Mức suy hao đổi dải điện áp đo được", ["Xem bảng theo từng chip"], "Cạnh cảm biến hiện bốn mức suy hao và dòng xem bảng từng chip. Điện áp vào có thể bị suy hao trước khi vào ADC. Tài liệu có bốn mức suy hao. Suy hao càng cao thì điện áp đo được càng cao. Dải đo cụ thể khác nhau theo từng chip, phải xem bảng trong trang ADC."),
-            _beat("VÍ DỤ", "Đọc chân 2 rồi in ra Serial", ["Serial 115200", "analogReadResolution 12"], "Cửa sổ Serial hiện chân 2, analogRead và analogReadMilliVolts. Ví dụ trong tài liệu mở Serial ở 115200, đặt độ phân giải 12 bit, đọc analogRead và analogReadMilliVolts trên chân 2, rồi in hai giá trị đó.", "analogReadMilliVolts(2);"),
+            _beat("ADC", "ADC đổi điện áp thành số", ["Dùng cho cảm biến analog"], "Tài liệu ADC của Espressif nói bộ chuyển đổi này đổi tín hiệu analog, chẳng hạn điện áp, thành dạng số để vi điều khiển đọc và xử lý. Nhiều cảm biến nhiệt độ, áp suất, lực đưa ra điện áp analog."),
+            _beat("ONESHOT", "analogRead đọc một lần", ["Tương thích hàm Arduino"], "Chế độ OneShot tương thích với analogRead của Arduino. Gọi analogRead hoặc analogReadMilliVolts sẽ trả về kết quả của một lần chuyển đổi trên chân đã chọn."),
+            _beat("THÔ", "analogRead trả giá trị thô", ["Chưa hiệu chuẩn"], "analogRead trả giá trị analog thô, chưa hiệu chuẩn, của chân hoặc kênh ADC.", "analogRead(pin);"),
+            _beat("MILLIVOLT", "analogReadMilliVolts trả millivolt đã hiệu chuẩn", ["Đơn vị millivolt"], "analogReadMilliVolts đọc rồi đổi sang kết quả đã hiệu chuẩn, đơn vị millivolt. Trong tài liệu tên hàm viết là analogReadMilliVolts.", "analogReadMilliVolts(pin);"),
+            _beat("ĐỘ PHÂN GIẢI", "Mặc định 12 bit, ESP32-S2 bản v0.0 là 13 bit", ["analogReadResolution đổi độ phân giải"], "Độ phân giải mặc định của analogRead là 12 bit, dải từ 0 đến 4095. Riêng ESP32-S2 bản chip v0.0 thì mặc định 13 bit, dải từ 0 đến 8191, do lỗi ADC-112. Bản sau dùng lại 12 bit. analogReadResolution đặt lại độ phân giải này.", "analogReadResolution(12);"),
+            _beat("SUY HAO", "Mức suy hao đổi dải điện áp đo được", ["Xem bảng theo từng chip"], "Điện áp vào có thể bị suy hao trước khi vào ADC. Tài liệu có bốn mức suy hao. Suy hao càng cao thì điện áp đo được càng cao. Dải đo cụ thể khác nhau theo từng chip, phải xem bảng trong trang ADC."),
+            _beat("VÍ DỤ", "Đọc chân A0 rồi in ra Serial", ["Serial 115200", "analogReadResolution 12"], "Cửa sổ Serial hiện A0, analogRead và analogReadMilliVolts. Ví dụ trong tài liệu mở Serial ở 115200, đặt độ phân giải 12 bit, đọc analogRead và analogReadMilliVolts trên chân A0, rồi in hai giá trị đó. Số GPIO của A0 khác nhau theo từng chip.", "analogReadMilliVolts(A0);"),
             _beat("NGUỒN", "Làm theo tài liệu Espressif", ["ADC API của Arduino ESP32"], "Nguồn của video này là trang ADC trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 đổi số analogRead sang millivolt. Đăng ký kênh để xem bài ESP32 tiếp theo."),
         ],
         "short_beats": [
             _beat("ADC", "Đọc điện áp analog trên ESP32", ["Đổi thành số"], "ADC đổi điện áp analog thành số."),
             _beat("THÔ", "analogRead trả số chưa hiệu chuẩn", ["Một lần chuyển đổi"], "analogRead trả số chưa hiệu chuẩn."),
             _beat("MV", "analogReadMilliVolts trả millivolt", ["Kết quả đã hiệu chuẩn"], "analogReadMilliVolts trả millivolt đã hiệu chuẩn."),
-            _beat("BIT", "Mặc định 12 bit", ["ESP32-S3 mặc định 13 bit"], "Mặc định 12 bit. ESP32-S3 mặc định 13 bit."),
+            _beat("BIT", "Mặc định 12 bit", ["ESP32-S2 bản v0.0 là 13 bit"], "Mặc định 12 bit. Dòng dưới nhãn là ESP32-S2 bản v0.0, 13 bit."),
             _beat("NGUỒN", "Espressif ADC", ["Bài dài: ESP32 đọc cảm biến analog bằng ADC"], "Bài dài: ESP32 đọc cảm biến analog bằng ADC."),
         ],
         "long_description": "\n".join([
             "ESP32 đọc cảm biến analog bằng ADC: analogRead trả số chưa hiệu chuẩn, analogReadMilliVolts đổi sang millivolt.",
-            "Bài này đi theo tài liệu ADC của Espressif cho Arduino ESP32, gồm độ phân giải mặc định và ví dụ đọc chân 2.",
+            "Bài này đi theo tài liệu ADC của Espressif cho Arduino ESP32, gồm độ phân giải mặc định và ví dụ đọc chân A0.",
             "",
             "Nguồn:",
             "Espressif, Arduino-ESP32 ADC:",
