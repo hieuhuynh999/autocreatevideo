@@ -2592,7 +2592,7 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
             left = trial[0] if trial else None
         if left is not None:
-            icon_x += (hand_right + 8) - left
+            icon_x += (hand_right + _touch_pad(action)) - left
         trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
         # Hình cao như cánh diều không được chui xuống thẻ chữ.
         if trial and trial[3] > 1074:
@@ -2602,7 +2602,7 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
                 trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
                 left = trial[0] if trial else None
             if left is not None:
-                icon_x += (hand_right + 8) - left
+                icon_x += (hand_right + _touch_pad(action)) - left
     return icon_x, draw_y, scale
 
 
@@ -2630,7 +2630,7 @@ def _resnap_short_icon(
         trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
         left = trial[0] if trial else None
     if left is not None:
-        icon_x += (hand_right + 8) - left
+        icon_x += (hand_right + _touch_pad(action)) - left
     trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
     if trial and trial[3] > 1074:
         draw_y -= trial[3] - 1074
@@ -2639,7 +2639,7 @@ def _resnap_short_icon(
             trial = _short_icon_bounds(lesson, icon_x, draw_y, phase, scale)
             left = trial[0] if trial else None
         if left is not None:
-            icon_x += (hand_right + 8) - left
+            icon_x += (hand_right + _touch_pad(action)) - left
     return icon_x, draw_y
 
 
@@ -2725,12 +2725,20 @@ def _hand_mid_y(action: str, phase: int) -> int | None:
         return 76 - int(math.sin(phase / 2) * 12)
     if action == "point":
         return 65
+    if action == "hold":
+        # Hai tay ôm nằm giữa thân hình đang cầm.
+        return 76
     return None
 
 
 def _hop_lift(phase: int, scale: float) -> int:
     """Thỏ thầy nhảy lên bao nhiêu điểm ảnh."""
     return -int((0, 22, 44, 56, 36, 10)[phase % 6] * scale)
+
+
+def _touch_pad(action: str) -> int:
+    """Hình đang cầm phải chạm tay. Hình được chỉ được cách tay một khoảng nhỏ."""
+    return 0 if action == "hold" else 8
 
 
 def _reach_hand(action: str, slug: str, phase: int) -> int | None:
@@ -2752,6 +2760,9 @@ def _reach_hand(action: str, slug: str, phase: int) -> int | None:
     if action == "hop":
         # Bạn nhỏ đang nhảy đứng cạnh tay Thỏ thầy, không che mặt.
         return 82
+    if action == "hold":
+        # Mép tay ôm phải chạm hình đang cầm, không để hình đứng xa.
+        return 108 + (8 if phase % 6 < 3 else 0)
     return None
 
 
