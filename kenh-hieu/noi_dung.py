@@ -238,7 +238,8 @@ LESSONS = [
             _beat("NGUỒN", "Espressif ADC", ["Bài dài: ESP32 đọc cảm biến analog bằng ADC"], "Bài dài: ESP32 đọc cảm biến analog bằng ADC."),
         ],
         "long_description": "\n".join([
-            "ESP32 đọc cảm biến analog bằng analogRead và analogReadMilliVolts.",
+            "ESP32 đọc cảm biến analog bằng ADC: analogRead trả số chưa hiệu chuẩn, analogReadMilliVolts đổi sang millivolt.",
+            "Bài này đi theo tài liệu ADC của Espressif cho Arduino ESP32, gồm độ phân giải mặc định và ví dụ đọc chân 2.",
             "",
             "Nguồn:",
             "Espressif, Arduino-ESP32 ADC:",
@@ -246,6 +247,7 @@ LESSONS = [
         ]),
         "short_description": "\n".join([
             "ESP32 đổi số analogRead sang millivolt bằng analogReadMilliVolts.",
+            "analogRead trả số chưa hiệu chuẩn. analogReadMilliVolts trả millivolt đã hiệu chuẩn.",
             "Nguồn: Espressif Arduino-ESP32 ADC.",
             ADC,
             "#Shorts #ESP32 #ADC #IoT",
