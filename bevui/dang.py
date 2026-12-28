@@ -26,7 +26,7 @@ CDP = "http://127.0.0.1:9399"
 
 
 LIMIT = re.compile(
-    r"giới hạn tải(?: video)? lên hằng ngày|đã đạt đến giới hạn tải lên|daily upload limit",
+    r"giới hạn tải(?: video)? lên hằng ngày|đã đạt giới hạn tải video lên hằng ngày|đã đạt đến giới hạn tải lên|daily upload limit",
     re.I,
 )
 
@@ -274,10 +274,25 @@ def mark_made_for_kids(page) -> None:
     page.get_by_text(re.compile(r"có, đây là video dành cho trẻ em|yes, it's made for kids", re.I)).first.click(timeout=10_000)
 
 
+def stop_if_limited(page) -> None:
+    if not limited(page):
+        return
+    close_dialogs(page)
+    raise RuntimeError("YouTube đang giới hạn số video tải lên trong ngày.")
+
+
 def click_next(page) -> None:
     button = page.locator("#next-button").first
-    button.wait_for(state="visible", timeout=30_000)
+    for _ in range(45):
+        stop_if_limited(page)
+        if button.count() and button.is_visible():
+            break
+        page.wait_for_timeout(1000)
+    else:
+        stop_if_limited(page)
+        raise RuntimeError("Studio chưa mở nút Tiếp.")
     for _ in range(60):
+        stop_if_limited(page)
         if button.get_attribute("aria-disabled") not in {"true", "True"}:
             button.click(timeout=10_000)
             return
@@ -286,18 +301,19 @@ def click_next(page) -> None:
 
 
 def publish_public(page) -> None:
-    if limited(page):
-        raise RuntimeError("YouTube đang giới hạn số video tải lên trong ngày.")
+    stop_if_limited(page)
     public = page.locator('tp-yt-paper-radio-button[name="PUBLIC"]')
     public.first.wait_for(state="visible", timeout=60_000)
     public.first.click(timeout=10_000)
     done = page.locator("#done-button").first
     done.wait_for(state="visible", timeout=30_000)
     for _ in range(90):
+        stop_if_limited(page)
         if done.get_attribute("aria-disabled") not in {"true", "True"}:
             done.click(timeout=10_000)
             return
         page.wait_for_timeout(1000)
+    stop_if_limited(page)
     raise RuntimeError("Nút Đăng vẫn bị khóa.")
 
 
@@ -498,16 +514,21 @@ def upload_one(page, folder: Path, item: dict) -> str:
         raise RuntimeError("Studio chưa đăng nhập.")
     click_upload(page)
     page.wait_for_timeout(1500)
-    if limited(page):
-        raise RuntimeError("YouTube đang giới hạn số video tải lên trong ngày.")
+    stop_if_limited(page)
     page.locator("input[type=file]").first.set_input_files(str(video))
-    page.wait_for_timeout(2000)
-    if limited(page):
-        raise RuntimeError("YouTube đang giới hạn số video tải lên trong ngày.")
-    page.locator("#title-textarea #textbox").first.wait_for(state="visible", timeout=60_000)
+    title = page.locator("#title-textarea #textbox").first
+    for _ in range(60):
+        stop_if_limited(page)
+        if title.count() and title.is_visible():
+            break
+        page.wait_for_timeout(1000)
+    else:
+        stop_if_limited(page)
+        raise RuntimeError("Studio chưa mở ô tiêu đề sau khi chọn video.")
     fill_box(page, "title-textarea", item["title"])
     fill_box(page, "description-textarea", item["description"])
     mark_made_for_kids(page)
+    stop_if_limited(page)
     for _ in range(3):
         click_next(page)
         page.wait_for_timeout(800)
