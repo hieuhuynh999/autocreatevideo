@@ -180,7 +180,4 @@ export default {
     return new Response("not found", { status: 404 });
   },
 
-  async scheduled(_event: unknown, env: Env): Promise<void> {
-    await tickAndSave(env);
-  },
 };

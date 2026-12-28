@@ -1,5 +1,7 @@
 import { buildAgents, CHANNELS } from "./catalog.ts";
-import { officeSnapshot } from "./office.ts";
+import { runKey } from "./loop.ts";
+import { alreadyMailed, buildPostMail, buildWeeklyMail, rememberMail, sendMail, type MailEnv } from "./mail.ts";
+import { officeSnapshot, tickCompany, vnParts } from "./office.ts";
 import { emptyPayroll } from "./payroll.ts";
 import type { CompanyState } from "./types.ts";
 
@@ -41,9 +43,9 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
 
 export class CompanyStore {
   ctx: DurableObjectState;
-  env: { LIVE_POST?: string };
+  env: { LIVE_POST?: string } & MailEnv;
 
-  constructor(ctx: DurableObjectState, env: { LIVE_POST?: string }) {
+  constructor(ctx: DurableObjectState, env: { LIVE_POST?: string } & MailEnv) {
     this.ctx = ctx;
     this.env = env;
   }
@@ -69,6 +71,27 @@ export class CompanyStore {
 
   async save(state: CompanyState): Promise<void> {
     await this.ctx.storage.put("state", state);
+    const current = await this.ctx.storage.getAlarm();
+    if (current == null) await this.ctx.storage.setAlarm(Date.now() + 60_000);
+  }
+
+  async alarm(): Promise<void> {
+    const state = await this.load();
+    tickCompany(state);
+    const day = vnParts().day;
+    for (const channel of state.channels) {
+      const run = state.runs[runKey(channel.id, day)];
+      if (!run || (run.step !== "posted" && run.step !== "blocked")) continue;
+      if (run.step === "blocked" && !run.reports.post) continue;
+      const draft = buildPostMail(channel.id, run, state.livePost);
+      if (!alreadyMailed(state, draft.key)) rememberMail(state, await sendMail(this.env, draft));
+    }
+    if (state.weeklyDoneDay === day) {
+      const draft = buildWeeklyMail(state.weekly, day);
+      if (!alreadyMailed(state, draft.key)) rememberMail(state, await sendMail(this.env, draft));
+    }
+    await this.ctx.storage.put("state", state);
+    await this.ctx.storage.setAlarm(Date.now() + 60_000);
   }
 
   async fetch(request: Request): Promise<Response> {

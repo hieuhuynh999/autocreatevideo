@@ -9,9 +9,6 @@ bindings = [{ name = "COMPANY", class_name = "CompanyStore" }]
 tag = "v1"
 new_sqlite_classes = ["CompanyStore"]
 
-[triggers]
-crons = ["* * * * *"]
-
 [vars]
 LIVE_POST = "0"
 MAIL_TO = "huynhtronghieuiuh@gmail.com"
