@@ -131,6 +131,18 @@ NAMED = {
     "attachinterruptarg": "attach interrupt arg",
     "onhigh": "O N H I G H",
     "onhigh_we": "O N H I G H W E",
+    "soc": "S O C",
+    "macos": "mac O S",
+    "esp32-c2": "E S P thirty two C two",
+    "esp32-c3": "E S P thirty two C three",
+    "esp32-c5": "E S P thirty two C five",
+    "esp32-c6": "E S P thirty two C six",
+    "esp32-c61": "E S P thirty two C six one",
+    "esp32-h2": "E S P thirty two H two",
+    "esp32-p4": "E S P thirty two P four",
+    "esp32-s2": "E S P thirty two S two",
+    "esp32-s3": "E S P thirty two S three",
+    "esp32-s31": "E S P thirty two S three one",
 }
 
 

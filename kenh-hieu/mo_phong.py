@@ -144,10 +144,10 @@ def scene_for(lesson_id: str, beat: dict) -> str:
         },
         "gioi-thieu": {
             "ESP32": "board",
-            "IOT": "wifi",
-            "NGUỒN": "board",
+            "IOT": "board",
+            "TIẾT KIỆM": "board",
             "THỨC": "board",
-            "CÔNG SUẤT": "wifi",
+            "CÔNG SUẤT": "board",
             "DẠNG": "board",
             "CORE": "code",
             "CHIP": "board",
@@ -155,6 +155,7 @@ def scene_for(lesson_id: str, beat: dict) -> str:
             "VÍ DỤ": "code",
             "LƯU Ý": "board",
             "NGỦ": "board",
+            "NGUỒN": "board",
         },
     }
     return table.get(lesson_id, {}).get(key, "board")
@@ -250,6 +251,35 @@ def picture_lead(scene: str, beat: dict | None = None, compact: bool = False) ->
             "NGẮT": "Trên hình, cạnh nút hiện ngắt GPIO.",
             "FALLING": "Trên hình, cạnh nút hiện FALLING.",
             "GỠ": "Trên hình, cạnh nút hiện detachInterrupt.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if compact and kicker in short_leads:
+            return short_leads[kicker]
+        if kicker in leads:
+            return leads[kicker]
+    # Bài giới thiệu đổi nhãn cạnh board theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if (beat or {}).get("lesson") == "gioi-thieu":
+        leads = {
+            "ESP32": "Trên hình, cạnh board hiện Wi-Fi và Bluetooth và dòng SoC băng 2.4 GHz.",
+            "IOT": "Trên hình, cạnh board hiện di động, thiết bị đeo và dòng ứng dụng IoT.",
+            "TIẾT KIỆM": "Trên hình, cạnh board hiện clock gating và dòng nhiều chế độ nguồn.",
+            "THỨC": "Trên hình, cạnh board hiện thức theo chu kỳ và dòng khi có điều kiện đã đặt.",
+            "CÔNG SUẤT": "Trên hình, cạnh board hiện công suất phát và dòng tầm phủ và điện năng.",
+            "DẠNG": "Trên hình, cạnh board hiện dạng chip và dòng hoặc dạng module.",
+            "CORE": "Trên hình, dưới board hiện Boards Manager và dòng Espressif và cộng đồng.",
+            "CHIP": "Trên hình, cạnh board hiện ổn định đến ESP32-S31 và dòng C2 và C61 cần ESP-IDF.",
+            "MÁY TÍNH": "Trên hình, dưới board hiện Windows, Linux, macOS và dòng Arduino IDE.",
+            "VÍ DỤ": "Trên hình, dưới board hiện menu Examples và dòng thư mục từng thư viện.",
+            "LƯU Ý": "Trên hình, cạnh board hiện chỉ kiểm thử ESP32 và dòng ESP8266 chưa bảo đảm.",
+            "NGỦ": "Trên hình, cạnh board hiện thức theo chu kỳ và dòng chỉ thức khi cần.",
+            "NGUỒN": "Trên hình, cạnh board hiện Getting Started và dòng nguồn Espressif.",
+        }
+        short_leads = {
+            "ESP32": "Trên hình hiện Wi-Fi và Bluetooth.",
+            "IOT": "Trên hình hiện ứng dụng IoT.",
+            "NGỦ": "Trên hình hiện thức theo chu kỳ.",
+            "CORE": "Trên hình hiện Boards Manager.",
+            "NGUỒN": "Trên hình hiện Getting Started.",
         }
         kicker = (beat or {}).get("kicker") or ""
         if compact and kicker in short_leads:
@@ -452,6 +482,44 @@ def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
         if item not in lines:
             lines.append(item)
     return lines[:5]
+
+
+def _draw_gioi_thieu_label(draw, beat: dict, box, board_y: int, tall: bool, scale: float, scene: str) -> None:
+    # Nhãn theo nhịp, đặt cạnh board để câu dẫn gọi đúng chữ đang hiện.
+    labels = {
+        "ESP32": ("Wi-Fi và Bluetooth", "SoC băng 2.4 GHz"),
+        "IOT": ("di động, thiết bị đeo", "ứng dụng IoT"),
+        "TIẾT KIỆM": ("clock gating", "nhiều chế độ nguồn"),
+        "THỨC": ("thức theo chu kỳ", "khi có điều kiện đã đặt"),
+        "CÔNG SUẤT": ("công suất phát", "tầm phủ và điện năng"),
+        "DẠNG": ("dạng chip", "hoặc dạng module"),
+        "CORE": ("Boards Manager", "Espressif và cộng đồng"),
+        "CHIP": ("ổn định đến ESP32-S31", "C2 và C61 cần ESP-IDF"),
+        "MÁY TÍNH": ("Windows, Linux, macOS", "Arduino IDE"),
+        "VÍ DỤ": ("menu Examples", "thư mục từng thư viện"),
+        "LƯU Ý": ("chỉ kiểm thử ESP32", "ESP8266 chưa bảo đảm"),
+        "NGỦ": ("thức theo chu kỳ", "chỉ thức khi cần"),
+        "NGUỒN": ("Getting Started", "nguồn Espressif"),
+    }
+    title, note = labels.get(beat.get("kicker") or "", ("Wi-Fi và Bluetooth", "SoC băng 2.4 GHz"))
+    if tall:
+        label_x = box[2] + 28
+        label_y = board_y + 24
+    elif scene == "code":
+        label_x = box[0]
+        label_y = box[3] + 16
+    else:
+        label_x = box[2] + 48
+        label_y = board_y + 48
+    face = _font(18, True)
+    plate_w = max(face.getlength(title), face.getlength(note))
+    draw.rounded_rectangle(
+        (label_x - 8, label_y - 6, label_x + plate_w + 10, label_y + 54),
+        radius=8,
+        fill=PANEL,
+    )
+    _label(draw, (label_x, label_y), title, 18, AMBER)
+    _label(draw, (label_x, label_y + 28), note, 18, WHITE)
 
 
 def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: float) -> str:
@@ -683,13 +751,18 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         if int(t * 2) % 2 == 0:
             draw.rectangle((sx0 + 18, sy0 + 78, sx0 + 28, sy0 + 104), fill=AMBER)
         draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
+        if lesson_id == "gioi-thieu":
+            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, scale, scene)
     else:
         draw_waves(draw, box[0] + int(84 * scale), board_y + 8, t)
-        lx = box[0] + 20 if tall else side_x
-        ly = below_y if tall else board_y + 48
-        _label(draw, (lx, ly), "GPIO", 22, TEAL)
-        _label(draw, (lx, ly + 34), "Wi-Fi", 22, TEAL)
-        _label(draw, (lx, ly + 68), "Bluetooth", 22, TEAL)
+        if lesson_id == "gioi-thieu":
+            _draw_gioi_thieu_label(draw, beat, box, board_y, tall, scale, scene)
+        else:
+            lx = box[0] + 20 if tall else side_x
+            ly = below_y if tall else board_y + 48
+            _label(draw, (lx, ly), "GPIO", 22, TEAL)
+            _label(draw, (lx, ly + 34), "Wi-Fi", 22, TEAL)
+            _label(draw, (lx, ly + 68), "Bluetooth", 22, TEAL)
 
     if beat.get("code") and scene != "code":
         code_top = y1 - 58
