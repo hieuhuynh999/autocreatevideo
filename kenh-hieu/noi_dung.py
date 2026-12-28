@@ -20,7 +20,7 @@ THINGSPEAK = (
 GPIO = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/gpio.html"
 WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html"
 ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/adc.html"
-LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ledc.html"
+LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/ledc.html"
 START = "https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html"
 
 
@@ -263,23 +263,23 @@ LESSONS = [
         "short_title": "ESP32 gắn chân LED vào ledcAttach",
         "long_beats": [
             _beat("LEDC", "LEDC chỉnh độ sáng LED bằng PWM", ["Cũng tạo được xung PWM cho việc khác"], "Tài liệu LEDC của Espressif nói ngoại vi này chủ yếu để chỉnh cường độ LED, và cũng dùng được để tạo tín hiệu PWM cho mục đích khác."),
-            _beat("KÊNH", "ESP32 có 16 kênh LEDC", ["Mỗi dòng chip một số kênh"], "Tài liệu ghi ESP32 có 16 kênh LEDC. ESP32-S2 và ESP32-S3 có 8 kênh. ESP32-C3, ESP32-C6 và ESP32-H2 có 6 kênh."),
-            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh được chọn tự động"], "ledcAttach gắn một chân với tần số và độ phân giải. Kênh LEDC được chọn tự động. Hàm trả về true nếu cấu hình thành công.", "ledcAttach(pin, freq, resolution);"),
+            _beat("KÊNH", "Số kênh LEDC khác nhau theo từng chip", ["ESP32 có 16 kênh", "Xem bảng trong tài liệu"], "Tài liệu có bảng số kênh theo từng chip. ESP32 và ESP32-S31 có 16 kênh. ESP32-S2, ESP32-S3 và ESP32-P4 có 8 kênh. ESP32-C3, ESP32-C5, ESP32-C6 và ESP32-H2 có 6 kênh."),
+            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh được chọn tự động"], "ledcAttach gắn một chân với tần số và độ phân giải. Kênh LEDC được chọn tự động. Hàm trả về true nếu cấu hình thành công. Hai chân cùng tần số và cùng độ phân giải thì dùng chung một timer.", "ledcAttach(pin, freq, resolution);"),
             _beat("BIT", "Độ phân giải 1 đến 14 bit", ["ESP32 lên tới 20 bit"], "Độ phân giải từ 1 đến 14 bit. Riêng ESP32 thì từ 1 đến 20 bit."),
-            _beat("GHI", "ledcWrite đặt duty cho chân", ["Đọc lại bằng ledcRead"], "ledcWrite đặt duty cho chân LEDC. ledcRead đọc duty đang cấu hình của chân đó.", "ledcWrite(pin, duty);"),
-            _beat("MỜ", "ledcFade chạy từ duty đầu tới duty đích", ["Có thời gian tối đa"], "ledcFade bắt đầu làm mờ từ duty đầu tới duty đích, trong thời gian tối đa tính bằng mili giây.", "ledcFade(pin, start, target, ms);"),
-            _beat("VÍ DỤ", "Ví dụ gốc: 5000 Hz, 12 bit, chân 4", ["Duty từ 0 tới 4095", "Thời gian 3000 ms"], "Ví dụ fade trong tài liệu dùng độ phân giải 12 bit, tần số 5000 Hz, chân LED số 4. Fade bật đi từ duty 0 tới 4095 trong 3000 mili giây.", "ledcFade(LED_PIN, 0, 4095, 3000);"),
-            _beat("ANALOGWRITE", "analogWrite nhận giá trị từ 0 đến 255", ["0 là tắt hẳn", "255 là sáng hẳn"], "analogWrite ghi giá trị analog tương thích Arduino. Tài liệu ghi dải từ 0, luôn tắt, đến 255, luôn bật.", "analogWrite(pin, value);"),
-            _beat("BÁO XONG", "ledcFadeWithInterrupt gọi hàm khi xong", ["Ví dụ dùng cờ fade_ended"], "ledcFadeWithInterrupt làm mờ giống ledcFade, nhưng gọi thêm một hàm của bạn khi ngắt kích hoạt. Ví dụ fade trong tài liệu bật cờ fade_ended trong hàm đó, rồi loop đọc cờ để đổi chiều làm mờ.", "ledcFadeWithInterrupt(pin, 0, 4095, 3000, isr);"),
+            _beat("GHI", "ledcWrite đặt duty cho chân", ["Sáng hẳn là 2 mũ độ phân giải"], "ledcWrite đặt duty cho chân LEDC. Dải hợp lệ từ 0 đến 2 mũ độ phân giải, và mức đó là sáng hẳn. Hàm trả về true nếu đặt duty thành công. ledcRead đọc duty đang cấu hình của chân đó.", "ledcWrite(pin, duty);"),
+            _beat("MỜ", "ledcFade chạy từ duty đầu tới duty đích", ["Có thời gian tối đa"], "ledcFade bắt đầu làm mờ từ duty đầu tới duty đích, trong thời gian tối đa tính bằng mili giây. Duty đầu và duty đích cũng nằm trong dải từ 0 đến 2 mũ độ phân giải.", "ledcFade(pin, start, target, ms);"),
+            _beat("VÍ DỤ", "Ví dụ gốc: 5000 Hz, 12 bit, chân 4", ["Duty từ 0 tới 4096", "Thời gian 3000 ms"], "Ví dụ fade trong tài liệu dùng độ phân giải 12 bit, tần số 5000 Hz, chân LED số 4. Fade bật đi từ duty 0 tới 4096 trong 3000 mili giây. Ở bản 4.0, 4096 là mức sáng hẳn của độ phân giải 12 bit.", "ledcFade(LED_PIN, 0, 4096, 3000);"),
+            _beat("ANALOGWRITE", "analogWrite mặc định từ 0 đến 255", ["0 là tắt hẳn", "255 là sáng hẳn"], "analogWrite ghi giá trị analog tương thích Arduino. Độ phân giải mặc định là 8 bit, nên dải từ 0, luôn tắt, đến 255, luôn bật. analogWrite vẫn dùng dải này, khác với ledcWrite.", "analogWrite(pin, value);"),
+            _beat("BÁO XONG", "ledcFadeWithInterrupt gọi hàm khi xong", ["Ví dụ dùng cờ fade_ended"], "ledcFadeWithInterrupt làm mờ giống ledcFade, nhưng gọi thêm một hàm của bạn khi ngắt kích hoạt. Ví dụ fade trong tài liệu bật cờ fade_ended trong hàm đó, rồi loop đọc cờ để đổi chiều làm mờ.", "ledcFadeWithInterrupt(pin, 0, 4096, 3000, isr);"),
             _beat("ÂM THANH", "ledcWriteTone phát xung 50 phần trăm", ["Tần số 0 thì duty về 0", "ledcWriteNote phát theo nốt"], "ledcWriteTone đặt chân LEDC phát xung PWM năm mươi phần trăm ở tần số đã chọn. Tần số bằng 0 thì duty về 0. ledcWriteNote phát theo nốt nhạc và quãng tám.", "ledcWriteTone(pin, freq);"),
-            _beat("ĐỔI VÀ GỠ", "Đổi tần số hoặc gỡ chân khỏi LEDC", ["ledcChangeFrequency", "ledcDetach"], "ledcChangeFrequency đổi tần số và độ phân giải của chân đang dùng. ledcDetach gỡ chân khỏi LEDC và trả về true nếu gỡ thành công.", "ledcDetach(pin);"),
+            _beat("ĐỔI VÀ GỠ", "Đổi tần số hoặc gỡ chân khỏi LEDC", ["ledcChangeFrequency", "ledcDetach"], "ledcChangeFrequency đổi tần số và độ phân giải của timer mà chân đang dùng. Mọi kênh dùng chung timer đó cũng nhận tần số và độ phân giải mới. ledcDetach gỡ chân khỏi LEDC và trả về true nếu gỡ thành công.", "ledcDetach(pin);"),
             _beat("NGUỒN", "Làm theo tài liệu Espressif", ["LEDC API của Arduino ESP32"], "Nguồn của video này là trang LEDC trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 gắn chân LED vào ledcAttach. Đăng ký kênh để xem bài ESP32 tiếp theo."),
         ],
         "short_beats": [
             _beat("PWM", "Làm mờ LED bằng LEDC", ["Xung PWM"], "LEDC chỉnh độ sáng LED bằng PWM."),
             _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh chọn tự động"], "ledcAttach gắn chân với tần số và độ phân giải."),
-            _beat("GHI", "ledcWrite đặt duty", ["Độ sáng theo duty"], "ledcWrite đặt duty cho chân LED."),
-            _beat("MỜ", "ledcFade chạy trong một khoảng thời gian", ["Từ duty đầu tới duty đích"], "ledcFade chạy từ duty đầu tới duty đích trong thời gian đã đặt."),
+            _beat("GHI", "ledcWrite đặt duty", ["Sáng hẳn là 2 mũ độ phân giải"], "ledcWrite đặt duty. Sáng hẳn là 2 mũ độ phân giải."),
+            _beat("MỜ", "ledcFade chạy trong một khoảng thời gian", ["Từ duty đầu tới duty đích"], "ledcFade chạy từ duty đầu tới duty đích."),
             _beat("NGUỒN", "Espressif LEDC", ["Bài dài: ESP32 làm mờ LED bằng PWM"], "Nguồn Espressif. Bài dài: ESP32 làm mờ LED bằng PWM."),
         ],
         "long_description": "\n".join([
@@ -461,8 +461,8 @@ PACKAGING = {
         "short_thumb": "CÒN THÔ",
     },
     "ledc": {
-        "long_hook": "Vì sao LED trên ESP32 chưa mờ dần nếu chưa gọi ledcFade?",
-        "short_hook": "Vì sao chân LED ESP32 chưa đổi độ sáng khi chưa gọi ledcAttach?",
+        "long_hook": "Bạn chỉnh độ sáng LED trên ESP32. Vì sao chưa mờ dần nếu chưa gọi ledcFade?",
+        "short_hook": "Bạn gắn LED vào ESP32. Vì sao LED chưa đổi độ sáng khi chưa gọi ledcAttach?",
         "long_thumb": "ĐỘ SÁNG",
         "short_thumb": "TẦN SỐ",
     },
