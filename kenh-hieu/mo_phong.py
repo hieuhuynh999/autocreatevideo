@@ -160,7 +160,23 @@ def scene_for(lesson_id: str, beat: dict) -> str:
     return table.get(lesson_id, {}).get(key, "board")
 
 
-def picture_lead(scene: str) -> str:
+def picture_lead(scene: str, beat: dict | None = None) -> str:
+    # Bài ADC đổi nhãn cạnh cảm biến theo từng nhịp. Câu dẫn phải gọi đúng nhãn đang hiện.
+    if scene == "adc":
+        leads = {
+            "ADC": "Trên hình, cạnh cảm biến hiện chữ ADC.",
+            "ONESHOT": "Trên hình, cạnh cảm biến hiện chữ OneShot.",
+            "THÔ": "Trên hình, cạnh cảm biến hiện analogRead và dòng chưa hiệu chuẩn.",
+            "MILLIVOLT": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
+            "ĐỘ PHÂN GIẢI": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S3 là 13 bit.",
+            "SUY HAO": "Trên hình, cạnh cảm biến hiện bốn mức suy hao và dòng xem bảng từng chip.",
+            "MV": "Trên hình, cạnh cảm biến hiện analogReadMilliVolts và dòng millivolt đã hiệu chuẩn.",
+            "BIT": "Trên hình, cạnh cảm biến hiện 12 bit và dòng ESP32-S3 là 13 bit.",
+            "NGUỒN": "Trên hình, cạnh cảm biến hiện ADC và dòng nguồn Espressif.",
+        }
+        kicker = (beat or {}).get("kicker") or ""
+        if kicker in leads:
+            return leads[kicker]
     return {
         "board": "Trên hình là board ESP32.",
         "led": "Trên hình, đèn LED nối với ESP32 đang đổi sáng tối.",

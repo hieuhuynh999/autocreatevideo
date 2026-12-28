@@ -538,7 +538,7 @@ def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str) -> list[di
         row["source"] = source
         row["lesson"] = lesson_id
         row["scene"] = mo_phong.scene_for(lesson_id, row)
-        lead = mo_phong.picture_lead(row["scene"])
+        lead = mo_phong.picture_lead(row["scene"], row)
         spoken = row["spoken"]
         if not spoken.startswith("Trên hình"):
             row["spoken"] = f"{lead} {spoken}"
