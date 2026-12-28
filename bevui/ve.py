@@ -2296,12 +2296,15 @@ def _letter_row(
     pad = 64
     boxes = []
     morph = beat == 3
+    # Nhịp nhảy giữ chữ bên phải tai. Từ 6 chữ phải thu nhỏ thêm để khung xoay vẫn nằm trước mặt trời.
+    hop_six = hopping and len(letters) == 6
+    bubble_floor = 56 if hop_six else 64
     for row_letters, index_base, base_y in rows:
         count = max(1, len(row_letters))
         bubble = 108 if count <= 4 else 96 if count <= 6 else 80
         gap = 10 if count <= 6 else 6
         span = right_limit - left_limit
-        while count * bubble + (count - 1) * gap + pad > span and bubble > 64:
+        while count * bubble + (count - 1) * gap + pad > span and bubble > bubble_floor:
             bubble -= 2
             if bubble < 88:
                 gap = max(4, gap - 1)
