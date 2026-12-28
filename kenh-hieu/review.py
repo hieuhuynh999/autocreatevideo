@@ -20,6 +20,10 @@ OUT = ROOT / "output" / "kenh-hieu"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 YPP_SUBS = 1000
 YPP_HOURS = 4000
+FAN_SUBS = 500
+FAN_HOURS = 3000
+FAN_SHORTS = 3_000_000
+ADS_SHORTS = 10_000_000
 
 
 def build() -> str:
@@ -33,13 +37,23 @@ def build() -> str:
         f"Subscriber: {ours.get('subs')}",
         f"Video đo được: {len(videos)}",
         f"Tổng view mẫu: {sum(views) if views else 0}",
-        f"YPP quảng cáo: {ours.get('subs') or 0}/{YPP_SUBS} subscriber. Giờ xem lấy trên YouTube Studio, chưa đo công khai được.",
+        f"YPP quảng cáo: {ours.get('subs') or 0}/{YPP_SUBS} subscriber. Cần thêm {YPP_HOURS} giờ xem đủ điều kiện hoặc {ADS_SHORTS} lượt xem Shorts đủ điều kiện.",
+        f"Tài trợ sớm: {ours.get('subs') or 0}/{FAN_SUBS} subscriber. Cần thêm {FAN_HOURS} giờ xem đủ điều kiện hoặc {FAN_SHORTS} lượt xem Shorts đủ điều kiện.",
+        "Giờ xem đủ điều kiện và lượt xem Shorts đủ điều kiện chỉ lấy trên trang Kiếm tiền của YouTube Studio. Lượt xem công khai không thay cho hai số đó.",
         "",
         "Video trên kênh:",
     ]
     for video in videos:
         lines.append(f"- {video.get('views')} view · {video.get('title')}")
-    lines += ["", doi_thu.render(report), "", "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt."]
+    lines += [
+        "",
+        doi_thu.render(report),
+        "",
+        "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt.",
+        "Mỗi video có hình mô phỏng board và thao tác. Lời đọc mô tả đúng cảnh đang hiện. Chữ chạy nằm ngoài vùng hình.",
+        "Đối thủ cùng ngách đang có nhiều view hơn vì họ quay mạch thật, sơ đồ chân, code và thao tác trên LED hoặc nút.",
+        "Mỗi video mở bằng hook đã chấm, tiêu đề đi cùng chữ thumbnail, và video dài có chương khi đủ điều kiện.",
+    ]
     return "\n".join(lines)
 
 
