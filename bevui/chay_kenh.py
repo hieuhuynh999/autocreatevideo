@@ -22,6 +22,9 @@ def main() -> int:
     if python.name.lower() == "pythonw.exe":
         python = python.with_name("python.exe")
     mail = ["--mail"] if "--mail" in sys.argv[1:] else []
+    if "--huong" in sys.argv[1:]:
+        index = sys.argv.index("--huong")
+        mail += ["--huong", str(Path(sys.argv[index + 1]).resolve())]
     env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1")
     log_path = LOGS / f"kenh-{datetime.now().strftime('%Y-%m-%d_%H%M')}.log"
     with log_path.open("w", encoding="utf-8", errors="replace") as handle:

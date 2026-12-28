@@ -6,10 +6,14 @@ Từ và câu là từ vựng mẫu giáo thông dụng. Không bịa số liệ
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 START = date(2026, 12, 22)
+# Ngày không đăng được. Bài của ngày đó dời sang ngày kế tiếp, các ngày sau lùi theo.
+DEFERRED = {date(2026, 12, 28)}
+DEFERRED_FILE = Path(__file__).resolve().parents[1] / "output" / "bevui" / "hoan-dang.txt"
 
 # slug, chủ đề, từ tiếng Anh, nghĩa tiếng Việt, câu bé nhắc lại, màu nền
 LESSONS = (
@@ -188,8 +192,28 @@ def _lesson(row: tuple) -> dict:
     }
 
 
+def deferred_days() -> set[date]:
+    days = set(DEFERRED)
+    if DEFERRED_FILE.exists():
+        for line in DEFERRED_FILE.read_text(encoding="utf-8").splitlines():
+            try:
+                days.add(date.fromisoformat(line.strip()))
+            except ValueError:
+                continue
+    return days
+
+
+def defer(when: date) -> None:
+    if when in deferred_days():
+        return
+    DEFERRED_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with DEFERRED_FILE.open("a", encoding="utf-8") as handle:
+        handle.write(when.isoformat() + "\n")
+
+
 def day_index(when: date) -> int:
-    return max(0, (when - START).days)
+    skipped = sum(1 for day in deferred_days() if START <= day < when)
+    return max(0, (when - START).days - skipped)
 
 
 def lessons_on(when: date) -> list[dict]:
@@ -201,8 +225,12 @@ def week_lessons(when: date) -> list[dict]:
     monday = when - timedelta(days=when.weekday())
     rows = []
     seen = set()
+    skipped = deferred_days()
     for offset in range(7):
-        for lesson in lessons_on(monday + timedelta(days=offset)):
+        day = monday + timedelta(days=offset)
+        if day in skipped:
+            continue
+        for lesson in lessons_on(day):
             if lesson["slug"] not in seen:
                 seen.add(lesson["slug"])
                 rows.append(lesson)

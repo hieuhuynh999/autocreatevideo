@@ -12,11 +12,12 @@ import re
 import statistics
 import sys
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import giao_an
 import kenh
 import thu
 
@@ -64,71 +65,148 @@ def _channel_head() -> dict:
     return head
 
 
-def _studio_public() -> list[dict]:
-    """Đọc Short đang công khai trên Studio. Không lấy video riêng tư."""
-    try:
-        from playwright.sync_api import sync_playwright
-    except Exception:
-        return []
+TOPIC_NAMES = {
+    "chao-hoi": "Chào hỏi", "trai-cay": "Trái cây", "con-vat": "Con vật", "mau-sac": "Màu sắc",
+    "so-dem": "Số đếm", "chu-cai": "Chữ cái", "hinh-khoi": "Hình khối", "gia-dinh": "Gia đình",
+    "co-the": "Cơ thể", "do-an": "Đồ ăn", "thien-nhien": "Thiên nhiên", "hanh-dong": "Hành động",
+    "cam-xuc": "Cảm xúc", "do-dung": "Đồ dùng", "xe-co": "Xe cộ",
+}
+PLAN = OUT / "huong-tuan.json"
+HISTORY = OUT / "lich-su-tuan"
+
+
+def _number(text: str) -> int | None:
+    digits = re.sub(r"[^\d]", "", text or "")
+    return int(digits) if digits else None
+
+
+def _percent(text: str, label: str) -> float | None:
+    match = re.search(re.escape(label) + r"\s*\n\s*([\d.,]+)%", text)
+    return float(match.group(1).replace(",", ".")) if match else None
+
+
+def _studio_rows(page, kind: str) -> list[dict]:
+    path = "short" if kind == "short" else "upload"
+    page.goto(f"{kenh.STUDIO}/videos/{path}", wait_until="domcontentloaded", timeout=60_000)
+    page.locator("ytcp-video-row").first.wait_for(state="visible", timeout=45_000)
+    page.wait_for_timeout(2000)
     rows = []
-    playwright = None
-    try:
-        playwright = sync_playwright().start()
-        browser = playwright.chromium.connect_over_cdp("http://127.0.0.1:9399")
-        page = browser.contexts[0].pages[0]
-        page.goto(kenh.STUDIO + "/videos/short", wait_until="domcontentloaded", timeout=60_000)
-        page.wait_for_timeout(3000)
+    seen = set()
+    for _ in range(20):
         for row in page.locator("ytcp-video-row").all():
-            text = row.inner_text()
-            if "Công khai" not in text:
+            parts = [part.strip() for part in row.inner_text().splitlines() if part.strip()]
+            if "Công khai" not in parts or len(parts) < 2:
                 continue
-            hrefs = row.locator("a").evaluate_all("els => els.map(e => e.href)")
             video_id = ""
-            for href in hrefs:
+            for href in row.locator("a").evaluate_all("els => els.map(e => e.href)"):
                 match = re.search(r"(?:video/|shorts/)([A-Za-z0-9_-]{11})", href)
                 if match:
                     video_id = match.group(1)
                     break
-            parts = [part.strip() for part in text.splitlines() if part.strip()]
-            title = parts[1] if len(parts) > 1 else ""
-            views = 0
-            for part in reversed(parts):
-                if part.isdigit():
-                    views = int(part)
-                    break
-            # Cột lượt xem đứng trước số bình luận. Lấy số ngay trước "Công khai" nếu có.
-            if "Công khai" in parts:
-                index = parts.index("Công khai")
-                for part in parts[index + 1 :]:
-                    if part.isdigit():
-                        views = int(part)
-                        break
+            if not video_id or video_id in seen:
+                continue
+            seen.add(video_id)
+            after = parts[parts.index("Công khai") + 1 :]
+            views = next((_number(part) for part in after if re.fullmatch(r"[\d.,]+", part)), 0)
+            posted = after[0] if after else ""
             duration = 0
-            clock = re.match(r"(\d+):(\d+)", parts[0] if parts else "")
+            clock = re.match(r"(\d+):(\d+)", parts[0])
             if clock:
                 duration = int(clock.group(1)) * 60 + int(clock.group(2))
-            if video_id:
-                rows.append(
-                    {
-                        "id": video_id,
-                        "kind": "short",
-                        "title": title,
-                        "views": views,
-                        "duration": duration,
-                        "views_live": True,
-                    }
-                )
-    except Exception:
-        return []
-    finally:
-        if playwright:
-            playwright.stop()
+            rows.append({"id": video_id, "kind": kind, "title": parts[1], "views": views,
+                         "duration": duration, "posted": posted, "views_live": True})
+        nxt = page.locator("#navigate-after").first
+        if not nxt.count() or nxt.get_attribute("aria-disabled") == "true" or not nxt.is_enabled():
+            break
+        nxt.click()
+        page.wait_for_timeout(2500)
     return rows
 
 
+def _studio_insights(page) -> dict:
+    """Số liệu Studio dùng để quyết định tuần sau. Mục nào Studio chưa có thì để trống."""
+    info: dict = {}
+    page.goto(kenh.STUDIO + "/analytics/hub_overview", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(6000)
+    text = page.inner_text("body")
+    match = re.search(r"Số lượt xem trong 48 giờ\s*\n\s*([\d.,]+)", text)
+    info["views_48h"] = _number(match.group(1)) if match else None
+    match = re.search(r"Tổng số người đăng ký\s*\n\s*([\d.,]+)", text)
+    info["subs"] = _number(match.group(1)) if match else None
+    match = re.search(r"Thời gian xem \(giờ\)\s*\n\s*([\d.,]+)", text)
+    info["watch_hours_28d"] = float(match.group(1).replace(",", ".")) if match else None
+    page.goto(kenh.STUDIO + "/analytics/hub_content", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(6000)
+    text = page.inner_text("body")
+    match = re.search(r"([\d.,]+)%\s*\n\s*Ở lại xem", text)
+    info["stayed_pct"] = float(match.group(1).replace(",", ".")) if match else None
+    info["search_pct"] = _percent(text, "YouTube Tìm kiếm")
+    info["feed_pct"] = _percent(text, "Trang video ngắn")
+    page.goto(kenh.STUDIO + "/monetization", wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(5000)
+    text = page.inner_text("body")
+    match = re.search(r"([\d.,]+)\s*giờ xem đủ điều kiện", text)
+    info["ypp_hours"] = _number(match.group(1)) if match else None
+    match = re.search(r"([\d.,]+)\s*lượt xem video Shorts đủ điều kiện", text)
+    info["ypp_shorts"] = _number(match.group(1)) if match else None
+    return info
+
+
+def _studio() -> tuple[list[dict], dict]:
+    """Đọc video đang công khai và số liệu Studio. Không lấy video riêng tư."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:
+        return [], {}
+    rows: list[dict] = []
+    info: dict = {}
+    playwright = None
+    page = None
+    try:
+        playwright = sync_playwright().start()
+        browser = playwright.chromium.connect_over_cdp("http://127.0.0.1:9399")
+        page = browser.contexts[0].new_page()
+        rows = _studio_rows(page, "short")
+        try:
+            rows += _studio_rows(page, "dai")
+        except Exception:
+            pass
+        try:
+            info = _studio_insights(page)
+        except Exception:
+            info = {}
+    except Exception:
+        pass
+    finally:
+        if page:
+            page.close()
+        if playwright:
+            playwright.stop()
+    return rows, info
+
+
+def _lesson_of(title: str) -> dict | None:
+    word = title.split("|", 1)[0].strip()
+    for row in giao_an.LESSONS:
+        if row[2] == word:
+            return giao_an._lesson(row)
+    return None
+
+
+def _previous(now: datetime) -> dict | None:
+    """Lần đo gần nhất cách đây ít nhất 5 ngày, để so tuần với tuần."""
+    if not HISTORY.exists():
+        return None
+    cutoff = (now - timedelta(days=5)).date().isoformat()
+    files = sorted(path for path in HISTORY.glob("*.json") if path.stem <= cutoff)
+    return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+
+
 def collect() -> dict:
+    now = datetime.now(VN)
     head = _channel_head()
-    rows = _studio_public()
+    rows, info = _studio()
+    studio_ok = bool(rows)
     if not rows:
         for item in kenh.KNOWN:
             views = _views(item["id"])
@@ -139,67 +217,159 @@ def collect() -> dict:
     views = [row["views"] for row in rows]
     shorts = [row for row in rows if row["kind"] == "short"]
     longs = [row for row in rows if row["kind"] == "dai"]
-    subs = 0 if head["subs"] is None else head["subs"]
+    subs = info.get("subs") or head["subs"] or 0
+    topics: dict[str, list[int]] = {}
+    for row in shorts:
+        lesson = _lesson_of(row["title"])
+        if lesson:
+            row["word"] = lesson["word"]
+            row["topic"] = lesson["topic"]
+            topics.setdefault(lesson["topic"], []).append(row["views"])
+    ranked = sorted(shorts, key=lambda row: -row["views"])
     report = {
-        "when": datetime.now(VN).isoformat(),
+        "when": now.isoformat(),
         "subs": subs,
-        "videos": head["videos"] or len(rows),
+        "videos": len(rows) if studio_ok else (head["videos"] or len(rows)),
         "views": sum(views),
         "median": statistics.median(views) if views else 0,
         "short_views": sum(row["views"] for row in shorts),
         "long_views": sum(row["views"] for row in longs),
         "short_median": statistics.median([row["views"] for row in shorts]) if shorts else 0,
-        "top": sorted(rows, key=lambda row: -row["views"])[:5],
+        "top": ranked[:5],
+        "bottom": ranked[-3:][::-1] if len(ranked) > 5 else [],
+        "topics": sorted(
+            ({"topic": key, "name": TOPIC_NAMES.get(key, key), "count": len(vals), "avg": round(sum(vals) / len(vals), 1)}
+             for key, vals in topics.items()),
+            key=lambda item: -item["avg"],
+        ),
+        "studio": info,
+        "studio_ok": studio_ok,
         "rows": rows,
         "ypp_subs_pct": round(100 * subs / YPP_SUBS, 2),
         "live_views": all(row["views_live"] for row in rows),
     }
+    before = _previous(now)
+    if before:
+        old = {row["id"]: row["views"] for row in before.get("rows", [])}
+        report["week"] = {
+            "since": before["when"][:10],
+            "subs": subs - before.get("subs", 0),
+            "views": report["views"] - before.get("views", 0),
+            "new_videos": sum(1 for row in rows if row["id"] not in old),
+        }
+    report["plan"] = next_week_plan(report, now)
     return report
 
 
-def render(report: dict) -> str:
+def next_week_plan(report: dict, now: datetime) -> dict:
+    """Chốt hướng tuần sau từ số liệu thật của tuần này."""
+    info = report["studio"]
+    today = now.date()
+    monday = today + timedelta(days=7 - today.weekday())
+    upcoming = []
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        upcoming.append({"day": day.isoformat(), "words": [lesson["word"] for lesson in giao_an.lessons_on(day)]})
+    actions = []
+    topics = [item for item in report["topics"] if item["count"] >= 2] or report["topics"]
+    if topics:
+        best = topics[0]
+        actions.append(f"Làm thêm video theo kiểu chủ đề {best['name']}: trung bình {best['avg']} view mỗi Short trên {best['count']} video, tốt nhất trong các chủ đề đã có đủ mẫu.")
+        if len(topics) > 1 and topics[-1]["avg"] < best["avg"] / 2:
+            weak = topics[-1]
+            actions.append(f"Sửa cách thể hiện chủ đề {weak['name']}: chỉ {weak['avg']} view mỗi Short.")
+    stayed = info.get("stayed_pct")
+    if stayed is not None and stayed < 60:
+        actions.append(f"Sửa 2 giây đầu của Short: chỉ {stayed}% người xem ở lại. Mục tiêu tuần sau là trên {min(70, round(stayed + 8))}%.")
+    search = info.get("search_pct")
+    if search is not None and search >= 50:
+        actions.append(f"Giữ tiêu đề theo câu phụ huynh tìm kiếm: {search}% lượt xem Short đến từ YouTube Tìm kiếm.")
+    elif search is not None:
+        actions.append("Ưu tiên hook và nhịp chuyển động: phần lớn lượt xem Short không đến từ tìm kiếm.")
+    if report["bottom"]:
+        names = ", ".join(f"{row.get('word', row['title'])} ({row['views']})" for row in report["bottom"])
+        actions.append(f"Xem lại các Short yếu nhất để sửa hoặc thay: {names}.")
+    longs = [row for row in report["rows"] if row["kind"] == "dai"]
+    if not longs:
+        actions.append("Đăng video dài Chủ nhật: kênh chưa có video dài công khai để tích giờ xem.")
+    else:
+        actions.append(f"Tăng giờ xem bằng video dài: video dài hiện có {report['long_views']} view. Giữ video ôn tuần khoảng 5 phút và làm ảnh thu nhỏ rõ hơn.")
+    target_views = max(100, round(report["short_median"] * 14 * 1.3))
+    target_subs = max(3, round(report.get("week", {}).get("subs", 0) * 1.5))
+    return {
+        "from": monday.isoformat(),
+        "to": (monday + timedelta(days=6)).isoformat(),
+        "target_views": target_views,
+        "target_subs": target_subs,
+        "focus_topic": topics[0]["name"] if topics else "",
+        "actions": actions,
+        "upcoming": upcoming,
+    }
+
+
+def render(report: dict, extra: str = "") -> str:
+    info = report.get("studio") or {}
+    plan = report["plan"]
+
+    def show(value, suffix=""):
+        return "chưa có số" if value is None else f"{value}{suffix}"
+
     lines = [
         f"Đánh giá kênh Bé Vui English — {report['when'][:10]}",
         f"Kênh: {kenh.CHANNEL_URL}",
         f"Subscriber: {report['subs']}",
         f"Video công khai: {report['videos']}",
         f"Tổng view đo được: {report['views']}",
-        f"Trung vị view: {report['median']}",
         f"Short: {report['short_views']} view, trung vị {report['short_median']}",
         f"Video dài: {report['long_views']} view",
-        f"YPP quảng cáo: {report['ypp_subs_pct']}% của 1.000 subscriber.",
-        "Cần thêm 4.000 giờ xem video dài trong 12 tháng, hoặc 10 triệu view Shorts trong 90 ngày.",
-        "Kênh trẻ em chỉ chạy quảng cáo theo ngữ cảnh, không có bình luận, hội viên hay màn hình kết thúc.",
+        f"Lượt xem 48 giờ: {show(info.get('views_48h'))}",
+        f"Giờ xem 28 ngày: {show(info.get('watch_hours_28d'))}",
+        f"Short được ở lại xem: {show(info.get('stayed_pct'), '%')}",
+        f"Nguồn xem Short: tìm kiếm {show(info.get('search_pct'), '%')}, trang Shorts {show(info.get('feed_pct'), '%')}",
+    ]
+    week = report.get("week")
+    if week:
+        lines.append(f"So với {week['since']}: {week['subs']:+d} subscriber, {week['views']:+d} view, {week['new_videos']} video mới.")
+    lines += [
         "",
-        "Top video:",
+        "Tiến độ doanh thu:",
+        f"- Subscriber: {report['subs']}/{YPP_SUBS} ({report['ypp_subs_pct']}%), còn {max(0, YPP_SUBS - report['subs'])}.",
+        f"- Giờ xem đủ điều kiện: {show(info.get('ypp_hours'))}/{YPP_HOURS}.",
+        f"- View Shorts đủ điều kiện: {show(info.get('ypp_shorts'))}/{YPP_SHORTS:,}.",
+        "- Kênh trẻ em chỉ chạy quảng cáo theo ngữ cảnh, không có bình luận, hội viên hay màn hình kết thúc.",
+        "",
+        "Top Short:",
     ]
     for row in report["top"]:
-        lines.append(f"- {row['views']} view · {row['duration']}s · {row['title']}")
-    lines += ["", "Việc còn thiếu, làm trước khi đăng bài mới:"]
-    for item in kenh.CLEANUP:
-        lines.append(f"- {item}")
+        lines.append(f"- {row['views']} view · {row['title']}")
+    if report["topics"]:
+        lines += ["", "Theo chủ đề:"]
+        for item in report["topics"]:
+            lines.append(f"- {item['name']}: {item['count']} Short, trung bình {item['avg']} view")
+    lines += ["", f"Hướng tuần sau ({plan['from']} đến {plan['to']}):",
+              f"- Mục tiêu: thêm {plan['target_views']} view và {plan['target_subs']} subscriber."]
+    lines += [f"- {item}" for item in plan["actions"]]
+    if extra.strip():
+        lines += ["", "Kế hoạch chốt cho tuần sau:", extra.strip()]
+    lines += ["", "Bài dự kiến tuần sau:"]
+    for item in plan["upcoming"]:
+        lines.append(f"- {item['day']}: {', '.join(item['words'])}")
+    lines += ["", "Quy tắc đang giữ:"]
+    lines += [f"- {item}" for item in kenh.CLEANUP]
     lines += ["", "Kênh đối chiếu:"]
     for rival in kenh.RIVALS:
         lines.append(f"- {rival['name']} ({rival['handle']}): {rival['subs']} subscriber. {rival['note']}.")
     lines += [
         "",
         "Lịch phát triển, giờ Việt Nam:",
-        "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một từ. Kiểm định local.",
-        "- Mỗi ngày 19:00: đăng gói trong ngày nếu kiểm định và so đối thủ đều đạt. Gửi mail kết quả.",
+        "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một từ. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
+        "- Mỗi ngày 08:00: kiểm lại video đã công khai và mail kết quả.",
         "- Mỗi ngày 22:00: đo lại view và subscriber, ghi nhận xét.",
-        "- Chủ nhật 07:00: thêm video dài ôn từ trong tuần, để lấy giờ xem.",
-        "- Chủ nhật 22:00: gửi mail đánh giá tuần.",
-        "",
-        "Hướng làm video:",
-        "- Một nhân vật: Thỏ thầy, đúng avatar kênh.",
-        "- Một video một từ. Chữ tiếng Anh thật to, nghĩa tiếng Việt bên dưới, bé nhắc lại.",
-        "- Tiêu đề song ngữ, dưới 100 ký tự. Không watermark Veo, Pippit, Canva.",
-        "- Short 20–40 giây. Video dài Chủ nhật từ 3 phút trở lên.",
-        "",
-        "Doanh thu: kênh chưa đủ điều kiện YPP. Việc trước mắt là dọn video lỗi, đăng đều, rồi mới tính quảng cáo trẻ em. RPM ngách trẻ em thấp, nên sau này mới tính sản phẩm cho phụ huynh.",
+        "- Chủ nhật 07:00: thêm video dài ôn từ trong tuần, để lấy giờ xem. Đăng ngay nếu kiểm định đạt.",
+        "- Chủ nhật 19:00: gửi mail đánh giá tuần và chốt hướng tuần mới để tiến tới doanh thu.",
     ]
-    if report["median"] < 20:
-        lines.append("Cảnh báo: trung vị view dưới 20. Video mới phải khác hẳn các clip 9 giây và clip còn watermark.")
+    if not report.get("studio_ok"):
+        lines.append("Cảnh báo: không đọc được Studio. Số liệu chỉ lấy từ vài video công khai đã biết.")
     if not report["live_views"]:
         lines.append("Một phần view lấy từ lần đo trước vì trang xem không trả số mới.")
     return "\n".join(lines)
@@ -208,15 +378,25 @@ def render(report: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mail", action="store_true")
+    parser.add_argument("--huong", default="", help="File kế hoạch tuần sau đã chốt, gửi kèm mail.")
     args = parser.parse_args()
+    extra = Path(args.huong).read_text(encoding="utf-8") if args.huong else ""
     report = collect()
-    text = render(report)
+    text = render(report, extra)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "kenh-tuan.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     (OUT / "kenh-tuan.txt").write_text(text + "\n", encoding="utf-8")
+    if report["studio_ok"]:
+        HISTORY.mkdir(parents=True, exist_ok=True)
+        (HISTORY / f"{report['when'][:10]}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(text)
     if args.mail:
-        note = thu.send_mail(text, "[TUẦN] Đánh giá kênh Bé Vui English")
+        if not report["studio_ok"]:
+            print("Chưa gửi mail tuần: không đọc được số liệu Studio.")
+            return 1
+        plan = dict(report["plan"], decided=extra.strip(), written=report["when"])
+        PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        note = thu.send_mail(text, f"[TUẦN] Đánh giá kênh Bé Vui English {report['when'][:10]}")
         print(note)
         if not note.startswith("Đã gửi mail"):
             return 1

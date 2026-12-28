@@ -19,10 +19,10 @@ KNOWN = (
 # Việc còn lại sau khi đã ẩn video lỗi và video watermark.
 CLEANUP = (
     "Giữ công khai các Short chữ chuyển động. Không lấy view từ video đã chuyển riêng tư.",
-    "Đăng đều lúc 19:00 giờ Việt Nam. Nếu từ trong ngày đã công khai thì đăng gói kế tiếp đã kiểm đạt.",
+    "Dựng lúc 07:00 giờ Việt Nam và đăng ngay khi kiểm định đạt. Ngày không đăng được thì dời bài sang ngày kế tiếp.",
     "Tiêu đề mở đầu bằng từ tiếng Anh, rồi nghĩa tiếng Việt, rồi câu tìm như Quả cam tiếng Anh.",
     "Giữ playlist Chào hỏi, Trái cây, Con vật. Tạo sẵn playlist chủ đề còn thiếu trước ngày từ đó được đăng.",
-    "Short mới đăng lúc 19:00 phải được gắn vào playlist đúng chủ đề.",
+    "Short mới đăng phải được gắn vào playlist đúng chủ đề.",
 )
 
 RIVALS = (
