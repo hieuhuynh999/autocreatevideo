@@ -167,10 +167,35 @@ def _short_errors(folder: Path, name: str) -> list[str]:
             gaps = [gap for gap in gaps if gap is not None]
             if not gaps:
                 continue
-            # Hình đang cầm phải chạm tay. Các động tác khác được cách tay tối đa 28 px.
-            low, high = (-64, 8) if action == "hold" else (0, 28)
+            # Hình đang cầm phải chạm tay. Hình được chỉ được cách ngón tay tối đa 8 px.
+            low, high = (-64, 8) if action == "hold" else (-2, 8)
             if min(gaps) < low or max(gaps) > high:
                 errors.append(f"{name}: tay đang diễn chưa sát hình, cách {max(gaps)} px")
+                break
+        if lesson["slug"] in ve.NUMBER_SLUGS:
+            for beat in (1, 4, 7):
+                action = ve.pose_for(lesson, beat)
+                if action not in {"point", "hop", "cheer"}:
+                    continue
+                for phase in range(ve.FRAMES):
+                    tip = ve._short_fingertip(action, phase)
+                    icon_x, draw_y, scale, _lift = ve.settle_short_picture(lesson, beat, phase)
+                    band = (
+                        ve._short_apple_row(lesson, icon_x, draw_y, phase, scale, tip[1])
+                        if tip
+                        else None
+                    )
+                    if not tip or not band:
+                        errors.append(f"{name}: nhóm táo chưa nằm ngang ngón tay")
+                        break
+                    mid = (band[0] + band[1]) // 2
+                    # Nhịp chỉ phải ngang ngón tay. Nhịp nhảy và cổ vũ được hạ khi chữ bay cần chỗ.
+                    limit = 12 if action == "point" else 48
+                    if abs(mid - tip[1]) > limit:
+                        errors.append(f"{name}: quả táo còn nằm dưới tay chỉ, lệch {abs(mid - tip[1])} px")
+                        break
+                else:
+                    continue
                 break
     source = folder / name / "1-0.png"
     if lesson and source.exists() and _frame_stale(lesson, source, "Nhìn này", 1):
@@ -356,6 +381,23 @@ def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
                 loose.append(f"{lesson['word']} {max(gaps)} px")
     if loose:
         errors.append("dai-tuan: tay đang diễn chưa sát hình: " + ", ".join(loose[:4]))
+    hanging = []
+    for lesson in lessons:
+        if lesson["slug"] not in ve.NUMBER_SLUGS:
+            continue
+        for phase in range(15):
+            tip = ve._long_fingertip("point", phase)
+            icon_x, icon_y, scale = ve._long_picture(lesson, "point", phase)
+            apples = ve._long_apple_bounds(lesson, icon_x, icon_y, phase, scale)
+            if not tip or not apples:
+                hanging.append(lesson["word"])
+                break
+            mid = (apples[1] + apples[3]) // 2
+            if abs(mid - tip[1]) > 12:
+                hanging.append(f"{lesson['word']} {abs(mid - tip[1])} px")
+                break
+    if hanging:
+        errors.append("dai-tuan: quả táo còn nằm dưới bàn tay: " + ", ".join(hanging[:4]))
     words = meta.get("words") or []
     if words and words[0] != first["word"]:
         errors.append("dai-tuan: từ mở đầu không khớp tuần đang ôn")
