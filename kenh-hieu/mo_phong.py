@@ -328,8 +328,15 @@ def draw_sensor(draw, x, y, t: float) -> tuple[int, int]:
     level = 0.35 + 0.45 * (0.5 + 0.5 * math.sin(t * 2.0))
     top = y + 78 - int(60 * level)
     draw.rectangle((x + 24, top, x + 46, y + 78), fill=AMBER)
-    _label(draw, (x - 6, y + 96), "Cảm biến", 18, WHITE)
+    # Nhãn vẽ sau dây nối. Dây đen đi xuống bên trái cảm biến và cắt chữ nếu vẽ nhãn trước.
     return (x + 70, y + 40)
+
+
+def draw_sensor_label(draw, x, y) -> None:
+    face = _font(18, True)
+    text = "Cảm biến"
+    width = face.getlength(text)
+    _label(draw, (x + 35 - width / 2, y + 96), text, 18, WHITE)
 
 
 def _serial_lines(lesson_id: str, beat: dict) -> list[str]:
@@ -478,6 +485,7 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
         sensor = draw_sensor(draw, sx, sy, t)
         _wire(draw, pins["R1"], sensor, WIRE_YELLOW)
         _wire(draw, pins["R6"], (sensor[0], sensor[1] + 24), WIRE_BLACK)
+        draw_sensor_label(draw, sx, sy)
         # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và trạng thái tài liệu nêu.
         adc_labels = {
             "ADC": ("ADC", "đổi điện áp thành số"),
