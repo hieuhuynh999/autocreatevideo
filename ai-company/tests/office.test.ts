@@ -11,11 +11,10 @@ test("company works every day, including Sunday", () => {
   assert.equal(shiftOf(sundayMorning), "open");
 });
 
-test("shift opens at 8 and closes at 17 Vietnam time", () => {
-  assert.equal(shiftOf(new Date("2026-12-28T00:30:00.000Z")), "before"); // 07:30 VN
-  assert.equal(shiftOf(new Date("2026-12-28T01:00:00.000Z")), "open"); // 08:00 VN
-  assert.equal(shiftOf(new Date("2026-12-28T09:59:00.000Z")), "open"); // 16:59 VN
-  assert.equal(shiftOf(new Date("2026-12-28T10:00:00.000Z")), "closed"); // 17:00 VN
+test("video schedule is 7 for kids and IoT, 18 for US news", () => {
+  assert.equal(shiftOf(new Date("2026-12-27T23:30:00.000Z")), "before"); // 06:30 VN
+  assert.equal(shiftOf(new Date("2026-12-28T00:00:00.000Z")), "open"); // 07:00 VN
+  assert.equal(shiftOf(new Date("2026-12-28T11:00:00.000Z")), "open"); // 18:00 VN
 });
 
 test("monthly 20 USD is split across 30 days", () => {
@@ -24,22 +23,21 @@ test("monthly 20 USD is split across 30 days", () => {
   assert.equal(salaryTokens("create") > salaryTokens("post"), true);
 });
 
-test("tick during shift advances one room, not the whole loop", () => {
+test("at 10:00 Vietnam the morning channels have posted and US news waits", () => {
   const now = new Date("2026-12-28T03:00:00.000Z"); // 10:00 VN
   const state = freshState(false, now);
   tickCompany(state, now);
-  const run = state.runs["american-data-daily:2026-12-28"];
-  assert.equal(run.step, "review");
-  assert.equal(state.payroll.wallets["american-data-daily.create"].usedTokens > 0, true);
+  assert.equal(state.runs["be-vui-english:2026-12-28"].step, "posted");
+  assert.equal(state.runs["hieu-iot:2026-12-28"].step, "posted");
+  assert.equal(state.runs["american-data-daily:2026-12-28"], undefined);
 });
 
-test("after 17:00 robots rest and do not spend tokens", () => {
+test("at 18:00 Vietnam AMERICAN DATA DAILY makes the US news video", () => {
   const evening = new Date("2026-12-28T11:00:00.000Z"); // 18:00 VN
   const state = freshState(false, evening);
   tickCompany(state, evening);
-  assert.equal(state.office.shift, "closed");
-  assert.equal(state.runs["american-data-daily:2026-12-28"], undefined);
-  assert.equal(state.payroll.wallets["american-data-daily.create"].usedTokens, 0);
+  assert.equal(state.runs["american-data-daily:2026-12-28"].step, "posted");
+  assert.equal(state.livePost, false);
 });
 
 test("full day loop still finishes and stays inside daily salary", () => {

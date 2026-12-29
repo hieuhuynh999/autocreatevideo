@@ -3,7 +3,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Văn phòng AI · CEO Dashboard</title>
+  <title>Văn phòng Hiếu Huỳnh</title>
   <style>
     :root {
       --bg:#070b14; --floor:#10182a; --panel:#162033; --line:#2a3b58;
@@ -103,8 +103,8 @@ export const DASHBOARD_HTML = `<!doctype html>
   <header>
     <div class="top">
       <div>
-        <h1>Văn phòng AI</h1>
-        <p class="muted">Mỗi phòng một robot ngồi laptop. Output của robot này là input của robot kế tiếp: Create giao Review, Review giao Compare, Compare giao Post. Chưa đạt thì trả output về phòng trước. Ca 8:00–17:00 giờ Việt Nam. Mỗi sáng mỗi robot tự tìm skill mới cho đúng việc được giao. Skill chỉ tiến lên.</p>
+        <h1>Văn phòng Hiếu Huỳnh</h1>
+        <p class="muted">07:00 Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY làm video tin tức Mỹ.</p>
       </div>
       <div class="clockbox">
         <div class="muted" id="weekday">Hôm nay</div>
@@ -163,6 +163,11 @@ export const DASHBOARD_HTML = `<!doctype html>
       </div>
     </section>
     <section class="card" style="margin-top:12px">
+      <h2 id="chatTitle">Chat với agent</h2>
+      <div id="chatBox" class="muted">Chọn Chat trên một robot để hỏi đúng agent đó.</div>
+      <p><input id="chatInput" placeholder="Nhắn cho agent đang chọn" style="width:70%;padding:8px;border-radius:8px;border:1px solid #2a3b58;background:#1b2740;color:#eef4ff" /> <button id="chatSend">Gửi</button></p>
+    </section>
+    <section class="card" style="margin-top:12px">
       <h2>Agent chạy riêng</h2>
       <div id="mindBox" class="muted">Output của robot vừa chạy được giao làm input cho robot kế tiếp. Robot sau chỉ làm khi đã nhận hàng.</div>
     </section>
@@ -180,7 +185,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     </section>
   </main>
   <script>
-    const state = { data: null, channel: "american-data-daily" };
+    const state = { data: null, channel: "american-data-daily", chatAgent: "" };
     const $ = (id) => document.getElementById(id);
     const COLORS = { create:"#4de2ff", review:"#ffd27a", compare:"#c7a6ff", post:"#3dbe7a", "review-weekly":"#ffb15c" };
     async function api(path, body) {
@@ -235,7 +240,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     }
     function dutyText(duty) {
       if (duty === "working") return "Đang làm trên laptop";
-      if (duty === "resting") return "Hết ca, đang nghỉ";
+      if (duty === "resting") return "Chờ lịch làm video";
       if (duty === "blocked") return "Hết lương token hôm nay";
       if (duty === "paused") return "CEO đang pause";
       return "Đang chờ hàng trên dây chuyền";
@@ -245,7 +250,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       const office = data.office || {};
       $("clock").textContent = office.clock || "--:--";
       $("weekday").textContent = (office.weekday || "") + " · " + (office.day || "");
-      const shiftText = office.preview ? "CEO đang xem ca làm" : office.shift === "open" ? "Đang trong ca 8:00–17:00" : office.shift === "before" ? "Chưa vào ca, robot đang nghỉ" : "Hết ca 17:00, robot đang nghỉ";
+      const shiftText = "Web luôn mở · 07:00 Bé Vui và Hiếu IoT · 18:00 AMERICAN DATA DAILY";
       $("shiftLabel").textContent = shiftText;
       $("remainUsd").textContent = (data.remainMonthUsd ?? 20).toFixed(2) + " USD";
       const wallets = Object.values((data.payroll && data.payroll.wallets) || {});
@@ -276,11 +281,13 @@ export const DASHBOARD_HTML = `<!doctype html>
           + '<div class="muted">'+(morning ? "Sáng nay tìm: "+morning.query+(morning.finding ? " · "+morning.finding : " · giữ skill cũ") : (book.lastFinding || book.lastError || "Chờ task tìm skill buổi sáng"))+'</div>'
           + '<div class="bar"><span style="width:'+pct+'%"></span></div>'
           + '<div class="muted">'+w.usedTokens.toLocaleString("vi-VN")+' / '+w.salaryTokens.toLocaleString("vi-VN")+' token</div>'
-          + '<p><button data-agent="'+agent.id+'">Chạy riêng</button></p></article>';
+          + '<p><button data-agent="'+agent.id+'">Chạy riêng</button> <button data-chat="'+agent.id+'">Chat</button></p></article>';
         return card + (index < agents.length - 1 ? '<div class="connector" aria-hidden="true"></div>' : '');
       }).join("");
       $("workingCount").textContent = String(working) + " / 5";
       [...$("desks").querySelectorAll("button[data-agent]")].forEach(btn => btn.onclick = () => api("/api/agent", { agentId: btn.dataset.agent }));
+      [...$("desks").querySelectorAll("button[data-chat]")].forEach(btn => btn.onclick = () => { state.chatAgent = btn.dataset.chat; renderChat(); });
+      renderChat();
       const last = data.lastIndependent;
       const mind = last && data.minds ? data.minds[last.agentId] : null;
       $("mindBox").innerHTML = mind ? "<p><strong>"+mind.agentId+"</strong> · "+(mind.independent ? "chạy riêng" : "chạy trong dây chuyền")+" · "+(last.othersUnchanged ? "các agent khác không chạy theo" : "có agent khác bị kéo theo")+"</p><p>"+mind.memory.lastDecision+"</p><p class='muted'>Kế hoạch: "+mind.plan.join(" → ")+"</p><ul>"+mind.trace.map(step => "<li>"+step.step+(step.name ? " · "+step.name : "")+" · "+step.detail+"</li>").join("")+"</ul>" : "Bấm Chạy riêng trên một robot. Agent đó tự lập kế hoạch, gọi công cụ, nhớ việc, và tự kiểm tra. Các robot khác không chạy theo.";
@@ -306,8 +313,8 @@ export const DASHBOARD_HTML = `<!doctype html>
         const w = wallet(agent.id);
         return "<li>"+agent.name+": còn "+Math.max(0, w.salaryTokens-w.usedTokens).toLocaleString("vi-VN")+" token · đã dùng "+w.usedUsd.toFixed(4)+" USD</li>";
       }).join("")+"</ul><p class='muted'>Gói 20 USD chia 30 ngày và 15 robot. Làm liên tục không giới hạn sẽ hết token trước cuối tháng.</p>";
-      $("banner").hidden = !(data.paused || office.preview || office.shift !== "open");
-      $("banner").textContent = data.paused ? "CEO đang pause. Robot không làm việc." : office.preview ? "CEO đang xem ca làm. Ca thật vẫn là 8:00–17:00 giờ Việt Nam, làm cả cuối tuần và ngày lễ." : (office.shift === "before" ? "Chưa tới 8:00. Robot nghỉ, đúng giờ vào ca." : "Đã hết ca 17:00. Robot nghỉ. Bấm Xem robot làm việc nếu CEO muốn xem dây chuyền ngoài giờ.");
+      $("banner").hidden = !data.paused;
+      $("banner").textContent = data.paused ? "CEO đang pause. Robot không làm việc." : "";
       const weekly = data.weekly[state.channel];
       $("weeklyBox").innerHTML = weekly ? "<p>"+weekly.summary+"</p><ul>"+weekly.nextDirection.map(x => "<li>"+x+"</li>").join("")+"</ul>" : "Chưa chạy.";
       const mails = (data.mails || []).slice(0,8);
@@ -325,6 +332,18 @@ export const DASHBOARD_HTML = `<!doctype html>
     $("reset").onclick = () => api("/api/reset", {});
     $("preview").onclick = () => api("/api/preview", { preview: !state.data.previewOffice });
     $("skills").onclick = () => api("/api/skills", {});
+    function renderChat() {
+      const id = state.chatAgent;
+      const lines = (state.data && state.data.chats && state.data.chats[id]) || [];
+      $("chatTitle").textContent = id ? "Chat với " + id : "Chat với agent";
+      $("chatBox").innerHTML = lines.length ? lines.map(line => "<p><strong>"+(line.from === "ceo" ? "Bạn" : id)+"</strong> · "+line.text+"</p>").join("") : "Chọn Chat trên một robot để hỏi đúng agent đó.";
+    }
+    $("chatSend").onclick = () => {
+      const message = $("chatInput").value.trim();
+      if (!state.chatAgent || !message) return;
+      $("chatInput").value = "";
+      api("/api/chat", { agentId: state.chatAgent, message });
+    };
     api("/api/state");
     setInterval(() => api("/api/tick", {}), 3000);
   </script>

@@ -10,6 +10,7 @@ import {
   sendMail,
   type MailEnv,
 } from "./mail.ts";
+import { rememberChat, replyToAgent } from "./chat.ts";
 import { officeSnapshot, shiftOf, tickCompany, vnParts } from "./office.ts";
 import { remainingMonthUsd } from "./payroll.ts";
 import { runIndependent } from "./mind.ts";
@@ -83,23 +84,20 @@ async function tickAndSave(env: Env): Promise<CompanyState> {
   if (!state.channels) {
     const fresh = freshState(env.LIVE_POST === "1");
     tickCompany(fresh);
-    if (fresh.office.shift === "open" || fresh.previewOffice) await runDailyLearning(fresh, vnParts().day);
+    if (vnParts().hour >= 7) await runDailyLearning(fresh, vnParts().day);
     await mailFinished(env, fresh);
     await writeState(env, fresh);
     return fresh;
   }
   tickCompany(state);
-  if (state.office.shift === "open" || state.previewOffice) await runDailyLearning(state, vnParts().day);
+  if (vnParts().hour >= 7) await runDailyLearning(state, vnParts().day);
   await mailFinished(env, state);
   await writeState(env, state);
   return state;
 }
 
-function closedMessage(state: CompanyState): string | null {
-  const shift = shiftOf(new Date(), state.previewOffice);
-  if (shift === "open") return null;
-  if (shift === "before") return "Chưa tới 8:00 giờ Việt Nam. Robot đang nghỉ, 8:00 vào ca.";
-  return "Đã 17:00 giờ Việt Nam. Hết ca, robot nghỉ. 8:00 ngày mai vào lại, kể cả cuối tuần và ngày lễ.";
+function closedMessage(_state: CompanyState): string | null {
+  return null;
 }
 
 export default {
@@ -155,6 +153,17 @@ export default {
       }
       await writeState(env, next);
       return Response.json(present(next));
+    }
+    if (request.method === "POST" && url.pathname === "/api/chat") {
+      const body = (await request.json()) as { agentId?: string; message?: string };
+      const state = await readState(env);
+      const agent = state.agents.find((item) => item.id === body.agentId);
+      const message = (body.message ?? "").trim().slice(0, 400);
+      if (!agent || !message) return Response.json({ error: "missing chat" }, { status: 400 });
+      rememberChat(state, agent.id, "ceo", message);
+      rememberChat(state, agent.id, "agent", replyToAgent(state, agent, message));
+      await writeState(env, state);
+      return Response.json(present(state));
     }
     if (request.method === "POST" && url.pathname === "/api/weekly") {
       const state = await readState(env);

@@ -1,11 +1,12 @@
-import { CHANNELS } from "./catalog.ts";
-import { runOneStep, runWeeklyAll } from "./engine.ts";
+import { runDay, runWeeklyAll } from "./engine.ts";
 import { refillIfNewDay } from "./payroll.ts";
-import type { CompanyState, OfficeState, Shift } from "./types.ts";
+import type { ChannelId, CompanyState, OfficeState, Shift } from "./types.ts";
 
 export const OFFICE_TZ = "Asia/Ho_Chi_Minh";
-export const SHIFT_START_HOUR = 8;
-export const SHIFT_END_HOUR = 17;
+export const SHIFT_START_HOUR = 7;
+export const SHIFT_END_HOUR = 19;
+export const MORNING_CHANNELS: ChannelId[] = ["be-vui-english", "hieu-iot"];
+export const EVENING_CHANNELS: ChannelId[] = ["american-data-daily"];
 
 export function vnParts(now = new Date()): { day: string; clock: string; hour: number; minute: number; weekday: string; month: string } {
   const day = new Intl.DateTimeFormat("en-CA", {
@@ -33,6 +34,14 @@ export function shiftOf(now = new Date(), preview = false): Shift {
   return "open";
 }
 
+export function dueChannels(now = new Date()): ChannelId[] {
+  const { hour } = vnParts(now);
+  const due: ChannelId[] = [];
+  if (hour >= 7) due.push(...MORNING_CHANNELS);
+  if (hour >= 18) due.push(...EVENING_CHANNELS);
+  return due;
+}
+
 export function officeSnapshot(state: CompanyState, now = new Date()): OfficeState {
   const parts = vnParts(now);
   return {
@@ -54,17 +63,13 @@ export function tickCompany(state: CompanyState, now = new Date()): CompanyState
     state.office.lastTickMinute = minuteKey;
     return state;
   }
-  if (state.office.shift !== "open") {
-    state.office.lastTickMinute = minuteKey;
-    return state;
+  state.scheduleDone = state.scheduleDone ?? {};
+  for (const channelId of dueChannels(now)) {
+    if (state.scheduleDone[channelId] === parts.day) continue;
+    runDay(state, channelId, parts.day);
+    state.scheduleDone[channelId] = parts.day;
   }
-  if (state.office.lastTickMinute === minuteKey && !state.previewOffice) {
-    return state;
-  }
-  for (const channel of CHANNELS) {
-    runOneStep(state, channel.id, parts.day);
-  }
-  if ((parts.hour > 16 || (parts.hour === 16 && parts.minute >= 0)) && state.weeklyDoneDay !== parts.day && parts.hour < SHIFT_END_HOUR) {
+  if (parts.hour >= 18 && state.weeklyDoneDay !== parts.day && vnParts(now).weekday.toLowerCase().includes("chủ nhật")) {
     runWeeklyAll(state, parts.day);
     state.weeklyDoneDay = parts.day;
   }

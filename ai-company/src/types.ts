@@ -256,6 +256,8 @@ export interface CompanyState {
   soloHold: Partial<Record<ChannelId, boolean>>;
   inbox: Record<string, Handoff>;
   morningTasks: Record<string, MorningTask>;
+  scheduleDone: Partial<Record<ChannelId, string>>;
+  chats: Record<string, { from: "ceo" | "agent"; text: string; at: string }[]>;
 }
 
 export interface RunOptions {
