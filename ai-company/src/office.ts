@@ -62,6 +62,7 @@ export function tickCompany(state: CompanyState, now = new Date()): CompanyState
     return state;
   }
   for (const channel of CHANNELS) {
+    if (state.soloHold?.[channel.id]) continue;
     runOneStep(state, channel.id, parts.day);
   }
   if ((parts.hour > 16 || (parts.hour === 16 && parts.minute >= 0)) && state.weeklyDoneDay !== parts.day && parts.hour < SHIFT_END_HOUR) {

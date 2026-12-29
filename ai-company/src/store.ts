@@ -5,6 +5,7 @@ import { alreadyMailed, buildPostMail, buildWeeklyMail, rememberMail, sendMail, 
 import { officeSnapshot, tickCompany, vnParts } from "./office.ts";
 import { emptyPayroll } from "./payroll.ts";
 import { updateSkillsIfNeeded } from "./research.ts";
+import { ensureMinds } from "./mind.ts";
 import { ensureSkillBooks, seedSkillBooks } from "./skills.ts";
 import type { CompanyState } from "./types.ts";
 
@@ -35,6 +36,9 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
         riskNote: "Nếu không đạt mục tiêu, khả năng công ty sẽ giải thể.",
         deadline: "2027-01-21",
       },
+      minds: {},
+      lastIndependent: null,
+      soloHold: {},
     },
     now,
   );
@@ -55,8 +59,11 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
     skills: seedSkillBooks(),
     skillDay: "",
     research: {},
-    progress: {},
-    standing: standingOf(
+      progress: {},
+      minds: {},
+      lastIndependent: null,
+      soloHold: {},
+      standing: standingOf(
       {
         paused: false,
         livePost,
@@ -75,6 +82,9 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
         skillDay: "",
         research: {},
         progress: {},
+        minds: {},
+        lastIndependent: null,
+        soloHold: {},
         standing: {
           status: "working",
           summary: "",
@@ -97,6 +107,9 @@ export function hydrateState(state: CompanyState): CompanyState {
   state.research = state.research ?? {};
   state.progress = state.progress ?? {};
   ensureSkillBooks(state);
+  ensureMinds(state);
+  state.lastIndependent = state.lastIndependent ?? null;
+  state.soloHold = state.soloHold ?? {};
   if (!state.standing) state.standing = standingOf(state, state.office?.day || "");
   return state;
 }

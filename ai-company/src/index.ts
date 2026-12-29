@@ -12,6 +12,7 @@ import {
 } from "./mail.ts";
 import { officeSnapshot, shiftOf, tickCompany, vnParts } from "./office.ts";
 import { remainingMonthUsd } from "./payroll.ts";
+import { runIndependent } from "./mind.ts";
 import { CompanyStore, freshState, hydrateState, runDailyLearning } from "./store.ts";
 import type { ChannelId, CompanyState } from "./types.ts";
 
@@ -130,8 +131,30 @@ export default {
         await writeState(env, state);
         return Response.json(present(state));
       }
+      state.soloHold = state.soloHold ?? {};
+      state.soloHold[channel.id] = false;
       const next = runDay(state, channel.id as ChannelId, vnParts().day);
       await mailPostIfNeeded(env, next, channel.id as ChannelId);
+      await writeState(env, next);
+      return Response.json(present(next));
+    }
+    if (request.method === "POST" && url.pathname === "/api/agent") {
+      const body = (await request.json()) as { agentId?: string };
+      const state = await readState(env);
+      const agent = state.agents.find((item) => item.id === body.agentId);
+      if (!agent) return Response.json({ error: "unknown agent" }, { status: 400 });
+      const closed = closedMessage(state);
+      if (closed) {
+        state.events = [{ at: new Date().toISOString(), channelId: agent.channelId, step: "paused", message: closed }, ...state.events].slice(0, 80);
+        await writeState(env, state);
+        return Response.json(present(state));
+      }
+      const next = runIndependent(state, agent.id, vnParts().day);
+      if (agent.role === "post") await mailPostIfNeeded(env, next, agent.channelId);
+      if (agent.role === "review-weekly" && next.channels.every((channel) => next.weekly[channel.id])) {
+        next.weeklyDoneDay = vnParts().day;
+        await mailWeeklyIfNeeded(env, next);
+      }
       await writeState(env, next);
       return Response.json(present(next));
     }

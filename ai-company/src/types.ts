@@ -192,6 +192,25 @@ export interface CompanyStanding {
   deadline: string;
 }
 
+export interface TraceStep {
+  step: "plan" | "tool" | "memory" | "self_check" | "guardrail";
+  name?: string;
+  detail: string;
+}
+
+export interface AgentMind {
+  agentId: string;
+  channelId: ChannelId;
+  role: AgentRole;
+  plan: string[];
+  trace: TraceStep[];
+  selfCheck: Record<string, boolean>;
+  memory: { lastDecision: string; lastArtifactId: string; runs: number };
+  independent: boolean;
+  ok: boolean;
+  at: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -211,6 +230,9 @@ export interface CompanyState {
   research: Record<string, ChannelResearch>;
   progress: Record<string, ChannelProgress>;
   standing: CompanyStanding;
+  minds: Record<string, AgentMind>;
+  lastIndependent: { agentId: string; othersUnchanged: boolean; at: string } | null;
+  soloHold: Partial<Record<ChannelId, boolean>>;
 }
 
 export interface RunOptions {

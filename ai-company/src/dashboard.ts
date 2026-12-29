@@ -163,6 +163,10 @@ export const DASHBOARD_HTML = `<!doctype html>
       </div>
     </section>
     <section class="card" style="margin-top:12px">
+      <h2>Agent chạy riêng</h2>
+      <div id="mindBox" class="muted">Bấm Chạy riêng trên một robot. Agent đó tự lập kế hoạch, gọi công cụ, nhớ việc, và tự kiểm tra. Các robot khác không chạy theo.</div>
+    </section>
+    <section class="card" style="margin-top:12px">
       <h2>Review Weekly</h2>
       <div id="weeklyBox" class="muted">Chưa chạy.</div>
     </section>
@@ -267,10 +271,15 @@ export const DASHBOARD_HTML = `<!doctype html>
           + '<div class="skill">Skill '+book.level+(book.lastUpdateDay ? " · học "+book.lastUpdateDay : " · chưa học hôm nay")+'</div>'
           + '<div class="muted">'+(book.lastFinding || book.lastError || "Chờ cập nhật từ mạng")+'</div>'
           + '<div class="bar"><span style="width:'+pct+'%"></span></div>'
-          + '<div class="muted">'+w.usedTokens.toLocaleString("vi-VN")+' / '+w.salaryTokens.toLocaleString("vi-VN")+' token</div></article>';
+          + '<div class="muted">'+w.usedTokens.toLocaleString("vi-VN")+' / '+w.salaryTokens.toLocaleString("vi-VN")+' token</div>'
+          + '<p><button data-agent="'+agent.id+'">Chạy riêng</button></p></article>';
         return card + (index < agents.length - 1 ? '<div class="connector" aria-hidden="true"></div>' : '');
       }).join("");
       $("workingCount").textContent = String(working) + " / 5";
+      [...$("desks").querySelectorAll("button[data-agent]")].forEach(btn => btn.onclick = () => api("/api/agent", { agentId: btn.dataset.agent }));
+      const last = data.lastIndependent;
+      const mind = last && data.minds ? data.minds[last.agentId] : null;
+      $("mindBox").innerHTML = mind ? "<p><strong>"+mind.agentId+"</strong> · "+(mind.independent ? "chạy riêng" : "chạy trong dây chuyền")+" · "+(last.othersUnchanged ? "các agent khác không chạy theo" : "có agent khác bị kéo theo")+"</p><p>"+mind.memory.lastDecision+"</p><p class='muted'>Kế hoạch: "+mind.plan.join(" → ")+"</p><ul>"+mind.trace.map(step => "<li>"+step.step+(step.name ? " · "+step.name : "")+" · "+step.detail+"</li>").join("")+"</ul>" : "Bấm Chạy riêng trên một robot. Agent đó tự lập kế hoạch, gọi công cụ, nhớ việc, và tự kiểm tra. Các robot khác không chạy theo.";
       const standing = data.standing || {};
       $("standingBox").className = "standing " + (standing.status || "working");
       $("standingBox").innerHTML = "<strong>"+(standing.status === "reward" ? "Đủ điều kiện thưởng" : standing.status === "risk" ? "Nguy cơ giải thể" : "Đang chạy để đạt mục tiêu")+"</strong>"

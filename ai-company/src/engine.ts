@@ -1,8 +1,8 @@
-import { runCompare, runCreate, runPost, runReview, runWeekly } from "./agents.ts";
-import { CHANNELS } from "./catalog.ts";
+import { runReview } from "./agents.ts";
+import { agentId, CHANNELS } from "./catalog.ts";
 import { applyReport, canPost, emptyRun, MAX_ATTEMPTS, runKey, shouldStop } from "./loop.ts";
-import { canSpend, refillIfNewDay, spend } from "./payroll.ts";
-import { skillHint } from "./skills.ts";
+import { actAsAgent } from "./mind.ts";
+import { refillIfNewDay } from "./payroll.ts";
 import type { AgentRole, ChannelId, CompanyState, DayRun, LoopEvent } from "./types.ts";
 
 function stamp(): string {
@@ -23,16 +23,17 @@ export function todayNy(now = new Date()): string {
   }).format(now);
 }
 
-function charge(state: CompanyState, channelId: ChannelId, role: AgentRole, run: DayRun): DayRun | null {
-  refillIfNewDay(state, state.payroll?.day ?? run.date);
-  if (spend(state, channelId, role)) return null;
+function blockedByPay(state: CompanyState, channelId: ChannelId, role: AgentRole, run: DayRun): boolean {
+  const mind = state.minds?.[agentId(channelId, role)];
+  if (!mind || mind.ok || !mind.memory.lastDecision.includes("hết lương token")) return false;
   const blocked = {
     ...run,
     step: "blocked" as const,
-    blockedReason: `${role} hết lương token hôm nay. Nghỉ để giữ gói 20 USD tới cuối tháng.`,
+    blockedReason: mind.memory.lastDecision,
   };
   pushEvent(state, channelId, "blocked", blocked.blockedReason);
-  return blocked;
+  state.runs[runKey(channelId, run.date)] = blocked;
+  return true;
 }
 
 export function runOneStep(state: CompanyState, channelId: ChannelId, date: string): CompanyState {
@@ -43,7 +44,6 @@ export function runOneStep(state: CompanyState, channelId: ChannelId, date: stri
   refillIfNewDay(state, date);
   const key = runKey(channelId, date);
   let run = state.runs[key] ?? emptyRun(channelId, date);
-  const brief = state.weekly[channelId];
   const stop = shouldStop(run, { maxAttempts: MAX_ATTEMPTS });
   if (stop === "already-posted") {
     state.runs[key] = run;
@@ -56,43 +56,21 @@ export function runOneStep(state: CompanyState, channelId: ChannelId, date: stri
     return state;
   }
   if (run.step === "idle" || run.step === "create") {
-    const broke = charge(state, channelId, "create", run);
-    if (broke) {
-      state.runs[key] = broke;
-      return state;
-    }
-    const created = runCreate(channelId, run, brief, skillHint(state, channelId, "create"));
-    run = applyReport(run, created.report, created.artifact);
-    pushEvent(state, channelId, run.step, created.report.summary);
-    state.runs[key] = run;
+    actAsAgent(state, agentId(channelId, "create"), date, false);
+    if (blockedByPay(state, channelId, "create", state.runs[key] ?? run)) return state;
     return state;
   }
   if (run.step === "review") {
-    const broke = charge(state, channelId, "review", run);
-    if (broke) {
-      state.runs[key] = broke;
-      return state;
-    }
-    const failOnce = state.forceFail[channelId] === "review";
-    const review = runReview(channelId, run.artifact, failOnce);
-    if (failOnce) state.forceFail[channelId] = null;
-    run = applyReport(run, review);
-    pushEvent(state, channelId, run.step, review.summary);
-    state.runs[key] = run;
+    actAsAgent(state, agentId(channelId, "review"), date, false);
+    if (blockedByPay(state, channelId, "review", state.runs[key] ?? run)) return state;
     return state;
   }
   if (run.step === "compare") {
-    const broke = charge(state, channelId, "compare", run);
-    if (broke) {
-      state.runs[key] = broke;
-      return state;
-    }
-    const failOnce = state.forceFail[channelId] === "compare";
-    const compare = runCompare(channelId, run.artifact, run.reports.review, failOnce);
-    if (failOnce) state.forceFail[channelId] = null;
-    run = applyReport(run, compare);
-    pushEvent(state, channelId, run.step, compare.summary);
-    if (compare.verdict === "fail") {
+    actAsAgent(state, agentId(channelId, "compare"), date, false);
+    if (blockedByPay(state, channelId, "compare", state.runs[key] ?? run)) return state;
+    run = state.runs[key] ?? run;
+    const compare = run.reports.compare;
+    if (compare?.verdict === "fail") {
       const reviewAgain = runReview(channelId, run.artifact, false);
       if (reviewAgain.verdict === "pass") {
         run = applyReport(run, {
@@ -106,8 +84,8 @@ export function runOneStep(state: CompanyState, channelId: ChannelId, date: stri
         run = applyReport(run, reviewAgain);
         pushEvent(state, channelId, run.step, reviewAgain.summary);
       }
+      state.runs[key] = run;
     }
-    state.runs[key] = run;
     return state;
   }
   if (run.step === "post") {
@@ -117,15 +95,8 @@ export function runOneStep(state: CompanyState, channelId: ChannelId, date: stri
       state.runs[key] = run;
       return state;
     }
-    const broke = charge(state, channelId, "post", run);
-    if (broke) {
-      state.runs[key] = broke;
-      return state;
-    }
-    const posted = runPost(channelId, run, state.livePost);
-    run = applyReport(run, posted);
-    pushEvent(state, channelId, run.step, posted.summary);
-    state.runs[key] = run;
+    actAsAgent(state, agentId(channelId, "post"), date, false);
+    if (blockedByPay(state, channelId, "post", state.runs[key] ?? run)) return state;
     return state;
   }
   state.runs[key] = run;
@@ -152,15 +123,7 @@ export function runDay(state: CompanyState, channelId: ChannelId, date = todayNy
 export function runWeeklyAll(state: CompanyState, date = todayNy()): CompanyState {
   refillIfNewDay(state, date);
   for (const channel of CHANNELS) {
-    if (!canSpend(state, channel.id, "review-weekly")) {
-      pushEvent(state, channel.id, "idle", "Review Weekly hết lương token hôm nay.");
-      continue;
-    }
-    spend(state, channel.id, "review-weekly");
-    const runs = Object.values(state.runs).filter((run) => run.channelId === channel.id);
-    const brief = runWeekly(channel.id, runs.length ? runs : [emptyRun(channel.id, date)]);
-    state.weekly[channel.id] = brief;
-    pushEvent(state, channel.id, "idle", brief.summary);
+    actAsAgent(state, agentId(channel.id, "review-weekly"), date, false);
   }
   return state;
 }
