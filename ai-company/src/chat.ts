@@ -9,7 +9,7 @@ export function replyToAgent(state: CompanyState, agent: AgentSeat, message: str
   const when =
     agent.channelId === "american-data-daily"
       ? "18:00 giờ Việt Nam, lúc sáng bên Mỹ, làm video tin tức Mỹ trong ngày"
-      : "07:00 giờ Việt Nam, làm video rồi post";
+      : "07:00 cập nhật skill, 08:00 giờ Việt Nam làm video rồi đăng";
   const input = inbox
     ? `Input đang giữ từ ${inbox.fromAgentId}: ${inbox.title || inbox.note}.`
     : agent.role === "create" && agent.channelId === "american-data-daily"
@@ -31,7 +31,7 @@ export function replyToAgent(state: CompanyState, agent: AgentSeat, message: str
   return [
     `${agent.name}, ${agent.room}, kênh ${channel?.name ?? agent.channelId}.`,
     agent.mission,
-    `Lịch của tôi: ${when}. Post trên web này ghi nhận, chưa upload YouTube.`,
+    `Lịch của tôi: ${when}. 07:00 tôi cập nhật skill. Post trên web này ghi nhận, chưa upload YouTube.`,
     input,
     news,
     skill,

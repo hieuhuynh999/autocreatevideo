@@ -10,7 +10,7 @@ Dashboard CEO cho 3 kênh YouTube. Mỗi kênh có 5 phòng ban riêng:
 
 Vòng ngày: Create → Review → Compare → Post. Bước chưa đạt trả về bước trước. Post chỉ nhận hàng khi Review và Compare cùng đạt trên một artifact.
 
-Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuyền. Web luôn mở. 07:00 giờ Việt Nam Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày từ NPR, New York Times và PBS NewsHour rồi mới làm video.
+Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuyền. Web luôn mở. 07:00 giờ Việt Nam từng robot cập nhật skill. 08:00 Bé Vui English và Hiếu IoT làm video rồi đăng. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày từ NPR, New York Times và PBS NewsHour rồi mới làm video.
 
 Gói vận hành 20 USD/tháng. Mỗi sáng mỗi robot nhận lương token trong ngày. Hết lương thì nghỉ, không làm thêm, để còn token tới cuối tháng.
 

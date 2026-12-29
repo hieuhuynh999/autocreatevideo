@@ -104,7 +104,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     <div class="top">
       <div>
         <h1>Văn phòng Hiếu Huỳnh</h1>
-        <p class="muted">07:00 Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày rồi mới làm video. Từ 07:00 mỗi ngày, từng robot tự cập nhật skill.</p>
+        <p class="muted">07:00 mỗi ngày từng robot cập nhật skill. 08:00 Bé Vui English và Hiếu IoT làm video rồi đăng. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày rồi mới làm video.</p>
       </div>
       <div class="clockbox">
         <div class="muted" id="weekday">Hôm nay</div>
@@ -252,7 +252,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       const office = data.office || {};
       $("clock").textContent = office.clock || "--:--";
       $("weekday").textContent = (office.weekday || "") + " · " + (office.day || "");
-      const shiftText = "Web luôn mở · 07:00 Bé Vui và Hiếu IoT · 18:00 AMERICAN DATA DAILY";
+      const shiftText = "Web luôn mở · 07:00 skill · 08:00 Bé Vui và Hiếu IoT · 18:00 AMERICAN DATA DAILY";
       $("shiftLabel").textContent = shiftText;
       $("remainUsd").textContent = (data.remainMonthUsd ?? 20).toFixed(2) + " USD";
       const wallets = Object.values((data.payroll && data.payroll.wallets) || {});

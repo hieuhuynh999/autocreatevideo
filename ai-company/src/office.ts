@@ -38,7 +38,7 @@ export function shiftOf(now = new Date(), preview = false): Shift {
 export function dueChannels(now = new Date()): ChannelId[] {
   const { hour } = vnParts(now);
   const due: ChannelId[] = [];
-  if (hour >= 7) due.push(...MORNING_CHANNELS);
+  if (hour >= 8) due.push(...MORNING_CHANNELS);
   if (hour >= 18) due.push(...EVENING_CHANNELS);
   return due;
 }

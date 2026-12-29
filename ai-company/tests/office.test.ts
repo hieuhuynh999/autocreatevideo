@@ -11,10 +11,28 @@ test("company works every day, including Sunday", () => {
   assert.equal(shiftOf(sundayMorning), "open");
 });
 
-test("video schedule is 7 for kids and IoT, 18 for US news", () => {
+test("office opens at 7 for skills, videos at 8, US news at 18", () => {
   assert.equal(shiftOf(new Date("2026-12-27T23:30:00.000Z")), "before"); // 06:30 VN
   assert.equal(shiftOf(new Date("2026-12-28T00:00:00.000Z")), "open"); // 07:00 VN
   assert.equal(shiftOf(new Date("2026-12-28T11:00:00.000Z")), "open"); // 18:00 VN
+});
+
+test("at 07:30 Vietnam skills can update and the two morning channels wait", () => {
+  const now = new Date("2026-12-28T00:30:00.000Z"); // 07:30 VN
+  const state = freshState(false, now);
+  tickCompany(state, now);
+  assert.equal(state.runs["be-vui-english:2026-12-28"], undefined);
+  assert.equal(state.runs["hieu-iot:2026-12-28"], undefined);
+  assert.equal(state.runs["american-data-daily:2026-12-28"], undefined);
+});
+
+test("at 08:00 Vietnam Bé Vui and Hiếu IoT make the video and post", () => {
+  const now = new Date("2026-12-28T01:00:00.000Z"); // 08:00 VN
+  const state = freshState(false, now);
+  tickCompany(state, now);
+  assert.equal(state.runs["be-vui-english:2026-12-28"].step, "posted");
+  assert.equal(state.runs["hieu-iot:2026-12-28"].step, "posted");
+  assert.equal(state.runs["american-data-daily:2026-12-28"], undefined);
 });
 
 test("monthly 20 USD is split across 30 days", () => {
