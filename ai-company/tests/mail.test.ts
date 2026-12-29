@@ -9,7 +9,19 @@ test("mail recipient is the channel report address", () => {
 });
 
 test("post mail is built only from a finished post run", () => {
-  const state = runDay(freshState(false), "american-data-daily", "2026-12-28");
+  const start = freshState(false);
+  start.dayNews = {
+    day: "2026-12-28",
+    ok: true,
+    title: "Congress votes on a chip bill",
+    source: "NPR",
+    url: "https://example.com/chip",
+    summary: "The Senate voted on the bill.",
+    publishedAt: "2026-12-28T15:00:00.000Z",
+    error: "",
+    at: "2026-12-28T16:00:00.000Z",
+  };
+  const state = runDay(start, "american-data-daily", "2026-12-28");
   const run = state.runs["american-data-daily:2026-12-28"];
   const draft = buildPostMail("american-data-daily", run, false);
   assert.equal(run.step, "posted");

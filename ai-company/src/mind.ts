@@ -148,25 +148,41 @@ export function actAsAgent(
 
   if (agent.role === "create") {
     trace.push({ step: "tool", name: "read_skill", detail: skillHint(state, agent.channelId, "create") || "chưa có skill hôm nay" });
-    const created = runCreate(agent.channelId, run, brief, skillHint(state, agent.channelId, "create"));
-    trace.push({ step: "tool", name: "write_draft", detail: created.artifact.id });
+    if (agent.channelId === "american-data-daily") {
+      trace.push({
+        step: "tool",
+        name: "read_today_news",
+        detail: state.dayNews?.ok ? `${state.dayNews.source}: ${state.dayNews.title}` : state.dayNews?.error || "Chưa lấy tin mới nhất hôm nay",
+      });
+    }
+    const created = runCreate(
+      agent.channelId,
+      run,
+      brief,
+      skillHint(state, agent.channelId, "create"),
+      agent.channelId === "american-data-daily" ? state.dayNews : null,
+    );
+    trace.push({ step: "tool", name: "write_draft", detail: created.artifact?.id ?? created.report.summary });
     run = applyReport(run, created.report, created.artifact);
     state.runs[key] = run;
-    const sent = deliver(state, agent.channelId, "create", "review", created.artifact.id, created.artifact.title, created.report.summary, "pass");
-    trace.push({ step: "tool", name: "hand_to_review", detail: `Output của Create là input của Review: ${sent.artifactId}` });
+    if (created.report.verdict === "pass" && created.artifact) {
+      const sent = deliver(state, agent.channelId, "create", "review", created.artifact.id, created.artifact.title, created.report.summary, "pass");
+      trace.push({ step: "tool", name: "hand_to_review", detail: `Output của Create là input của Review: ${sent.artifactId}` });
+    }
     const checks = {
-      has_title: Boolean(created.artifact.title.trim()),
-      has_source: Boolean(created.artifact.source.trim()),
-      own_channel: created.artifact.channelId === agent.channelId,
+      has_title: Boolean(created.artifact?.title.trim()),
+      has_source: Boolean(created.artifact?.source.trim()),
+      own_channel: created.artifact?.channelId === agent.channelId,
+      used_today_news: agent.channelId !== "american-data-daily" || Boolean(state.dayNews?.ok && created.artifact?.title === state.dayNews.title.slice(0, 100)),
     };
-    trace.push({ step: "memory", detail: `Nhớ artifact ${created.artifact.id}` });
+    trace.push({ step: "memory", detail: created.artifact ? `Nhớ artifact ${created.artifact.id}` : created.report.summary });
     trace.push({ step: "self_check", detail: JSON.stringify(checks) });
     const ok = Object.values(checks).every(Boolean);
     const mind = remember(state, agent, {
       plan: PLANS.create,
       trace,
       selfCheck: checks,
-      memory: { lastDecision: created.report.summary, lastArtifactId: created.artifact.id, runs: 0 },
+      memory: { lastDecision: created.report.summary, lastArtifactId: created.artifact?.id ?? "", runs: 0 },
       independent,
       ok,
       at: stamp(),

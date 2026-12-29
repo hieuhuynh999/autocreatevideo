@@ -52,7 +52,19 @@ test("office tick gives the next robot the previous output", () => {
 });
 
 test("daily loop still finishes after agents gained their own mind", () => {
-  const state = runDay(freshState(false), "american-data-daily", "2026-12-29");
+  const start = freshState(false);
+  start.dayNews = {
+    day: "2026-12-29",
+    ok: true,
+    title: "Congress votes on a chip bill",
+    source: "NPR",
+    url: "https://example.com/chip",
+    summary: "The Senate voted on the bill.",
+    publishedAt: "2026-12-29T15:00:00.000Z",
+    error: "",
+    at: "2026-12-29T16:00:00.000Z",
+  };
+  const state = runDay(start, "american-data-daily", "2026-12-29");
   assert.equal(state.runs["american-data-daily:2026-12-29"].step, "posted");
   assert.equal(state.minds["american-data-daily.create"].trace.some((step) => step.step === "self_check"), true);
   assert.equal(state.minds["american-data-daily.post"].selfCheck.uploaded, false);

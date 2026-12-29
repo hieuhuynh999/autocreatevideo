@@ -232,6 +232,18 @@ export interface MorningTask {
   at: string;
 }
 
+export interface DayStory {
+  day: string;
+  ok: boolean;
+  title: string;
+  source: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
+  error: string;
+  at: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -258,6 +270,7 @@ export interface CompanyState {
   morningTasks: Record<string, MorningTask>;
   scheduleDone: Partial<Record<ChannelId, string>>;
   chats: Record<string, { from: "ceo" | "agent"; text: string; at: string }[]>;
+  dayNews: DayStory | null;
 }
 
 export interface RunOptions {

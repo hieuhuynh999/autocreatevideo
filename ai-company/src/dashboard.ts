@@ -104,7 +104,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     <div class="top">
       <div>
         <h1>Văn phòng Hiếu Huỳnh</h1>
-        <p class="muted">07:00 Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY làm video tin tức Mỹ.</p>
+        <p class="muted">07:00 Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày rồi mới làm video. Từ 07:00 mỗi ngày, từng robot tự cập nhật skill.</p>
       </div>
       <div class="clockbox">
         <div class="muted" id="weekday">Hôm nay</div>
@@ -159,7 +159,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       </div>
       <div class="card">
         <h2>Skill từng robot</h2>
-        <div id="skillBox" class="muted">Mỗi ngày lên Google News và YouTube theo thể loại kênh.</div>
+        <div id="skillBox" class="muted">Từ 07:00 giờ Việt Nam mỗi ngày, từng robot tự cập nhật skill. Skill chỉ tiến lên.</div>
       </div>
     </section>
     <section class="card" style="margin-top:12px">
@@ -211,6 +211,7 @@ export const DASHBOARD_HTML = `<!doctype html>
         const clock = office.clock || "00:00";
         return clock >= "16:00" && clock < "17:00" ? "working" : "waiting";
       }
+      if (agent.channelId === "american-data-daily" && agent.role === "create" && run.reports && run.reports.create && run.reports.create.verdict === "fail") return "news";
       if (run.step === agent.role || (run.step === "idle" && agent.role === "create")) return "working";
       if (run.step === "posted" || run.step === "blocked") return "waiting";
       return "waiting";
@@ -243,6 +244,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       if (duty === "resting") return "Chờ lịch làm video";
       if (duty === "blocked") return "Hết lương token hôm nay";
       if (duty === "paused") return "CEO đang pause";
+      if (duty === "news") return "Chờ tin mới nhất hôm nay";
       return "Đang chờ hàng trên dây chuyền";
     }
     function render() {
@@ -275,7 +277,7 @@ export const DASHBOARD_HTML = `<!doctype html>
         const card = '<article class="desk '+duty+'"><div class="muted">'+agent.room+'</div>'+robotSvg(agent.role, duty)
           + '<div class="name">'+agent.name+'</div><div class="duty '+(duty==="working"?"acc":duty==="blocked"?"bad":"muted")+'">'+dutyText(duty)+'</div>'
           + '<div class="muted">'+(report || agent.mission)+'</div>'
-          + '<div class="muted">'+(inbox ? "Input từ "+inbox.fromAgentId+": "+(inbox.title || inbox.artifactId || inbox.note) : (agent.role==="create" ? "Input: skill sáng nay và hướng tuần" : "Chưa nhận output từ phòng trước"))+'</div>'
+          + '<div class="muted">'+(inbox ? "Input từ "+inbox.fromAgentId+": "+(inbox.title || inbox.artifactId || inbox.note) : (agent.role==="create" && agent.channelId==="american-data-daily" ? ((data.dayNews && data.dayNews.ok) ? "Tin mới nhất hôm nay: "+data.dayNews.source+": "+data.dayNews.title : "Chờ lấy tin mới nhất hôm nay rồi mới làm video") : (agent.role==="create" ? "Input: skill sáng nay và hướng tuần" : "Chưa nhận output từ phòng trước")))+'</div>'
           + '<div class="muted">'+(Object.values(data.inbox || {}).filter(item => item.fromAgentId === agent.id).map(item => "Output đã giao cho "+item.toAgentId+": "+(item.title || item.note)).join(" · ") || "")+'</div>'
           + '<div class="skill">Skill '+book.level+(book.lastUpdateDay ? " · học "+book.lastUpdateDay : " · chưa học hôm nay")+'</div>'
           + '<div class="muted">'+(morning ? "Sáng nay tìm: "+morning.query+(morning.finding ? " · "+morning.finding : " · giữ skill cũ") : (book.lastFinding || book.lastError || "Chờ task tìm skill buổi sáng"))+'</div>'

@@ -2,9 +2,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { freshState } from "../src/store.ts";
 import { runDay, runWeeklyAll } from "../src/engine.ts";
+import type { CompanyState } from "../src/types.ts";
+
+function withTodayNews(state: CompanyState, day: string): CompanyState {
+  state.dayNews = {
+    day,
+    ok: true,
+    title: "Congress votes on a chip bill",
+    source: "NPR",
+    url: "https://example.com/chip",
+    summary: "The Senate voted on the bill.",
+    publishedAt: `${day}T15:00:00.000Z`,
+    error: "",
+    at: `${day}T16:00:00.000Z`,
+  };
+  return state;
+}
 
 test("happy path reaches posted for one channel", () => {
-  const state = runDay(freshState(false), "american-data-daily", "2026-12-28");
+  const state = runDay(withTodayNews(freshState(false), "2026-12-28"), "american-data-daily", "2026-12-28");
   const run = state.runs["american-data-daily:2026-12-28"];
   assert.equal(run.step, "posted");
   assert.equal(run.reports.review?.verdict, "pass");
@@ -13,7 +29,7 @@ test("happy path reaches posted for one channel", () => {
 });
 
 test("review fail retries create and can still finish", () => {
-  const start = freshState(false);
+  const start = withTodayNews(freshState(false), "2026-12-28");
   start.forceFail["american-data-daily"] = "review";
   const state = runDay(start, "american-data-daily", "2026-12-28");
   const run = state.runs["american-data-daily:2026-12-28"];

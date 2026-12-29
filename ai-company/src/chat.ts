@@ -12,10 +12,20 @@ export function replyToAgent(state: CompanyState, agent: AgentSeat, message: str
       : "07:00 giờ Việt Nam, làm video rồi post";
   const input = inbox
     ? `Input đang giữ từ ${inbox.fromAgentId}: ${inbox.title || inbox.note}.`
-    : agent.role === "create"
-      ? "Tôi nhận skill sáng nay và hướng tuần."
-      : "Tôi chưa nhận output từ phòng trước.";
+    : agent.role === "create" && agent.channelId === "american-data-daily"
+      ? state.dayNews?.ok
+        ? `Tôi lấy tin mới nhất hôm nay trước khi làm video: ${state.dayNews.source}: ${state.dayNews.title}.`
+        : "Tôi chờ lấy tin mới nhất hôm nay rồi mới làm video."
+      : agent.role === "create"
+        ? "Tôi nhận skill sáng nay và hướng tuần."
+        : "Tôi chưa nhận output từ phòng trước.";
   const skill = book?.lastFinding ? `Skill ${book.level}: ${book.lastFinding}.` : "Skill hôm nay chưa cập nhật.";
+  const news =
+    agent.channelId === "american-data-daily"
+      ? state.dayNews?.ok
+        ? `Tin làm video hôm nay: ${state.dayNews.source}: ${state.dayNews.title}.`
+        : "Chưa chọn tin làm video. Tôi lấy tin mới nhất trong ngày trước, rồi mới làm video."
+      : "";
   const last = mind?.memory.lastDecision ? `Việc gần nhất: ${mind.memory.lastDecision}` : "Hôm nay tôi chưa chạy việc.";
   const asked = message.trim().slice(0, 400);
   return [
@@ -23,6 +33,7 @@ export function replyToAgent(state: CompanyState, agent: AgentSeat, message: str
     agent.mission,
     `Lịch của tôi: ${when}. Post trên web này ghi nhận, chưa upload YouTube.`,
     input,
+    news,
     skill,
     last,
     asked ? `Bạn hỏi: ${asked}` : "",

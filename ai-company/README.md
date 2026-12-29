@@ -10,7 +10,7 @@ Dashboard CEO cho 3 kênh YouTube. Mỗi kênh có 5 phòng ban riêng:
 
 Vòng ngày: Create → Review → Compare → Post. Bước chưa đạt trả về bước trước. Post chỉ nhận hàng khi Review và Compare cùng đạt trên một artifact.
 
-Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuyền. Ca làm 8:00–17:00 giờ Việt Nam, đủ 30/30 ngày, kể cả thứ 7, chủ nhật và ngày lễ.
+Mỗi phòng là một robot riêng ngồi laptop, nối nhau bằng dây chuyền. Web luôn mở. 07:00 giờ Việt Nam Bé Vui English và Hiếu IoT làm video rồi post. 18:00 giờ Việt Nam, sáng bên Mỹ, AMERICAN DATA DAILY lấy tin mới nhất trong ngày từ NPR, New York Times và PBS NewsHour rồi mới làm video.
 
 Gói vận hành 20 USD/tháng. Mỗi sáng mỗi robot nhận lương token trong ngày. Hết lương thì nghỉ, không làm thêm, để còn token tới cuối tháng.
 
@@ -20,7 +20,7 @@ Dashboard hiện mục tiêu kênh, số công khai khi đọc được, và tr�
 
 Mỗi robot dùng mẫu agent của khóa học: lập kế hoạch, gọi công cụ của phòng mình, nhớ quyết định, tự kiểm tra, và ghi trace. Output của robot này là input của robot kế tiếp. Create giao Review, Review đạt thì giao Compare, Compare đạt thì giao Post. Chưa đạt thì trả output về phòng trước. Review thiếu input thì dừng, không gọi Create hộ. Post thiếu cổng thì từ chối, không upload.
 
-Mỗi sáng, khi vào ca, từng robot có task tìm skill mới trên mạng cho đúng việc được giao: Create tìm hook và kịch bản, Review tìm cách soát nguồn, Compare tìm đối thủ cùng niche, Post tìm cách đóng gói, Review Weekly tìm hướng tăng trưởng. Skill chỉ tăng hoặc giữ.
+Từ 07:00 giờ Việt Nam mỗi ngày, từng robot tự tìm skill mới trên mạng cho đúng việc được giao: Create tìm hook và kịch bản, Review tìm cách soát nguồn, Compare tìm đối thủ cùng niche, Post tìm cách đóng gói, Review Weekly tìm hướng tăng trưởng. Skill chỉ tăng hoặc giữ. Nếu mạng lỗi, giữ skill cũ và thử lại.
 
 Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không đổi lịch `us-daily`.
 

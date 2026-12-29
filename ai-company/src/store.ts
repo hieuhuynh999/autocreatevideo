@@ -5,6 +5,7 @@ import { alreadyMailed, buildPostMail, buildWeeklyMail, rememberMail, sendMail, 
 import { officeSnapshot, tickCompany, vnParts } from "./office.ts";
 import { emptyPayroll } from "./payroll.ts";
 import { updateSkillsIfNeeded } from "./research.ts";
+import { prepareUsNews } from "./usnews.ts";
 import { ensureMinds } from "./mind.ts";
 import { ensureSkillBooks, seedSkillBooks } from "./skills.ts";
 import type { CompanyState } from "./types.ts";
@@ -43,6 +44,7 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
       morningTasks: {},
       scheduleDone: {},
       chats: {},
+      dayNews: null,
     },
     now,
   );
@@ -71,6 +73,7 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
       morningTasks: {},
       scheduleDone: {},
       chats: {},
+      dayNews: null,
       standing: standingOf(
       {
         paused: false,
@@ -97,6 +100,7 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
         morningTasks: {},
         scheduleDone: {},
         chats: {},
+        dayNews: null,
         standing: {
           status: "working",
           summary: "",
@@ -126,6 +130,7 @@ export function hydrateState(state: CompanyState): CompanyState {
   state.scheduleDone = state.scheduleDone ?? {};
   state.chats = state.chats ?? {};
   state.morningTasks = state.morningTasks ?? {};
+  state.dayNews = state.dayNews ?? null;
   if (!state.standing) state.standing = standingOf(state, state.office?.day || "");
   return state;
 }
@@ -177,9 +182,10 @@ export class CompanyStore {
 
   async alarm(): Promise<void> {
     const state = await this.load();
-    tickCompany(state);
     const day = vnParts().day;
     if (vnParts().hour >= 7) await runDailyLearning(state, day);
+    if (vnParts().hour >= 18) await prepareUsNews(state, day, undefined, true);
+    tickCompany(state);
     for (const channel of state.channels) {
       const run = state.runs[runKey(channel.id, day)];
       if (!run || (run.step !== "posted" && run.step !== "blocked")) continue;

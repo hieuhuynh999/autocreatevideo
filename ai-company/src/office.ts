@@ -1,4 +1,5 @@
 import { runDay, runWeeklyAll } from "./engine.ts";
+import { usNewsReady } from "./usnews.ts";
 import { refillIfNewDay } from "./payroll.ts";
 import type { ChannelId, CompanyState, OfficeState, Shift } from "./types.ts";
 
@@ -66,7 +67,9 @@ export function tickCompany(state: CompanyState, now = new Date()): CompanyState
   state.scheduleDone = state.scheduleDone ?? {};
   for (const channelId of dueChannels(now)) {
     if (state.scheduleDone[channelId] === parts.day) continue;
+    if (channelId === "american-data-daily" && !usNewsReady(state, parts.day)) continue;
     runDay(state, channelId, parts.day);
+    if (channelId === "american-data-daily" && state.runs[`${channelId}:${parts.day}`]?.step !== "posted") continue;
     state.scheduleDone[channelId] = parts.day;
   }
   if (parts.hour >= 18 && state.weeklyDoneDay !== parts.day && vnParts(now).weekday.toLowerCase().includes("chủ nhật")) {

@@ -36,7 +36,21 @@ test("at 18:00 Vietnam AMERICAN DATA DAILY makes the US news video", () => {
   const evening = new Date("2026-12-28T11:00:00.000Z"); // 18:00 VN
   const state = freshState(false, evening);
   tickCompany(state, evening);
+  assert.equal(state.runs["american-data-daily:2026-12-28"], undefined);
+  state.dayNews = {
+    day: "2026-12-28",
+    ok: true,
+    title: "Congress votes on a chip bill",
+    source: "NPR",
+    url: "https://example.com/chip",
+    summary: "The Senate voted on the bill.",
+    publishedAt: "2026-12-28T15:00:00.000Z",
+    error: "",
+    at: "2026-12-28T16:00:00.000Z",
+  };
+  tickCompany(state, evening);
   assert.equal(state.runs["american-data-daily:2026-12-28"].step, "posted");
+  assert.equal(state.runs["american-data-daily:2026-12-28"].artifact?.title, "Congress votes on a chip bill");
   assert.equal(state.livePost, false);
 });
 

@@ -115,6 +115,7 @@ export function runDay(state: CompanyState, channelId: ChannelId, date = todayNy
     runOneStep(state, channelId, date);
     const run = state.runs[runKey(channelId, date)];
     if (!run || run.step === "posted" || run.step === "blocked") break;
+    if (channelId === "american-data-daily" && run.reports.create?.verdict === "fail") break;
     if (before && before.step === run.step && before.attempts === run.attempts && run.step !== "compare") break;
   }
   return state;

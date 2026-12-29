@@ -5,6 +5,7 @@ import type {
   Artifact,
   ChannelId,
   DayRun,
+  DayStory,
   WeeklyBrief,
 } from "./types.ts";
 
@@ -57,19 +58,38 @@ export function runCreate(
   run: DayRun,
   brief?: WeeklyBrief,
   skillHint = "",
-): { report: AgentReport; artifact: Artifact } {
+  story?: DayStory | null,
+): { report: AgentReport; artifact: Artifact | null } {
   const channel = channelById(channelId);
+  if (channelId === "american-data-daily" && (!story?.ok || story.day !== run.date || !story.title.trim())) {
+    return {
+      artifact: run.artifact,
+      report: report(
+        channelId,
+        "create",
+        "fail",
+        "Create chưa làm video. Cần lấy tin mới nhất hôm nay trước.",
+        [story?.error || "Chưa có nguồn mới nhất trong ngày", "Không dùng chủ đề cũ"],
+        run.artifact?.id ?? null,
+      ),
+    };
+  }
   const topic = TOPICS[channelId];
   const revision = (run.artifact?.revision ?? 0) + 1;
   const learned = skillHint ? ` Skill hôm nay: ${skillHint}.` : "";
+  const liveTitle = story?.title.trim() ?? "";
+  const liveSource = story ? `${story.source}: ${story.title}` : "";
+  const liveScript = story
+    ? `According to ${story.source}: ${story.title}.${story.summary ? ` ${story.summary}` : ""} The Short cites that outlet and adds no new figure.`
+    : topic.script;
   const artifact: Artifact = {
     id: `${channelId}-${run.date}-r${revision}`,
     channelId,
-    title: topic.title,
-    script: `${brief ? `${topic.script} Weekly direction: ${brief.nextDirection[0] ?? "keep the current lesson shape"}.` : topic.script}${learned}`,
-    source: skillHint || topic.source,
+    title: channelId === "american-data-daily" ? liveTitle.slice(0, 100) : topic.title,
+    script: `${brief ? `${liveScript} Weekly direction: ${brief.nextDirection[0] ?? "keep the current lesson shape"}.` : liveScript}${learned}`,
+    source: channelId === "american-data-daily" ? liveSource : skillHint || topic.source,
     durationSec: channelId === "be-vui-english" ? 32 : 41,
-    hook: topic.hook,
+    hook: channelId === "american-data-daily" ? `According to ${story?.source ?? "the outlet"}:` : topic.hook,
     createdAt: nowIso(),
     revision,
   };

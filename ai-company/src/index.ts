@@ -15,6 +15,7 @@ import { officeSnapshot, shiftOf, tickCompany, vnParts } from "./office.ts";
 import { remainingMonthUsd } from "./payroll.ts";
 import { runIndependent } from "./mind.ts";
 import { CompanyStore, freshState, hydrateState, runDailyLearning } from "./store.ts";
+import { prepareUsNews } from "./usnews.ts";
 import type { ChannelId, CompanyState } from "./types.ts";
 
 export { CompanyStore };
@@ -83,14 +84,16 @@ async function tickAndSave(env: Env): Promise<CompanyState> {
   const state = await readState(env);
   if (!state.channels) {
     const fresh = freshState(env.LIVE_POST === "1");
-    tickCompany(fresh);
     if (vnParts().hour >= 7) await runDailyLearning(fresh, vnParts().day);
+    if (vnParts().hour >= 18) await prepareUsNews(fresh, vnParts().day, undefined, true);
+    tickCompany(fresh);
     await mailFinished(env, fresh);
     await writeState(env, fresh);
     return fresh;
   }
-  tickCompany(state);
   if (vnParts().hour >= 7) await runDailyLearning(state, vnParts().day);
+  if (vnParts().hour >= 18) await prepareUsNews(state, vnParts().day, undefined, true);
+  tickCompany(state);
   await mailFinished(env, state);
   await writeState(env, state);
   return state;
@@ -129,6 +132,7 @@ export default {
         await writeState(env, state);
         return Response.json(present(state));
       }
+      if (channel.id === "american-data-daily") await prepareUsNews(state, vnParts().day, undefined, true);
       const next = runDay(state, channel.id as ChannelId, vnParts().day);
       await mailPostIfNeeded(env, next, channel.id as ChannelId);
       await writeState(env, next);
@@ -144,6 +148,9 @@ export default {
         state.events = [{ at: new Date().toISOString(), channelId: agent.channelId, step: "paused", message: closed }, ...state.events].slice(0, 80);
         await writeState(env, state);
         return Response.json(present(state));
+      }
+      if (agent.channelId === "american-data-daily" && agent.role === "create") {
+        await prepareUsNews(state, vnParts().day, undefined, true);
       }
       const next = runIndependent(state, agent.id, vnParts().day);
       if (agent.role === "post") await mailPostIfNeeded(env, next, agent.channelId);
@@ -183,7 +190,11 @@ export default {
       const body = (await request.json()) as { preview?: boolean };
       const state = await readState(env);
       state.previewOffice = Boolean(body.preview);
-      if (state.previewOffice) tickCompany(state);
+      if (state.previewOffice) {
+        if (vnParts().hour >= 7) await runDailyLearning(state, vnParts().day);
+        if (vnParts().hour >= 18) await prepareUsNews(state, vnParts().day, undefined, true);
+        tickCompany(state);
+      }
       await mailFinished(env, state);
       await writeState(env, state);
       return Response.json(present(state));
