@@ -83,13 +83,13 @@ async function tickAndSave(env: Env): Promise<CompanyState> {
   if (!state.channels) {
     const fresh = freshState(env.LIVE_POST === "1");
     tickCompany(fresh);
-    await runDailyLearning(fresh, vnParts().day);
+    if (fresh.office.shift === "open" || fresh.previewOffice) await runDailyLearning(fresh, vnParts().day);
     await mailFinished(env, fresh);
     await writeState(env, fresh);
     return fresh;
   }
   tickCompany(state);
-  await runDailyLearning(state, vnParts().day);
+  if (state.office.shift === "open" || state.previewOffice) await runDailyLearning(state, vnParts().day);
   await mailFinished(env, state);
   await writeState(env, state);
   return state;
@@ -131,8 +131,6 @@ export default {
         await writeState(env, state);
         return Response.json(present(state));
       }
-      state.soloHold = state.soloHold ?? {};
-      state.soloHold[channel.id] = false;
       const next = runDay(state, channel.id as ChannelId, vnParts().day);
       await mailPostIfNeeded(env, next, channel.id as ChannelId);
       await writeState(env, next);

@@ -2,12 +2,15 @@ import { CHANNELS, channelById } from "./catalog.ts";
 import { refillIfNewDay, TOKENS_PER_USD, walletOf } from "./payroll.ts";
 import {
   allSkillsUpdated,
+  applyAgentFinding,
   applyChannelResearch,
   ensureSkillBooks,
+  genreItems,
   RESEARCH_COST,
   restorePeaks,
+  roleQuery,
 } from "./skills.ts";
-import type { ChannelId, ChannelResearch, CompanyState, ResearchItem } from "./types.ts";
+import type { AgentRole, ChannelId, ChannelResearch, CompanyState, ResearchItem } from "./types.ts";
 
 export type FetchText = (url: string) => Promise<string>;
 
@@ -109,17 +112,15 @@ export async function fetchChannelResearch(
   };
 }
 
-function chargeResearch(state: CompanyState, channelId: ChannelId): void {
-  for (const role of ["create", "review", "compare", "post", "review-weekly"] as const) {
-    const wallet = walletOf(state, channelId, role);
-    if (!wallet) continue;
-    const room = Math.max(0, wallet.salaryTokens - wallet.usedTokens);
-    const tokens = Math.min(RESEARCH_COST, room);
-    if (!tokens) continue;
-    wallet.usedTokens += tokens;
-    wallet.usedUsd += tokens / TOKENS_PER_USD;
-    state.payroll.spentUsdMonth += tokens / TOKENS_PER_USD;
-  }
+function chargeAgentResearch(state: CompanyState, channelId: ChannelId, role: AgentRole): void {
+  const wallet = walletOf(state, channelId, role);
+  if (!wallet) return;
+  const room = Math.max(0, wallet.salaryTokens - wallet.usedTokens);
+  const tokens = Math.min(RESEARCH_COST, room);
+  if (!tokens) return;
+  wallet.usedTokens += tokens;
+  wallet.usedUsd += tokens / TOKENS_PER_USD;
+  state.payroll.spentUsdMonth += tokens / TOKENS_PER_USD;
 }
 
 export async function updateSkillsIfNeeded(
@@ -135,18 +136,65 @@ export async function updateSkillsIfNeeded(
   if (!force && state.skillDay === day && allSkillsUpdated(state, day)) return state;
   if (state.paused && !force) return state;
 
+  state.morningTasks = state.morningTasks ?? {};
   for (const channel of CHANNELS) {
-    const research = await fetchChannelResearch(channel.id, day, fetchText);
-    state.research[channel.id] = research;
-    applyChannelResearch(state, channel.id, research, day);
-    if (research.ok) chargeResearch(state, channel.id);
-    const message = research.ok
-      ? `Cập nhật skill từ mạng: ${research.items[0]?.title ?? research.query}`
-      : `Giữ skill hôm nay vì mạng lỗi: ${research.error}`;
-    state.events = [
-      { at: new Date().toISOString(), channelId: channel.id, step: "idle", message },
-      ...state.events,
-    ].slice(0, 80);
+    const feed = await readSource(fetchText, youtubeFeedUrl(channel.youtubeId));
+    const feedItems = feed.ok ? parseRssItems(feed.text, `YouTube · ${channel.name}`) : [];
+    let channelItems: ChannelResearch["items"] = [...feedItems];
+    let channelError = feed.ok ? "" : `YouTube: ${feed.error}`;
+    for (const agent of state.agents.filter((item) => item.channelId === channel.id)) {
+      const roleSearch = roleQuery(channel.id, agent.role);
+      let query = roleSearch;
+      let news = await readSource(fetchText, googleNewsUrl(query));
+      let items = [...(news.ok ? parseRssItems(news.text, `Google News · ${query}`) : []), ...feedItems];
+      const roleIndex = ["create", "review", "compare", "post", "review-weekly"].indexOf(agent.role);
+      const pickForRole = (pool: typeof items) => {
+        const matched = genreItems(channel.id, pool);
+        if (!matched.length) return null;
+        return matched[Math.max(0, roleIndex) % matched.length];
+      };
+      let picked = pickForRole(items);
+      const weakKids = channel.id === "be-vui-english" && picked && !/learn|english|abc|phonics|preschool|toddler|bé vui|be vui/i.test(picked.title);
+      if ((!picked || weakKids) && channel.researchQuery !== roleSearch) {
+        query = channel.researchQuery;
+        news = await readSource(fetchText, googleNewsUrl(query));
+        items = [...(news.ok ? parseRssItems(news.text, `Google News · ${query}`) : []), ...feedItems];
+        picked = pickForRole(items);
+      }
+      const error = picked ? "" : news.ok ? "Không có skill mới đúng việc được giao" : `Google News: ${news.error}`;
+      applyAgentFinding(state, agent.id, day, picked, error || channelError);
+      if (picked) chargeAgentResearch(state, channel.id, agent.role);
+      channelItems = [...channelItems, ...items];
+      state.morningTasks[agent.id] = {
+        agentId: agent.id,
+        day,
+        query,
+        status: picked ? "done" : "kept",
+        finding: picked?.title ?? "",
+        source: picked?.source ?? "",
+        at: new Date().toISOString(),
+      };
+      state.events = [
+        {
+          at: new Date().toISOString(),
+          channelId: channel.id,
+          step: "idle",
+          message: picked
+            ? `${agent.id} sáng nay tìm skill: ${picked.title}`
+            : `${agent.id} giữ skill cũ: ${error || channelError}`,
+        },
+        ...state.events,
+      ].slice(0, 80);
+    }
+    state.research[channel.id] = {
+      channelId: channel.id,
+      day,
+      ok: channelItems.length > 0,
+      query: channel.researchQuery,
+      items: channelItems.slice(0, 8),
+      error: channelItems.length ? "" : channelError || "Không có tin mới từ mạng",
+      at: new Date().toISOString(),
+    };
   }
   restorePeaks(state);
   if (allSkillsUpdated(state, day)) state.skillDay = day;

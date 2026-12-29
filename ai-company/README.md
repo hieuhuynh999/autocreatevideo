@@ -18,7 +18,9 @@ Mỗi robot có bộ skill riêng theo phòng và theo thể loại kênh: tin t
 
 Dashboard hiện mục tiêu kênh, số công khai khi đọc được, và trạng thái công ty: đang chạy, đủ điều kiện thưởng, hoặc nguy cơ giải thể. Mốc 30 ngày của AMERICAN DATA DAILY giữ nguyên: 40 subscriber, 32134 view Shorts, 3 Short trên 500 view, trung vị 120, hạn 21/01/2027. Bé Vui English và Hiếu IoT giữ mục tiêu video tốt hơn và doanh thu kênh. Dashboard không bịa số Studio.
 
-Mỗi robot dùng mẫu agent của khóa học: lập kế hoạch, gọi công cụ của phòng mình, nhớ quyết định, tự kiểm tra, và ghi trace. Nút Chạy riêng chỉ đánh thức đúng robot đó. Review thiếu hàng thì dừng, không gọi Create hộ. Post thiếu cổng thì từ chối, không upload.
+Mỗi robot dùng mẫu agent của khóa học: lập kế hoạch, gọi công cụ của phòng mình, nhớ quyết định, tự kiểm tra, và ghi trace. Output của robot này là input của robot kế tiếp. Create giao Review, Review đạt thì giao Compare, Compare đạt thì giao Post. Chưa đạt thì trả output về phòng trước. Review thiếu input thì dừng, không gọi Create hộ. Post thiếu cổng thì từ chối, không upload.
+
+Mỗi sáng, khi vào ca, từng robot có task tìm skill mới trên mạng cho đúng việc được giao: Create tìm hook và kịch bản, Review tìm cách soát nguồn, Compare tìm đối thủ cùng niche, Post tìm cách đóng gói, Review Weekly tìm hướng tăng trưởng. Skill chỉ tăng hoặc giữ.
 
 Bản này chạy chế độ xem thử. `LIVE_POST=0`. Không upload YouTube, không đổi lịch `us-daily`.
 

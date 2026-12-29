@@ -67,6 +67,9 @@ test("daily research raises every agent and does not drop on a weaker day", asyn
   const first = state.skills["be-vui-english.create"].level;
   assert.equal(first > 10, true);
   assert.equal(Object.values(state.skills).every((book) => book.lastUpdateDay === "2026-12-28"), true);
+  assert.equal(state.morningTasks["american-data-daily.create"].query.includes("hook script"), true);
+  assert.equal(state.morningTasks["hieu-iot.review"].query.includes("quality source check"), true);
+  assert.equal(state.morningTasks["be-vui-english.post"].status, "done");
   await updateSkillsIfNeeded(state, "2026-12-29", async () => {
     throw new Error("offline");
   }, true);
@@ -79,10 +82,12 @@ test("genre filter keeps kids English items and drops off-topic school policy", 
     { title: "What do Americans think about language learning in U.S. schools?", source: "Google News", url: "" },
     { title: "ABC Phonics Song | Learn Letter Sounds A–Z | Kids", source: "Google News", url: "" },
     { title: "Apple | Quả táo | Bé Vui English", source: "YouTube · Bé Vui English", url: "" },
+    { title: "Nepali Children’s Song Crosses 1 Billion Views on YouTube", source: "Google News", url: "" },
   ]);
   assert.equal(kept.some((item) => item.title.includes("Phonics")), true);
   assert.equal(kept.some((item) => item.title.includes("Bé Vui")), true);
   assert.equal(kept.some((item) => item.title.includes("Americans think")), false);
+  assert.equal(kept.some((item) => item.title.includes("Nepali")), false);
 });
 
 test("missed daily skill update puts the company at risk", () => {

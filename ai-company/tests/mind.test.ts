@@ -32,12 +32,23 @@ test("post alone refuses and does not upload", () => {
   assert.match(state.runs["american-data-daily:2026-12-29"].reports.post?.summary ?? "", /từ chối/);
 });
 
-test("office tick leaves a solo channel alone", () => {
+test("create output becomes review input", () => {
+  const created = runIndependent(freshState(false), "hieu-iot.create", "2026-12-29");
+  const handoff = created.inbox["hieu-iot.review"];
+  assert.equal(handoff.fromAgentId, "hieu-iot.create");
+  assert.equal(handoff.artifactId, created.runs["hieu-iot:2026-12-29"].artifact?.id);
+  const reviewed = runIndependent(created, "hieu-iot.review", "2026-12-29");
+  assert.equal(reviewed.runs["hieu-iot:2026-12-29"].reports.review?.verdict, "pass");
+  assert.equal(reviewed.inbox["hieu-iot.compare"].fromAgentId, "hieu-iot.review");
+  assert.equal(reviewed.inbox["hieu-iot.compare"].artifactId, handoff.artifactId);
+});
+
+test("office tick gives the next robot the previous output", () => {
   const start = runIndependent(freshState(false), "hieu-iot.create", "2026-12-29");
   const open = new Date("2026-12-29T04:00:00Z");
   tickCompany(start, open);
-  assert.equal(start.runs["hieu-iot:2026-12-29"].reports.review, undefined);
-  assert.equal(start.soloHold["hieu-iot"], true);
+  assert.equal(start.runs["hieu-iot:2026-12-29"].reports.review?.artifactId, start.inbox["hieu-iot.compare"]?.artifactId);
+  assert.equal(start.minds["hieu-iot.review"].trace.some((step) => step.detail.includes("Input từ hieu-iot.create")), true);
 });
 
 test("daily loop still finishes after agents gained their own mind", () => {

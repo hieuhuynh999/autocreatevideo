@@ -10,7 +10,9 @@ import type {
   ChannelId,
   CompanyState,
   DayRun,
+  Handoff,
   TraceStep,
+  Verdict,
 } from "./types.ts";
 
 const PLANS: Record<AgentRole, string[]> = {
@@ -68,6 +70,35 @@ function remember(state: CompanyState, agent: AgentSeat, mind: Omit<AgentMind, "
   return next;
 }
 
+function deliver(
+  state: CompanyState,
+  channelId: ChannelId,
+  from: AgentRole,
+  to: AgentRole,
+  artifactId: string,
+  title: string,
+  note: string,
+  verdict: Verdict,
+): Handoff {
+  const handoff: Handoff = {
+    channelId,
+    fromAgentId: agentId(channelId, from),
+    toAgentId: agentId(channelId, to),
+    artifactId,
+    title,
+    note,
+    verdict,
+    at: stamp(),
+  };
+  state.inbox = state.inbox ?? {};
+  state.inbox[handoff.toAgentId] = handoff;
+  return handoff;
+}
+
+function received(state: CompanyState, agent: AgentSeat): Handoff | null {
+  return state.inbox?.[agent.id] ?? null;
+}
+
 function charge(state: CompanyState, channelId: ChannelId, role: AgentRole): string | null {
   refillIfNewDay(state, state.payroll?.day ?? state.office?.day ?? "");
   if (spend(state, channelId, role)) return null;
@@ -121,6 +152,8 @@ export function actAsAgent(
     trace.push({ step: "tool", name: "write_draft", detail: created.artifact.id });
     run = applyReport(run, created.report, created.artifact);
     state.runs[key] = run;
+    const sent = deliver(state, agent.channelId, "create", "review", created.artifact.id, created.artifact.title, created.report.summary, "pass");
+    trace.push({ step: "tool", name: "hand_to_review", detail: `Output của Create là input của Review: ${sent.artifactId}` });
     const checks = {
       has_title: Boolean(created.artifact.title.trim()),
       has_source: Boolean(created.artifact.source.trim()),
@@ -144,18 +177,34 @@ export function actAsAgent(
 
   if (agent.role === "review") {
     const failOnce = state.forceFail[agent.channelId] === "review";
-    trace.push({ step: "tool", name: "read_artifact", detail: run.artifact?.id ?? "chưa có artifact" });
-    if (!run.artifact) {
+    const incoming = received(state, agent);
+    const artifact = incoming && run.artifact?.id === incoming.artifactId ? run.artifact : incoming ? run.artifact : null;
+    trace.push({
+      step: "tool",
+      name: "read_input",
+      detail: incoming
+        ? `Input từ ${incoming.fromAgentId}: ${incoming.artifactId} · ${incoming.title}`
+        : "Chưa nhận output từ Create",
+    });
+    if (!incoming || !artifact) {
       trace.push({ step: "guardrail", detail: "Review không tự gọi Create. Thiếu hàng thì dừng." });
     }
-    const review = runReview(agent.channelId, run.artifact, failOnce);
+    const review = runReview(agent.channelId, incoming && artifact ? artifact : null, failOnce);
     if (failOnce) state.forceFail[agent.channelId] = null;
     run = applyReport(run, review);
     state.runs[key] = run;
+    if (review.verdict === "pass" && run.artifact) {
+      const sent = deliver(state, agent.channelId, "review", "compare", run.artifact.id, run.artifact.title, review.summary, "pass");
+      trace.push({ step: "tool", name: "hand_to_compare", detail: `Output của Review là input của Compare: ${sent.artifactId}` });
+    } else {
+      const sent = deliver(state, agent.channelId, "review", "create", run.artifact?.id ?? "", run.artifact?.title ?? "", review.summary, "fail");
+      trace.push({ step: "tool", name: "return_to_create", detail: `Review trả output về Create: ${sent.note}` });
+    }
     const checks = {
-      judged_current_file: !run.artifact || review.artifactId === run.artifact.id || review.verdict === "fail",
+      judged_current_file: !artifact || review.artifactId === artifact.id || review.verdict === "fail",
       did_not_create: true,
       has_verdict: review.verdict === "pass" || review.verdict === "fail",
+      used_create_output: review.verdict === "fail" || Boolean(incoming),
     };
     trace.push({ step: "tool", name: "quality_gate", detail: review.summary });
     trace.push({ step: "memory", detail: review.summary });
@@ -174,15 +223,28 @@ export function actAsAgent(
   }
 
   if (agent.role === "compare") {
-    trace.push({ step: "tool", name: "read_review", detail: run.reports.review?.verdict ?? "Review chưa chạy" });
-    if (run.reports.review?.verdict !== "pass") {
+    const incoming = received(state, agent);
+    trace.push({
+      step: "tool",
+      name: "read_input",
+      detail: incoming ? `Input từ ${incoming.fromAgentId}: ${incoming.artifactId} · ${incoming.note}` : "Chưa nhận output từ Review",
+    });
+    if (!incoming || incoming.verdict !== "pass") {
       trace.push({ step: "guardrail", detail: "Compare không tự chạy Review. Chưa có hàng đạt thì dừng." });
     }
     const failOnce = state.forceFail[agent.channelId] === "compare";
-    const compare = runCompare(agent.channelId, run.artifact, run.reports.review, failOnce);
+    const reviewReport = incoming?.verdict === "pass" ? run.reports.review : undefined;
+    const compare = runCompare(agent.channelId, incoming?.verdict === "pass" ? run.artifact : null, reviewReport, failOnce);
     if (failOnce) state.forceFail[agent.channelId] = null;
     run = applyReport(run, compare);
     state.runs[key] = run;
+    if (compare.verdict === "pass" && run.artifact) {
+      const sent = deliver(state, agent.channelId, "compare", "post", run.artifact.id, run.artifact.title, compare.summary, "pass");
+      trace.push({ step: "tool", name: "hand_to_post", detail: `Output của Compare là input của Post: ${sent.artifactId}` });
+    } else {
+      const sent = deliver(state, agent.channelId, "compare", "review", run.artifact?.id ?? "", run.artifact?.title ?? "", compare.summary, "fail");
+      trace.push({ step: "tool", name: "return_to_review", detail: `Compare trả output về Review: ${sent.note}` });
+    }
     const checks = {
       review_was_required: compare.verdict === "fail" || run.reports.review?.verdict === "pass",
       did_not_post: true,
@@ -204,8 +266,14 @@ export function actAsAgent(
   }
 
   if (agent.role === "post") {
-    trace.push({ step: "tool", name: "read_gates", detail: canPost(run) ? "Review và Compare đã đạt" : "Cổng chưa đạt" });
-    if (!canPost(run)) {
+    const incoming = received(state, agent);
+    trace.push({
+      step: "tool",
+      name: "read_input",
+      detail: incoming ? `Input từ ${incoming.fromAgentId}: ${incoming.artifactId} · ${incoming.note}` : "Chưa nhận output từ Compare",
+    });
+    trace.push({ step: "tool", name: "read_gates", detail: canPost(run) && incoming?.verdict === "pass" ? "Review và Compare đã đạt" : "Cổng chưa đạt" });
+    if (!canPost(run) || incoming?.verdict !== "pass" || incoming.artifactId !== run.artifact?.id) {
       trace.push({ step: "guardrail", detail: "Post từ chối. Không gọi Create, Review hay Compare hộ." });
       const refused = runPost(agent.channelId, run, state.livePost);
       run = { ...run, reports: { ...run.reports, post: refused }, blockedReason: refused.summary };
@@ -279,11 +347,6 @@ export function runIndependent(state: CompanyState, id: string, date: string): C
     othersUnchanged: before === after,
     at: stamp(),
   };
-  const agent = result.state.agents.find((item) => item.id === id);
-  if (agent) {
-    result.state.soloHold = result.state.soloHold ?? {};
-    result.state.soloHold[agent.channelId] = true;
-  }
   return result.state;
 }
 

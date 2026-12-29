@@ -104,7 +104,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     <div class="top">
       <div>
         <h1>Văn phòng AI</h1>
-        <p class="muted">Mỗi phòng một robot ngồi laptop. Việc đi theo dây chuyền Create → Review → Compare → Post. Ca 8:00–17:00 giờ Việt Nam, làm đủ 30/30 ngày, kể cả thứ 7, chủ nhật và ngày lễ. Mỗi ngày 15 robot lên mạng cập nhật skill theo thể loại kênh. Skill chỉ tiến lên.</p>
+        <p class="muted">Mỗi phòng một robot ngồi laptop. Output của robot này là input của robot kế tiếp: Create giao Review, Review giao Compare, Compare giao Post. Chưa đạt thì trả output về phòng trước. Ca 8:00–17:00 giờ Việt Nam. Mỗi sáng mỗi robot tự tìm skill mới cho đúng việc được giao. Skill chỉ tiến lên.</p>
       </div>
       <div class="clockbox">
         <div class="muted" id="weekday">Hôm nay</div>
@@ -164,7 +164,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     </section>
     <section class="card" style="margin-top:12px">
       <h2>Agent chạy riêng</h2>
-      <div id="mindBox" class="muted">Bấm Chạy riêng trên một robot. Agent đó tự lập kế hoạch, gọi công cụ, nhớ việc, và tự kiểm tra. Các robot khác không chạy theo.</div>
+      <div id="mindBox" class="muted">Output của robot vừa chạy được giao làm input cho robot kế tiếp. Robot sau chỉ làm khi đã nhận hàng.</div>
     </section>
     <section class="card" style="margin-top:12px">
       <h2>Review Weekly</h2>
@@ -265,11 +265,15 @@ export const DASHBOARD_HTML = `<!doctype html>
         const pct = w.salaryTokens ? Math.min(100, Math.round(w.usedTokens / w.salaryTokens * 100)) : 0;
         const report = agent.role === "review-weekly" ? (data.weekly[agent.channelId] && data.weekly[agent.channelId].summary) : (run.reports[agent.role] && run.reports[agent.role].summary);
         const book = (data.skills && data.skills[agent.id]) || { level:10, lastFinding:"", lastUpdateDay:"", lastError:"" };
+        const inbox = (data.inbox && data.inbox[agent.id]) || null;
+        const morning = (data.morningTasks && data.morningTasks[agent.id]) || null;
         const card = '<article class="desk '+duty+'"><div class="muted">'+agent.room+'</div>'+robotSvg(agent.role, duty)
           + '<div class="name">'+agent.name+'</div><div class="duty '+(duty==="working"?"acc":duty==="blocked"?"bad":"muted")+'">'+dutyText(duty)+'</div>'
           + '<div class="muted">'+(report || agent.mission)+'</div>'
+          + '<div class="muted">'+(inbox ? "Input từ "+inbox.fromAgentId+": "+(inbox.title || inbox.artifactId || inbox.note) : (agent.role==="create" ? "Input: skill sáng nay và hướng tuần" : "Chưa nhận output từ phòng trước"))+'</div>'
+          + '<div class="muted">'+(Object.values(data.inbox || {}).filter(item => item.fromAgentId === agent.id).map(item => "Output đã giao cho "+item.toAgentId+": "+(item.title || item.note)).join(" · ") || "")+'</div>'
           + '<div class="skill">Skill '+book.level+(book.lastUpdateDay ? " · học "+book.lastUpdateDay : " · chưa học hôm nay")+'</div>'
-          + '<div class="muted">'+(book.lastFinding || book.lastError || "Chờ cập nhật từ mạng")+'</div>'
+          + '<div class="muted">'+(morning ? "Sáng nay tìm: "+morning.query+(morning.finding ? " · "+morning.finding : " · giữ skill cũ") : (book.lastFinding || book.lastError || "Chờ task tìm skill buổi sáng"))+'</div>'
           + '<div class="bar"><span style="width:'+pct+'%"></span></div>'
           + '<div class="muted">'+w.usedTokens.toLocaleString("vi-VN")+' / '+w.salaryTokens.toLocaleString("vi-VN")+' token</div>'
           + '<p><button data-agent="'+agent.id+'">Chạy riêng</button></p></article>';

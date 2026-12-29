@@ -39,6 +39,8 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
       minds: {},
       lastIndependent: null,
       soloHold: {},
+      inbox: {},
+      morningTasks: {},
     },
     now,
   );
@@ -63,6 +65,8 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
       minds: {},
       lastIndependent: null,
       soloHold: {},
+      inbox: {},
+      morningTasks: {},
       standing: standingOf(
       {
         paused: false,
@@ -85,6 +89,8 @@ export function freshState(livePost = false, now = new Date()): CompanyState {
         minds: {},
         lastIndependent: null,
         soloHold: {},
+        inbox: {},
+        morningTasks: {},
         standing: {
           status: "working",
           summary: "",
@@ -110,6 +116,8 @@ export function hydrateState(state: CompanyState): CompanyState {
   ensureMinds(state);
   state.lastIndependent = state.lastIndependent ?? null;
   state.soloHold = state.soloHold ?? {};
+  state.inbox = state.inbox ?? {};
+  state.morningTasks = state.morningTasks ?? {};
   if (!state.standing) state.standing = standingOf(state, state.office?.day || "");
   return state;
 }
@@ -163,7 +171,7 @@ export class CompanyStore {
     const state = await this.load();
     tickCompany(state);
     const day = vnParts().day;
-    await runDailyLearning(state, day);
+    if (state.office.shift === "open" || state.previewOffice) await runDailyLearning(state, day);
     for (const channel of state.channels) {
       const run = state.runs[runKey(channel.id, day)];
       if (!run || (run.step !== "posted" && run.step !== "blocked")) continue;

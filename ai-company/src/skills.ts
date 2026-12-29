@@ -141,11 +141,11 @@ export function genreItems(channelId: ChannelId, items: ResearchItem[]): Researc
   });
   const pool = matched.length ? matched : items;
   if (channelId !== "be-vui-english") return pool;
-  const english = pool.filter((item) => {
+  return pool.filter((item) => {
     const title = item.title.toLowerCase();
-    return !/\b(hindi|urdu)\b/.test(title);
+    if (/\b(hindi|urdu|nepali)\b/.test(title)) return false;
+    return /english|abc|phonics|nursery|bé vui|be vui|kids|toddler|preschool|song/.test(title);
   });
-  return english.length >= 3 ? english : pool;
 }
 
 function pickFinding(items: ResearchItem[], role: AgentRole, channelId: ChannelId): ResearchItem | null {
@@ -219,6 +219,50 @@ export function restorePeaks(state: CompanyState): void {
 export function allSkillsUpdated(state: CompanyState, day: string): boolean {
   ensureSkillBooks(state);
   return Object.values(state.skills).every((book) => book.lastUpdateDay === day && !book.lastError);
+}
+
+export function roleQuery(channelId: ChannelId, role: AgentRole): string {
+  const genre = channelById(channelId)?.researchQuery ?? channelId;
+  if (role === "create") return `${genre} hook script`;
+  if (role === "review") return `${genre} quality source check`;
+  if (role === "compare") return `${genre} YouTube shorts`;
+  if (role === "post") return `${genre} YouTube title`;
+  return `${genre} channel growth`;
+}
+
+export function applyAgentFinding(
+  state: CompanyState,
+  agentIdValue: string,
+  day: string,
+  finding: ResearchItem | null,
+  error: string,
+): void {
+  ensureSkillBooks(state);
+  const book = state.skills[agentIdValue];
+  if (!book) return;
+  if (!finding) {
+    book.lastError = error || "Chưa lấy được nguồn mạng hôm nay. Giữ nguyên skill, không đi lùi.";
+    return;
+  }
+  const already = book.lastFinding === finding.title && book.lastUpdateDay === day;
+  const gain = already ? 0 : 1;
+  const channel = channelById(book.channelId);
+  book.skills = book.skills.map((skill, index) =>
+    raiseSkill(
+      skill,
+      index === 0 ? gain : Math.max(0, gain - (index > 1 ? 1 : 0)),
+      `${channel?.genre ?? ""}: ${finding.title}`,
+      finding.source,
+      day,
+    ),
+  );
+  const nextLevel = bookLevel(book.skills);
+  book.level = Math.max(book.level, book.peak, nextLevel);
+  book.peak = Math.max(book.peak, book.level);
+  book.lastUpdateDay = day;
+  book.lastSource = finding.source;
+  book.lastFinding = finding.title;
+  book.lastError = "";
 }
 
 export function skillHint(state: CompanyState, channelId: ChannelId, role: AgentRole): string {

@@ -211,6 +211,27 @@ export interface AgentMind {
   at: string;
 }
 
+export interface Handoff {
+  channelId: ChannelId;
+  fromAgentId: string;
+  toAgentId: string;
+  artifactId: string;
+  title: string;
+  note: string;
+  verdict: Verdict;
+  at: string;
+}
+
+export interface MorningTask {
+  agentId: string;
+  day: string;
+  query: string;
+  status: "done" | "kept";
+  finding: string;
+  source: string;
+  at: string;
+}
+
 export interface CompanyState {
   paused: boolean;
   livePost: boolean;
@@ -233,6 +254,8 @@ export interface CompanyState {
   minds: Record<string, AgentMind>;
   lastIndependent: { agentId: string; othersUnchanged: boolean; at: string } | null;
   soloHold: Partial<Record<ChannelId, boolean>>;
+  inbox: Record<string, Handoff>;
+  morningTasks: Record<string, MorningTask>;
 }
 
 export interface RunOptions {
