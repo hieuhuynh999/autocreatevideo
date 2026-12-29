@@ -7,6 +7,8 @@
     "ESP32 kết nối Wi-Fi ở chế độ STA",
     "ESP32 lấy tên mạng và RSSI sau khi quét",
     "ESP32 quét mạng Wi-Fi xung quanh",
-    "ESP32 đọc nút nhấn bằng INPUT_PULLUP"
+    "ESP32 đọc cảm biến analog bằng ADC",
+    "ESP32 đọc nút nhấn bằng INPUT_PULLUP",
+    "ESP32 đổi số analogRead sang millivolt"
   ]
 }
