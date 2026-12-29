@@ -19,6 +19,14 @@ test("latest same-day story wins and yesterday is dropped", () => {
   assert.equal(items.some((item) => item.title.includes("Yesterday")), true);
 });
 
+test("news titles decode apostrophes from the feed", () => {
+  const items = parseNewsItems(
+    `<rss><channel><item><title>Putin admits an &apos;unintentional&apos; incident</title><link>https://example.com/a</link><pubDate>Tue, 29 Dec 2026 12:00:00 GMT</pubDate><description>The outlet said it was unintentional.</description></item></channel></rss>`,
+    "NPR",
+  );
+  assert.equal(items[0].title, "Putin admits an 'unintentional' incident");
+});
+
 test("Create waits until today's latest source is in", () => {
   const run = emptyRun("american-data-daily", "2026-12-29");
   const blocked = runCreate("american-data-daily", run);
