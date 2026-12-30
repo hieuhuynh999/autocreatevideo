@@ -47,6 +47,8 @@ Theo góp ý của chủ kênh, từ bài kế tiếp:
 
 ### Nâng video dài lên khoảng 9 phút từ 31/12/2026
 
+- Chủ kênh đã duyệt ngày 30/12/2026 và yêu cầu đăng đều mỗi ngày.
+
 - Lý do: video từ 8 phút được bật quảng cáo giữa video sau khi kênh vào YPP. Từ 01/02/2027 kênh mới cần 8.000 giờ xem. 12 video gần nhất của kênh đối thủ E-smart có trung vị khoảng 10,8 phút.
 - Khoảng cho phép: 8 phút 30 đến 10 phút. Phần thêm là nguyên lý, ví dụ code, lỗi thường gặp và cách triển khai đồ án.
 - Số chấm mỗi Chủ nhật: thời lượng xem trung bình, tỷ lệ đã xem trung bình và tổng giờ xem của video dài. Nếu người xem rời đi sớm hàng loạt thì sửa phần nội dung đó trước, rồi mới đề xuất đổi thời lượng với chủ kênh.

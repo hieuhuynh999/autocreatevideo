@@ -21,7 +21,7 @@ Ngày 30/12/2026 chủ kênh duyệt cách dựng video trên nhánh `cursor/vid
 
 ## Thời lượng video dài
 
-Ngày 30/12/2026 chủ kênh giao chọn thời lượng hợp lý để tiến tới doanh thu. Video dài phải nằm trong khoảng 8 phút 30 đến 10 phút, nhắm khoảng 9 phút (khoảng 1850 đến 1950 từ).
+Ngày 30/12/2026 chủ kênh đã duyệt thời lượng này trên nhánh `cursor/video-dai-9-phut-31e7` để tiến tới doanh thu. Video dài phải nằm trong khoảng 8 phút 30 đến 10 phút, nhắm khoảng 9 phút (khoảng 1850 đến 1950 từ).
 
 - Mốc này vượt ngưỡng 8 phút để bật quảng cáo giữa video khi kênh được kiếm tiền, và tăng số phút xem trên mỗi lượt xem.
 - Kéo dài bằng nội dung thật: nguyên lý bên trong, chuẩn bị và nối dây, thêm 4 đến 6 ví dụ code có mô phỏng riêng, lỗi thường gặp, tình huống thực tế và hướng dẫn triển khai 2 đến 3 đồ án. Không lặp ý, không chèn khoảng lặng, không giảm tốc độ đọc.
