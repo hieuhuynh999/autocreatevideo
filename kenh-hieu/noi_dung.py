@@ -1,4 +1,4 @@
-"""Kho bài ESP32/Arduino/IoT tiếng Việt cho kênh Hiếu IoT.
+"""Kho bài vi điều khiển và IoT tiếng Việt cho kênh Hiếu IoT.
 
 Mỗi bài dài đi qua bốn phần: làm được gì, code thế nào, ứng dụng thực tế và
 gợi ý đồ án. Mỗi nhịp lời khai báo cảnh riêng (xem canh.py).
@@ -8,6 +8,7 @@ gọn thành một nhịp của Short, dùng lại đúng cảnh đó.
 
 Dữ kiện kỹ thuật lấy từ trang nguồn ghi trong bài. Không bịa số đo.
 Bài đã đăng nằm trong da-dang.json để lịch ngày sau không đăng lại.
+Thứ tự đăng theo lộ trình xoay vòng nền tảng trong lo-trinh.json.
 """
 
 from __future__ import annotations
@@ -15,6 +16,9 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
+
+import bai_nen_tang
+import lo_trinh
 
 PUBLISHED = Path(__file__).resolve().parent / "da-dang.json"
 
@@ -69,14 +73,17 @@ def outro(*items):
     return {"kind": "outro", "items": list(items)}
 
 
-def lesson(id, label, sources, cite, long_title, short_title, summary, tags, pack, icon, beats):
-    links = "\n".join(f"Espressif, {name}:\n{url}" for name, url in sources)
+def lesson(id, label, sources, cite, long_title, short_title, summary, tags, pack, icon, beats,
+           vendor="Espressif", board=("ESP32", "esp"), video_tags=()):
+    links = "\n".join(f"{name if name.startswith('Zephyr, ') else vendor + ', ' + name}:\n{url}" for name, url in sources)
     note = "Hình trong video là mô phỏng minh họa. Các đồ án là gợi ý để bạn tự triển khai."
     return {
         "id": id,
         "source_label": label,
         "sources": tuple(url for _, url in sources),
-        "must_cite": ("Espressif", cite),
+        "must_cite": (vendor, cite),
+        "board": board,
+        "video_tags": list(video_tags),
         "long_title": long_title,
         "short_title": short_title,
         "long_beats": beats,
@@ -578,7 +585,8 @@ GIOI_THIEU["long_description"] += (
     + "\n".join(GIOI_THIEU["long_beats"][6]["scene"]["code"]).replace("<WiFi.h>", '"WiFi.h"')
 )
 
-LESSONS = [GIOI_THIEU, SOFTAP, INTERRUPT, I2C, TOUCH]
+LESSONS = [GIOI_THIEU, SOFTAP, INTERRUPT, I2C, TOUCH,
+           *bai_nen_tang.build(beat, it, scene, st, code, demo, outro, lesson)]
 PACKAGING = {item["id"]: item["pack"] for item in LESSONS}
 
 
@@ -635,6 +643,9 @@ def mark_published(titles: list[str]) -> None:
     current = published_titles()
     current.update(titles)
     PUBLISHED.write_text(json.dumps({"titles": sorted(current)}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for item in LESSONS:
+        if item["long_title"] in titles:
+            lo_trinh.record(item["id"])
 
 
 def next_lesson(lesson_id: str = "") -> dict:
@@ -644,10 +655,18 @@ def next_lesson(lesson_id: str = "") -> dict:
                 return item
         raise RuntimeError(f"Không có bài {lesson_id}.")
     done = published_titles()
-    for item in LESSONS:
+    bad = lo_trinh.problems()
+    if bad:
+        raise RuntimeError("Lộ trình chưa hợp lệ: " + "; ".join(bad))
+    ready = {item["id"]: item for item in LESSONS}
+    for row in lo_trinh.upcoming():
+        item = ready.get(row["id"])
+        if item is None:
+            # Không nhảy cóc sang bài khác để giữ đúng thứ tự xoay vòng.
+            raise RuntimeError(f"Cần soạn bài kế tiếp trong lộ trình: {row['id']} ({row['ten']}).")
         if item["long_title"] not in done and item["short_title"] not in done:
             return item
-    raise RuntimeError("Hết bài chưa đăng trong kho.")
+    raise RuntimeError("Hết bài chưa đăng trong lộ trình.")
 
 
 def lesson_by_id(lesson_id: str) -> dict:

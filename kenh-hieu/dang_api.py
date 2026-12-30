@@ -35,7 +35,7 @@ LESSON_TAGS = {
 
 def video_tags(item: dict) -> list[str]:
     tags: list[str] = []
-    for tag in LESSON_TAGS.get(item.get("lesson") or "", []):
+    for tag in item.get("tags") or LESSON_TAGS.get(item.get("lesson") or "", []):
         if tag not in tags:
             tags.append(tag)
     for part in (item.get("description") or "").split():

@@ -457,6 +457,21 @@ def _draw_icon(d, name, c):
         C(130, 200, 75)
         L((205, 200), (350, 200), (350, 260))
         L((290, 200), (290, 250))
+    elif name == "camera":
+        R((140, 80, 260, 140), 14, c, None, 0)
+        R((50, 120, 350, 330), 34)
+        C(200, 225, 65, dk, wh, 20)
+    elif name == "server":
+        for y in (70, 165, 260):
+            R((70, y, 330, y + 75), 16)
+            C(120, y + 37, 13, wh, None, 0)
+            L((180, y + 37), (290, y + 37), w=16)
+    elif name == "game":
+        R((40, 120, 360, 290), 80)
+        L((120, 170), (120, 240), w=22, f=wh)
+        L((85, 205), (155, 205), w=22, f=wh)
+        C(260, 185, 16, wh, None, 0)
+        C(295, 225, 16, wh, None, 0)
     elif name == "book":
         R((60, 80, 200, 320), 16)
         R((200, 80, 340, 320), 16)
@@ -482,9 +497,99 @@ def icon_sprite(name: str, size: int, color: tuple):
     return _icon_big(name, color).resize((size, size), Image.LANCZOS)
 
 
+# Kiểu bo mạch của bài đang dựng: (tên trên chip, kiểu hình).
+BOARD = ("ESP32", "esp")
+_PCB = {"stm": (28, 70, 150), "uno": (0, 122, 134), "pico": (24, 110, 64), "pi": (30, 120, 70), "nrf": (40, 52, 92)}
+
+
+def use_board(label: str = "ESP32", style: str = "esp") -> None:
+    global BOARD
+    BOARD = (label, style)
+
+
+def _other_board(label: str, style: str):
+    """Bo mạch minh họa cho các nền tảng khác, cùng khung 200x340."""
+    k = 3
+    im = Image.new("RGBA", (200 * k, 340 * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def S(*v):
+        return [x * k for x in v]
+
+    gold, metal, black = (214, 170, 80), (196, 204, 214), (18, 20, 28)
+    d.rounded_rectangle(S(14, 4, 186, 326), 12 * k, fill=_PCB[style], outline=(150, 170, 200), width=2 * k)
+    if style == "pi":
+        d.rectangle(S(22, 40, 46, 290), fill=black)
+        for i in range(20):
+            for x in (29, 39):
+                d.ellipse(S(x - 3, 46 + i * 12, x + 3, 52 + i * 12), fill=gold)
+        for x in (26, 104):
+            d.rectangle(S(x, 4, x + 70, 34), fill=metal, outline=(235, 240, 246), width=k)
+        d.rectangle(S(168, 90, 196, 140), fill=metal)
+        d.rectangle(S(168, 160, 196, 210), fill=metal)
+        d.rectangle(S(62, 200, 110, 232), fill=black)
+        chip = (60, 96, 160, 186)
+    else:
+        for i in range(16 if style != "uno" else 12):
+            y = 36 + i * (18 if style != "uno" else 20)
+            for x in (26, 174):
+                if style == "uno":
+                    d.rectangle(S(x - 7, y - 10, x + 7, y + 10), fill=black)
+                    d.rectangle(S(x - 3, y - 3, x + 3, y + 3), fill=(70, 76, 90))
+                else:
+                    d.ellipse(S(x - 5, y - 5, x + 5, y + 5), fill=gold)
+                    d.ellipse(S(x - 2, y - 2, x + 2, y + 2), fill=(30, 30, 30))
+        if style == "uno":
+            d.rectangle(S(80, 300, 120, 336), fill=metal, outline=(235, 240, 246), width=2 * k)
+            d.rectangle(S(140, 290, 176, 334), fill=black)
+            for i in range(9):
+                d.rectangle(S(66, 70 + i * 14, 134, 76 + i * 14), fill=metal)
+            chip = (74, 60, 126, 200)
+        else:
+            if style == "stm":
+                for i in range(4):
+                    d.rectangle(S(70 + i * 16, 14, 80 + i * 16, 30), fill=gold)
+            if style == "nrf":
+                d.line(S(60, 40, 60, 20, 80, 20, 80, 40, 100, 40, 100, 20, 120, 20, 120, 40, 140, 40), fill=gold, width=3 * k)
+            if style == "pico":
+                d.rounded_rectangle(S(56, 240, 80, 264), 3 * k, fill=(235, 235, 235))
+                d.rectangle(S(80, 200, 120, 232), fill=black)
+            chip = (56, 80, 144, 168)
+            for i in range(7):
+                o = 64 + i * 11
+                d.rectangle(S(o, 72, o + 5, 176), fill=metal)
+                d.rectangle(S(48, o + 24, 152, o + 29), fill=metal)
+    x0, y0, x1, y1 = chip
+    light = style == "pi"
+    d.rounded_rectangle(S(*chip), 5 * k, fill=metal if light else black, outline=(90, 100, 120), width=2 * k)
+    size = 20
+    room = (y1 - y0 if style == "uno" else x1 - x0) - 12
+    while font("bold", size * k).getlength(label) > room * k:
+        size -= 1
+    ink = (40, 50, 66) if light else (225, 230, 240)
+    if style == "uno":
+        tag = Image.new("RGBA", (140 * k, 40 * k), (0, 0, 0, 0))
+        ImageDraw.Draw(tag).text((70 * k, 20 * k), label, font=font("bold", size * k), fill=ink, anchor="mm")
+        tag = tag.rotate(90, expand=True)
+        im.paste(tag, (80 * k, 60 * k), tag)
+    else:
+        d.text(S((x0 + x1) / 2, (y0 + y1) / 2), label, font=font("bold", size * k), fill=ink, anchor="mm")
+    if style != "uno":
+        d.rounded_rectangle(S(80, 300, 120, 336), 4 * k, fill=(180, 188, 200), outline=(230, 234, 240), width=2 * k)
+        d.rectangle(S(88, 326, 112, 334), fill=(40, 44, 54))
+    return im
+
+
 @lru_cache(maxsize=64)
-def board_sprite(height: int, label: str = "ESP32", dim: bool = False):
-    """Board phát triển ESP32 vẽ dọc, ăng ten ở trên, cổng USB ở dưới."""
+def board_sprite(height: int, label: str = "ESP32", dim: bool = False, style: str = "esp"):
+    """Board phát triển vẽ dọc. Kiểu mặc định là ESP32, ăng ten ở trên, cổng USB ở dưới."""
+    if style in _PCB:
+        im = _other_board(label, style)
+        if dim:
+            alpha = im.getchannel("A")
+            im = Image.blend(im.convert("RGB"), Image.new("RGB", im.size, BG), 0.55).convert("RGBA")
+            im.putalpha(alpha)
+        return im.resize((int(height * 200 / 340), height), Image.LANCZOS)
     k = 3
     im = Image.new("RGBA", (200 * k, 340 * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -529,9 +634,9 @@ def board_sprite(height: int, label: str = "ESP32", dim: bool = False):
     return im.resize((int(height * 200 / 340), height), Image.LANCZOS)
 
 
-def board(c: Canvas, x, y, h, t=0.0, led=None, dim=False, label="ESP32"):
+def board(c: Canvas, x, y, h, t=0.0, led=None, dim=False, label=None):
     h = int(h)
-    sprite = board_sprite(h, label, dim)
+    sprite = board_sprite(h, label or BOARD[0], dim, BOARD[1])
     left, top = int(x - sprite.width / 2), int(y - h / 2)
     c.im.paste(sprite, (left, top), sprite)
     k = h / 340
@@ -673,7 +778,7 @@ def scene_hub(c: Canvas, b, sc, t, dur, words):
             c.flow((cx, cy), p, t + i * 0.3, color_of(item, i), 2, 0.7, 5)
         else:
             c.dashed((cx, cy), p, LINE, 3, 10, t * 20)
-    board(c, cx, cy, bh, t, label=sc.get("chip", "ESP32"))
+    board(c, cx, cy, bh, t, label=sc.get("chip"))
     for i, (item, (sx, sy)) in enumerate(zip(items, slots)):
         col = color_of(item, i)
         shown, hot = i <= cur, i == cur
@@ -880,7 +985,7 @@ def scene_outro(c: Canvas, b, sc, t, dur, words):
 
 # ---------------------------------------------------------------- code
 
-_KW = {"void", "int", "bool", "if", "else", "while", "for", "return", "const", "char", "true", "false", "volatile", "uint8_t", "uint32_t"}
+_KW = {"from", "import", "def", "True", "False", "in", "struct", "static", "void", "int", "bool", "if", "else", "while", "for", "return", "const", "char", "true", "false", "volatile", "uint8_t", "uint32_t"}
 _TOKEN = re.compile(r'(//.*|"[^"]*"|#\w+|\b0x[0-9a-fA-F]+\b|\b\d+\b|\b(?:' + "|".join(sorted(_KW)) + r')\b|\b[A-Za-z_]\w*(?=\s*\()|\b[A-Z][A-Z0-9_]{2,}\b)')
 
 
@@ -1025,14 +1130,15 @@ def demo_led(c, b, mode, lt, dur, t, u, st):
     x0, y0, x1, y1, W, H = _geom(b)
     bx, lx, cy = x0 + W * 0.24, x0 + W * 0.74, y0 + H * 0.5
     if mode == "blink":
-        on = 1.0 if (lt % 1.0) < 0.5 else 0.0
+        half = st.get("half", 0.5)
+        on = 1.0 if (lt % (2 * half)) < half else 0.0
         state = "HIGH" if on else "LOW"
     elif mode == "on":
         on, state = 1.0, "HIGH"
     elif mode == "off":
         on, state = 0.0, "LOW"
     elif mode == "setup":
-        on, state = 0.0, "OUTPUT"
+        on, state = 0.0, st.get("state", "OUTPUT")
     elif mode == "dim":
         on = 0.15 + 0.7 * (0.5 - 0.5 * math.cos(lt * 2.2))
         state = f"value = {int(on * 255)}"
@@ -1063,6 +1169,8 @@ def demo_button(c, b, mode, lt, dur, t, u, st):
         down = lt > 0.3
     elif mode == "loop":
         down = (lt % 2.4) > 1.0
+    elif mode == "motion":
+        down = (lt % 3.0) > 1.0
     else:
         raise KeyError(mode)
     rh = 80 * u
@@ -1078,11 +1186,18 @@ def demo_button(c, b, mode, lt, dur, t, u, st):
     else:
         c.line(((px, cy), (lx, cy)), LINE, 5)
     board(c, bx, y0 + area / 2, bh, t, led=1.0 if down else 0.0)
-    push(c, px, cy, r, down)
+    if mode == "motion":
+        c.circle(px, cy, r * 1.3, PANEL2, TEAL if down else LINE, 3)
+        c.icon("eye", px, cy, r * 1.8, TEAL if down else MUTED)
+        names = ("Có người", "Yên tĩnh")
+    else:
+        push(c, px, cy, r, down)
+        names = ("Nhấn", "Thả")
     led(c, lx, cy - r * 0.5, r, 1.0 if down else 0.0)
-    c.text((px, cy + r * 1.3 + 18 * u), "Nhấn" if down else "Thả", 22 * u, WHITE)
+    c.text((px, cy + r * 1.3 + 18 * u), names[0] if down else names[1], 22 * u, WHITE, width=W * 0.26)
     w = W * 0.47
-    _readout(c, x0 + w / 2, y1 - rh / 2, w, rh, "digitalRead", "LOW" if down else "HIGH", TEAL if down else BLUE, u)
+    values = st.get("values", ("LOW", "HIGH"))
+    _readout(c, x0 + w / 2, y1 - rh / 2, w, rh, st.get("fn", "digitalRead"), values[0] if down else values[1], TEAL if down else BLUE, u)
     _readout(c, x1 - w / 2, y1 - rh / 2, w, rh, "Đèn LED", "SÁNG" if down else "TẮT", AMBER if down else MUTED, u)
 
 
@@ -1093,13 +1208,14 @@ def demo_adc(c, b, mode, lt, dur, t, u, st):
         return 0.5 + 0.38 * math.sin(k * 2 * math.pi)
 
     head = (lt * 0.25) % 1.0
-    _trace(c, (x0, y0, x1, y0 + H * 0.48), f, head, TEAL, "Điện áp từ cảm biến (minh họa)", u)
+    _trace(c, (x0, y0, x1, y0 + H * 0.48), f, head, TEAL, st.get("trace", "Điện áp từ cảm biến (minh họa)"), u)
     cy, h = y0 + H * 0.76, min(100 * u, H * 0.4)
-    c.icon("thermo", x0 + W * 0.09, cy, min(H * 0.4, W * 0.18), ORANGE)
+    c.icon(st.get("src", "thermo"), x0 + W * 0.09, cy, min(H * 0.4, W * 0.18), ORANGE)
     c.flow((x0 + W * 0.18, cy), (x0 + W * 0.34, cy), t, TEAL, 2, 1.2)
     c.flow((x0 + W * 0.58, cy), (x0 + W * 0.7, cy), t, AMBER, 1, 1.5)
-    _readout(c, x0 + W * 0.46, cy, W * 0.25, h, "ADC", "12 bit", BLUE, u)
-    _readout(c, x0 + W * 0.845, cy, W * 0.31, h, "analogRead", str(int(f(head) * 4095)), AMBER, u)
+    _readout(c, x0 + W * 0.46, cy, W * 0.25, h, "ADC", st.get("bits", "12 bit"), BLUE, u)
+    value = st.get("value") or str(int(f(head) * st.get("top", 4095)))
+    _readout(c, x0 + W * 0.845, cy, W * 0.31, h, st.get("fn", "analogRead"), value, AMBER, u)
 
 
 def demo_sleep(c, b, mode, lt, dur, t, u, st):
@@ -1112,7 +1228,7 @@ def demo_sleep(c, b, mode, lt, dur, t, u, st):
     board(c, bx, cy, min(H * 0.68, W * 0.6), t, dim=not awake)
     if awake:
         c.waves(rx, cy - 10 * u, 40 * u, 90 * u, t, TEAL, 200, 340)
-        c.icon("wifi", rx, cy - 20 * u, 110 * u, TEAL)
+        c.icon(st.get("wake", "wifi"), rx, cy - 20 * u, 110 * u, TEAL)
         c.text((rx, cy + 62 * u), "Thức dậy làm việc", 26 * u, TEAL, width=W * 0.55)
     else:
         c.icon("moon", rx, cy - 20 * u, 110 * u, PURPLE)
@@ -1150,13 +1266,13 @@ def demo_link(c, b, mode, lt, dur, t, u, st):
     c.circle(dx, cy, size * 0.6, mix(PANEL, col, 0.2), col, 3)
     c.icon(st["icon"], dx, cy, size * 0.75, col)
     c.text((dx, y1 - 18 * u), st.get("label", ""), 24 * u, WHITE, width=W * 0.4)
-    c.text((bx, y1 - 18 * u), "ESP32", 24 * u, WHITE)
+    c.text((bx, y1 - 18 * u), st.get("name", BOARD[0]), 24 * u, WHITE, width=W * 0.4)
 
 
 def demo_serial(c, b, mode, lt, dur, t, u, st):
     x0, y0, x1, y1, W, H = _geom(b)
     c.box(b, 14, (8, 12, 22), LINE)
-    c.text((x0 + 18, y0 + 26 * u), "Serial Monitor", 20 * u, TEAL, "monob", "lm")
+    c.text((x0 + 18, y0 + 26 * u), st.get("head", "Serial Monitor"), 20 * u, TEAL, "monob", "lm")
     c.line(((x0, y0 + 50 * u), (x1, y0 + 50 * u)), LINE, 2)
     lines = st["out"]
     size = int(min(26 * u, (W - 40) / (max(len(s) for s in lines) * 0.6 + 1), (H - 80 * u) / ((len(lines) + 1) * 1.7)))
@@ -1506,7 +1622,62 @@ def demo_touch(c, b, mode, lt, dur, t, u, st):
         c.text((box[2] - 14 * u, box[1] + 18 * u), "Ngưỡng", 17 * u, RED, "semi", "rm")
 
 
-DEMOS = {"led": demo_led, "button": demo_button, "adc": demo_adc, "sleep": demo_sleep, "link": demo_link,
+def demo_motor(c, b, mode, lt, dur, t, u, st):
+    """Xung điều rộng lái động cơ: xung rộng hơn thì quay nhanh hơn."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    duty = 0.25 + 0.6 * (0.5 - 0.5 * math.cos(lt * 1.6))
+    angle = (0.55 * lt - 0.3 / 1.6 * math.sin(lt * 1.6)) * 14
+    cy = y0 + H * 0.37
+    bb = board(c, x0 + W * 0.22, cy, min(H * 0.7, W * 0.55), t)
+    r, mx = min(H * 0.3, W * 0.2), x0 + W * 0.74
+    c.flow((bb[2] + 8, cy), (mx - r - 8, cy), t, ORANGE, 3, 1.2, 5)
+    c.circle(mx, cy, r, PANEL2, ORANGE, 5)
+    for i in range(3):
+        a = angle + i * 2 * math.pi / 3
+        c.line(((mx, cy), (mx + r * 0.8 * math.cos(a), cy + r * 0.8 * math.sin(a))), ORANGE, max(6, r / 6))
+    c.circle(mx, cy, r * 0.2, WHITE)
+    _trace(c, (x0, y0 + H * 0.78, x1, y1), lambda k: 1.0 if ((k * 6 + lt) % 1) < duty else 0.0, 1, TEAL, None, u * 0.6)
+
+
+def demo_tasks(c, b, mode, lt, dur, t, u, st):
+    """Nhiều khối phần cứng cùng chạy song song."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    rows = st["rows"]
+    step = H / len(rows)
+    for i, (name, note) in enumerate(rows):
+        col = PALETTE[i % len(PALETTE)]
+        y = y0 + step * i + 6
+        box = (x0, y, x1, y + step - 12)
+        h = box[3] - box[1]
+        c.box(box, 16, DARK, col, 2)
+        c.text((x0 + 20, y + h * 0.36), name, min(26 * u, h * 0.26), col, anchor="lm", width=W * 0.42)
+        c.text((x0 + 20, y + h * 0.70), note, min(20 * u, h * 0.2), MUTED, "semi", "lm", W * 0.42)
+        lane = (x0 + W * 0.48, y + h / 2), (x1 - 24, y + h / 2)
+        c.flow(*lane, t + i * 0.37, col, 3, 0.5 + 0.25 * i, 5)
+
+
+def demo_beacon(c, b, mode, lt, dur, t, u, st):
+    """Thiết bị phát quảng bá, điện thoại ở gần thu được."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    bx, px, cy = x0 + W * 0.22, x0 + W * 0.76, y0 + H / 2
+    live = mode != "idle"
+    if live:
+        c.waves(bx, cy, 50 * u, W * 0.4, t, BLUE, -50, 50, 4, 5)
+    board(c, bx, cy, min(H * 0.7, W * 0.5), t)
+    ph = min(H * 0.95, W * 0.75)
+    scr = phone(c, px, cy, ph)
+    sw, sh = scr[2] - scr[0], scr[3] - scr[1]
+    fs = clamp(ph / 13, 14, 30)
+    c.icon("bt", px, scr[1] + sh * 0.18, sw * 0.5, BLUE)
+    if live and lt > 0.6:
+        row = (scr[0], scr[1] + sh * 0.42, scr[2], scr[1] + sh * 0.78)
+        c.box(row, 10, mix(DARK, BLUE, 0.3), BLUE)
+        c.text(_mid(row), st.get("msg", "Đã thấy thiết bị"), fs * 0.9, WHITE, width=sw - 12, rows=3)
+    else:
+        c.text((px, scr[1] + sh * 0.6), "Đang quét" if live else "Chưa phát", fs * 0.9, MUTED, width=sw)
+
+
+DEMOS = {"motor": demo_motor, "tasks": demo_tasks, "beacon": demo_beacon, "led": demo_led, "button": demo_button, "adc": demo_adc, "sleep": demo_sleep, "link": demo_link,
          "serial": demo_serial, "ap": demo_ap, "irq": demo_irq, "i2c": demo_i2c, "touch": demo_touch}
 SCENES = {"hub": scene_hub, "cards": scene_cards, "flow": scene_flow, "steps": scene_steps,
           "compare": scene_compare, "outro": scene_outro, "code": scene_code, "demo": scene_demo}

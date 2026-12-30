@@ -52,7 +52,7 @@ def build() -> str:
         "",
         doi_thu.render(report),
         "",
-        "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt.",
+        "Hướng đang chạy: video vi điều khiển và IoT bằng tiếng Việt, mỗi ngày một chủ đề mới và xoay vòng nền tảng theo lo-trinh.json.",
         "Mỗi video có hình mô phỏng board và thao tác. Lời đọc mô tả đúng cảnh đang hiện. Chữ chạy nằm ngoài vùng hình.",
         "Nhãn công thức chỉ nói về chữ trên tiêu đề, không nói vì sao video có lượt xem.",
         "Mỗi video mở bằng hook đã chấm, tiêu đề đi cùng chữ thumbnail, và video dài có chương khi đủ điều kiện.",
