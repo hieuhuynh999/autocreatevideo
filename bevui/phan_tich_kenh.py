@@ -17,6 +17,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chu_de
 import giao_an
 import kenh
 import thu
@@ -71,6 +72,7 @@ TOPIC_NAMES = {
     "co-the": "Cơ thể", "do-an": "Đồ ăn", "thien-nhien": "Thiên nhiên", "hanh-dong": "Hành động",
     "cam-xuc": "Cảm xúc", "do-dung": "Đồ dùng", "xe-co": "Xe cộ",
 }
+TOPIC_NAMES.update(chu_de.TOPIC_NAMES)
 PLAN = OUT / "huong-tuan.json"
 HISTORY = OUT / "lich-su-tuan"
 
@@ -187,6 +189,9 @@ def _studio() -> tuple[list[dict], dict]:
 
 def _lesson_of(title: str) -> dict | None:
     word = title.split("|", 1)[0].strip()
+    episode = chu_de.by_key(word)
+    if episode:
+        return episode
     for row in giao_an.LESSONS:
         if row[2] == word:
             return giao_an._lesson(row)
@@ -271,6 +276,13 @@ def next_week_plan(report: dict, now: datetime) -> dict:
         day = monday + timedelta(days=offset)
         upcoming.append({"day": day.isoformat(), "words": [lesson["word"] for lesson in giao_an.lessons_on(day)]})
     actions = []
+    fresh = [row["views"] for row in report["rows"] if row.get("topic") in chu_de.TOPIC_NAMES]
+    older = [row["views"] for row in report["rows"] if row.get("topic") and row["topic"] not in chu_de.TOPIC_NAMES]
+    if fresh and older:
+        actions.append(f"So định dạng: Short song ngữ theo chủ đề trung bình {sum(fresh) / len(fresh):.1f} view ({len(fresh)} video), Short một từ kiểu cũ {sum(older) / len(older):.1f} view ({len(older)} video).")
+    left = giao_an.episodes_left(today + timedelta(days=1))
+    if left < 14:
+        actions.append(f"Viết thêm chủ đề mới trong bevui/chu_de.py: chỉ còn {left} tập chưa dùng.")
     topics = [item for item in report["topics"] if item["count"] >= 2] or report["topics"]
     if topics:
         best = topics[0]
@@ -362,7 +374,7 @@ def render(report: dict, extra: str = "") -> str:
     lines += [
         "",
         "Lịch phát triển, giờ Việt Nam:",
-        "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một từ. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
+        "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một chủ đề song ngữ Anh - Việt khoảng 50 giây. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
         "- Mỗi ngày 08:00: kiểm lại video đã công khai và mail kết quả.",
         "- Mỗi ngày 22:00: đo lại view và subscriber, ghi nhận xét.",
         "- Chủ nhật 07:00: thêm video dài ôn từ trong tuần, để lấy giờ xem. Đăng ngay nếu kiểm định đạt.",

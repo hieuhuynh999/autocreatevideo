@@ -9,6 +9,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import chu_de
+
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 START = date(2026, 12, 22)
 # Ngày không đăng được. Bài của ngày đó dời sang ngày kế tiếp, các ngày sau lùi theo.
@@ -216,7 +218,27 @@ def day_index(when: date) -> int:
     return max(0, (when - START).days - skipped)
 
 
+# Từ ngày này mỗi Short là một chủ đề song ngữ Anh - Việt, dài khoảng 50 giây.
+NEW_START = date(2026, 12, 31)
+
+
+def is_new(when: date) -> bool:
+    return when >= NEW_START
+
+
+def episode_index(when: date) -> int:
+    skipped = sum(1 for day in deferred_days() if NEW_START <= day < when)
+    return max(0, (when - NEW_START).days - skipped) * 2
+
+
+def episodes_left(when: date) -> int:
+    return max(0, len(chu_de.EPISODES) - episode_index(max(when, NEW_START)))
+
+
 def lessons_on(when: date) -> list[dict]:
+    if is_new(when):
+        index = episode_index(when)
+        return [dict(chu_de.EPISODES[(index + k) % len(chu_de.EPISODES)]) for k in (0, 1)]
     index = day_index(when) * 2
     return [_lesson(LESSONS[index % len(LESSONS)]), _lesson(LESSONS[(index + 1) % len(LESSONS)])]
 
@@ -229,6 +251,8 @@ def week_lessons(when: date) -> list[dict]:
     for offset in range(7):
         day = monday + timedelta(days=offset)
         if day in skipped:
+            continue
+        if is_new(when) and not is_new(day):
             continue
         for lesson in lessons_on(day):
             if lesson["slug"] not in seen:

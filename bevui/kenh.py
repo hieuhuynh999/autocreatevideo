@@ -18,9 +18,9 @@ KNOWN = (
 
 # Việc còn lại sau khi đã ẩn video lỗi và video watermark.
 CLEANUP = (
-    "Giữ công khai các Short chữ chuyển động. Không lấy view từ video đã chuyển riêng tư.",
+    "Short mới dài khoảng 50 giây, mỗi video một chủ đề khám phá hoặc đố vui. Mỗi câu tiếng Anh có câu tiếng Việt đọc ngay sau.",
     "Dựng lúc 07:00 giờ Việt Nam và đăng ngay khi kiểm định đạt. Ngày không đăng được thì dời bài sang ngày kế tiếp.",
-    "Tiêu đề mở đầu bằng từ tiếng Anh, rồi nghĩa tiếng Việt, rồi câu tìm như Quả cam tiếng Anh.",
+    "Tiêu đề mở đầu bằng tên chủ đề tiếng Anh, rồi tên tiếng Việt gợi tò mò và câu tìm tiếng Anh cho bé.",
     "Giữ playlist Chào hỏi, Trái cây, Con vật. Tạo sẵn playlist chủ đề còn thiếu trước ngày từ đó được đăng.",
     "Short mới đăng phải được gắn vào playlist đúng chủ đề.",
 )
