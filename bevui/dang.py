@@ -410,6 +410,8 @@ def package_video(page, link: str, item: dict) -> None:
     if not video_id:
         raise RuntimeError("Thiếu mã video để gắn thẻ.")
     tags = [word for word in (item.get("tags") or [item.get("word") or "", "tiếng Anh cho bé"]) if word]
+    # Studio không nhận thẻ chỉ có một ký tự, nên bài chữ cái dùng dạng "Letter A".
+    tags = [f"Letter {word}" if len(word) == 1 else word for word in tags]
     _open_video_edit(page, video_id)
     _add_missing_tags(page, tags)
     page.get_by_text("Ngôn ngữ video", exact=True).first.click()
