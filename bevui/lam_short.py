@@ -96,8 +96,16 @@ def build(day: str) -> Path:
     folder = OUT / day
     folder.mkdir(parents=True, exist_ok=True)
     metas = []
-    for index, lesson in enumerate(giao_an.lessons_on(when), start=1):
-        metas.append(build_one(folder, lesson, f"short-{index}"))
+    if giao_an.is_new(when):
+        import song_ngu
+
+        if giao_an.episodes_left(when) < 2:
+            raise RuntimeError("Hết chủ đề mới. Cần viết thêm tập trong bevui/chu_de.py.")
+
+        metas = song_ngu.build_shorts(folder, giao_an.lessons_on(when))
+    else:
+        for index, lesson in enumerate(giao_an.lessons_on(when), start=1):
+            metas.append(build_one(folder, lesson, f"short-{index}"))
     (folder / "lich.json").write_text(json.dumps(metas, ensure_ascii=False, indent=2), encoding="utf-8")
     lines = []
     for meta in metas:

@@ -44,7 +44,56 @@ def _motion_score(video: Path) -> float:
     return sum(scores) / len(scores)
 
 
+def _scene_score(video: Path, duration: float) -> float:
+    """Mức đổi cảnh giữa các khung rải đều trong video song ngữ."""
+    from PIL import Image, ImageChops, ImageStat
+
+    shots = []
+    for i in range(8):
+        dest = video.with_name(f".{video.stem}-{i}.rival.png")
+        subprocess.run([dung.ffmpeg(), "-y", "-ss", f"{duration * (i + 0.5) / 8:.2f}", "-i", str(video),
+                        "-frames:v", "1", "-vf", "scale=270:480", str(dest)], capture_output=True)
+        if dest.exists():
+            shots.append(Image.open(dest).convert("RGB").crop((15, 80, 255, 270)))
+            dest.unlink(missing_ok=True)
+    if len(shots) < 8:
+        return 0.0
+    return sum(sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3 for a, b in zip(shots, shots[1:])) / 7
+
+
+def _compare_new(folder: Path) -> tuple[bool, str]:
+    errors = []
+    lines = [
+        "So với đối thủ cùng ngách trước khi đăng:",
+        "- Super Simple Songs: một chủ đề, nhân vật chuyển động, Short khoảng 19–79 giây.",
+        "- English Singsing: chữ và hình đi cùng từ, có trò chơi nhắc lại.",
+        "- Magic English For Kids: tiêu đề nêu rõ điều bé sẽ học.",
+        "Bản của mình: một chủ đề, bốn từ, câu Anh rồi câu Việt, đổi cảnh liên tục, 40–75 giây.",
+    ]
+    for name in ("short-1", "short-2"):
+        video, meta_path = folder / f"{name}.mp4", folder / f"{name}.json"
+        if not video.exists() or not meta_path.exists():
+            errors.append(f"Thiếu {name}")
+            continue
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        duration = kiem_dinh.probe(video)["duration"] or 0
+        if not kiem_dinh.NEW_SHORT[0] <= duration <= kiem_dinh.NEW_SHORT[1]:
+            errors.append(f"{name}: {duration:.1f}s ngoài khoảng 40–75 giây")
+        if meta.get("voice") != "en-vi" or (meta.get("scenes") or 0) < 6:
+            errors.append(f"{name}: thiếu lời song ngữ hoặc quá ít cảnh")
+        score = _scene_score(video, duration)
+        if score < MIN_MOTION:
+            errors.append(f"{name}: mức đổi cảnh {score:.1f} còn yếu")
+        lines.append(f"{name}: {duration:.1f}s, chủ đề {meta.get('word')}, mức đổi cảnh {score:.1f}")
+    report = "\n".join(lines)
+    if errors:
+        return False, "CHƯA ĐẠT SO ĐỐI THỦ\n" + "\n".join(f"- {item}" for item in errors) + "\n" + report
+    return True, "ĐẠT SO ĐỐI THỦ\n" + report
+
+
 def compare(folder: Path) -> tuple[bool, str]:
+    if kiem_dinh._new_day(folder):
+        return _compare_new(folder)
     errors = []
     lines = [
         "So với đối thủ cùng ngách trước khi đăng:",

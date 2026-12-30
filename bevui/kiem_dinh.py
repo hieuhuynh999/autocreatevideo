@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chu_de
 import dung
 import giao_an
 import ve
@@ -83,7 +84,95 @@ def _frame_gap(video: Path, source: Path) -> float | None:
         shot.unlink(missing_ok=True)
 
 
+NEW_SHORT = (40.0, 75.0)
+
+
+def _new_day(folder: Path) -> bool:
+    try:
+        return giao_an.is_new(datetime.strptime(folder.name, "%Y-%m-%d").date())
+    except ValueError:
+        return False
+
+
+def _bilingual_errors(name: str, meta: dict) -> list[str]:
+    """Mỗi câu tiếng Anh phải có một câu tiếng Việt đọc ngay sau."""
+    beats = meta.get("beats") or []
+    if meta.get("format") != "song-ngu" or meta.get("voice") != "en-vi":
+        return [f"{name}: chưa phải bản song ngữ Anh - Việt"]
+    if len(beats) < 20 or len(beats) % 2:
+        return [f"{name}: số câu song ngữ chưa đủ hoặc bị lẻ ({len(beats)})"]
+    errors = []
+    for en, vi in zip(beats[::2], beats[1::2]):
+        if en.get("lang") != "en" or vi.get("lang") != "vi" or not en.get("speech") or not vi.get("speech"):
+            errors.append(f"{name}: câu tiếng Anh thiếu câu tiếng Việt ngay sau")
+            break
+        if any(ord(ch) > 127 for ch in en["speech"]):
+            errors.append(f"{name}: câu tiếng Anh lẫn chữ khác: {en['speech']}")
+            break
+    return errors
+
+
+def _common_errors(name: str, video: Path, meta: dict, size, span) -> list[str]:
+    errors = _bilingual_errors(name, meta)
+    info = probe(video)
+    if info["size"] != size:
+        errors.append(f"{name}: khung hình {info['size']} khác {size[0]}x{size[1]}")
+    if not info["duration"] or not span[0] <= info["duration"] <= span[1]:
+        errors.append(f"{name}: độ dài {info['duration']} ngoài {span[0]:.0f}–{span[1]:.0f} giây")
+    if not info["fps"] or info["fps"] < 29:
+        errors.append(f"{name}: dưới 29 fps")
+    if not info["audio"]:
+        errors.append(f"{name}: không có tiếng")
+    level = loudness(video)
+    if level is None or not LUFS[0] <= level <= LUFS[1]:
+        errors.append(f"{name}: độ to {level} ngoài -20 đến -9 LUFS")
+    title = meta.get("title") or ""
+    if not title or len(title) > 100:
+        errors.append(f"{name}: tiêu đề trống hoặc quá 100 ký tự")
+    if "dành cho trẻ em" not in (meta.get("description") or "").lower():
+        errors.append(f"{name}: mô tả thiếu câu dành cho trẻ em")
+    if any(mark in f"{title} {meta.get('description', '')}".lower() for mark in WATERMARKS):
+        errors.append(f"{name}: tiêu đề hoặc mô tả còn tên công cụ làm video")
+    if not _frames_move(video):
+        errors.append(f"{name}: các khung hình gần như đứng yên")
+    return errors
+
+
+def _new_short_errors(folder: Path, name: str) -> list[str]:
+    video, meta_path = folder / f"{name}.mp4", folder / f"{name}.json"
+    if not video.exists() or not meta_path.exists():
+        return [f"Thiếu {name}.mp4 hoặc {name}.json"]
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    errors = _common_errors(name, video, meta, (1080, 1920), NEW_SHORT)
+    episode = chu_de.by_key(meta.get("word") or "")
+    if not episode:
+        return errors + [f"{name}: chủ đề không có trong bevui/chu_de.py"]
+    expected = [line for scene in chu_de.script(episode) for pair in scene["pairs"] for line in pair]
+    if [beat.get("speech") for beat in meta.get("beats") or []] != expected:
+        errors.append(f"{name}: lời đọc không khớp kịch bản hiện tại")
+    source = folder / name / "first.png"
+    gap = _frame_gap(video, source) if source.exists() else None
+    if gap is None or gap > 8:
+        errors.append(f"{name}: hình trong video không khớp khung hình đã dựng")
+    return errors
+
+
+def _new_long_errors(folder: Path) -> list[str]:
+    video, meta_path = folder / "dai-tuan.mp4", folder / "dai-tuan.json"
+    if not video.exists():
+        return []
+    if not meta_path.exists():
+        return ["Thiếu dai-tuan.json"]
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    errors = _common_errors("dai-tuan", video, meta, (1280, 720), (180.0, 900.0))
+    if not (folder / "thumbnail-dai.png").exists():
+        errors.append("dai-tuan: thiếu ảnh thu nhỏ")
+    return errors
+
+
 def _short_errors(folder: Path, name: str) -> list[str]:
+    if _new_day(folder):
+        return _new_short_errors(folder, name)
     errors = []
     video = folder / f"{name}.mp4"
     meta_path = folder / f"{name}.json"
@@ -366,6 +455,8 @@ def _letters_cover_picture(lesson: dict) -> bool:
 
 
 def _long_errors(folder: Path) -> list[str]:
+    if _new_day(folder):
+        return _new_long_errors(folder)
     video = folder / "dai-tuan.mp4"
     if not video.exists():
         return []

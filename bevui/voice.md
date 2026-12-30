@@ -2,16 +2,17 @@
 
 ## Người xem
 
-Bé 1–6 tuổi xem cùng ba mẹ ở Việt Nam. Bé nghe tiếng Anh. Ba mẹ đọc nghĩa tiếng Việt trên hình.
+Bé 1–6 tuổi xem cùng ba mẹ ở Việt Nam.
 
 ## Cách nói
 
-Câu ngắn, chậm, nhắc lại. Mỗi Short một từ. Không chào kênh dài, không kêu gọi đăng ký.
+Song ngữ: đọc một câu tiếng Anh, rồi đọc ngay câu tiếng Việt dịch câu đó. Ví dụ "Hello!" rồi "Xin chào!".
+Câu ngắn, vui, rõ. Mỗi Short là một chủ đề khám phá hoặc đố vui dài khoảng 50 giây. Mở đầu bằng một câu gây tò mò. Không chào kênh dài, không kêu gọi đăng ký.
 
 ## Không nói
 
-Không đọc tiếng Việt bằng giọng. Không dùng từ quảng cáo. Không hứa số liệu.
+Không dùng từ quảng cáo. Không hứa số liệu. Không kể chuyện đáng sợ.
 
 ## Hình
 
-Thỏ thầy diễn từ ở từng nhịp: nhìn, ăn, giữ, nhảy, vẫy, cổ vũ. Chữ tiếng Anh to. Nghĩa tiếng Việt nằm dưới.
+Mỗi chủ đề có phông nền riêng. Hình 3D bật ra, đung đưa, có hiệu ứng và âm thanh. Thỏ thầy đứng cạnh và mấp máy miệng theo lời. Chữ tiếng Anh ở trên, chữ tiếng Việt hiện bên dưới khi được đọc.

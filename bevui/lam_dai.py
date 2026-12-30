@@ -96,6 +96,19 @@ def build(day: str) -> Path:
     work = folder / "dai"
     work.mkdir(parents=True, exist_ok=True)
     lessons = giao_an.week_lessons(when)
+    if giao_an.is_new(when):
+        import song_ngu
+
+        meta = song_ngu.build_long(folder, lessons)
+        lines = []
+        for name in ("short-1", "short-2"):
+            if (folder / f"{name}.json").exists():
+                short = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+                lines += [short["file"], short["title"], short["description"], ""]
+        lines += [meta["file"], meta["title"], meta["description"], ""]
+        (folder / "youtube.txt").write_text("\n".join(lines), encoding="utf-8")
+        print(f"Đã dựng video dài {folder / meta['file']}")
+        return folder
     stamp = work / "pace.txt"
     pace_key = PACE + "\n" + "\n".join(f"{lesson['word']}|{lesson['sentence']}" for lesson in lessons)
     if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != pace_key:

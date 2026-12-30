@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import chu_de
 import giao_an
 import kenh
 import kiem_dinh
@@ -208,6 +209,8 @@ PLAYLIST_FOR = {
     "Boat": "Xe cộ | Bé Vui English",
     "Truck": "Xe cộ | Bé Vui English",
 }
+
+PLAYLIST_FOR.update({ep["word"]: chu_de.playlist_for(ep) for ep in chu_de.EPISODES})
 
 
 def limited(page) -> bool:
@@ -592,7 +595,7 @@ def _pack_key(day: str) -> str:
 
     when = datetime.strptime(day, "%Y-%m-%d").date()
     digest = hashlib.sha256()
-    for name in ("ve.py", "dung.py", "giao_an.py", "lam_short.py", "lam_dai.py"):
+    for name in ("ve.py", "dung.py", "giao_an.py", "lam_short.py", "lam_dai.py", "chu_de.py", "canh.py", "song_ngu.py"):
         digest.update((ROOT / "bevui" / name).read_bytes())
     lessons = giao_an.lessons_on(when)
     if when.weekday() == 6:
@@ -723,7 +726,7 @@ def _finish_long(page, folder: Path, link: str, lines: list[str]) -> bool:
     done = True
     steps = (
         ("đã gắn thẻ, tiếng Anh và danh mục Giáo dục", lambda: package_video(page, link, {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English", "học tiếng Anh cho bé", "ôn tiếng Anh cho bé"]})),
-        ("đã gắn ảnh thu nhỏ Ôn cả tuần", lambda: set_thumbnail(page, link, folder / "thumbnail-dai.png")),
+        ("đã gắn ảnh thu nhỏ", lambda: set_thumbnail(page, link, folder / "thumbnail-dai.png")),
         ("đã vào playlist " + LONG_PLAYLIST, lambda: add_to_playlist(page, link, "dai-tuan", LONG_PLAYLIST)),
     )
     for label, step in steps:
