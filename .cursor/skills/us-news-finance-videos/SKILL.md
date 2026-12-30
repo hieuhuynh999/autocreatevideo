@@ -1,8 +1,8 @@
 ---
 name: us-news-finance-videos
 description: >-
-  Builds and checks the daily U.S. news Short (one story) and the Wednesday
-  and Sunday long briefing, with retention hooks and rival comparison. Use when
+  Builds and checks the daily U.S. news Short (one story) and the Sunday
+  weekly recap longer than 9 minutes, with retention hooks and rival comparison. Use when
   the user asks for a U.S. news Short, layout or safe-zone checks, rival
   Short analysis, weekly channel review, or updates to this daily pipeline.
 ---
@@ -20,7 +20,7 @@ Since 2026-12-21 the pack is built for watch time and a single niche:
 | Slot | File | Job |
 |---|---|---|
 | Daily news | `short-tin.mp4` + `short-tin-2.mp4` | Two separate U.S. stories, ranked and hooked |
-| Wed + Sun long | `dai-tuan.mp4` | 1280×720 briefing, several sourced stories, for watch hours |
+| Sunday recap | `dai-tuan.mp4` | 1280×720 weekly recap, longer than 9 minutes, sourced stories from that week |
 
 Daily IRS/calendar money Shorts are stopped. After local `ĐẠT`, Studio publishes **Public immediately** (no schedule). Keep old videos: their public views still count toward YPP. Hide only near-zero duplicate reuploads (`us-daily/an_trung.py`).
 
@@ -32,7 +32,7 @@ Automation (Vietnam time):
 - Publish only from 6:00 AM New York: `chay_cloud.py lich` builds, checks, publishes. Skip if it is earlier or today's slot is already done.
 - From 8:00 AM New York until 5:00 PM New York: measure the channel, reply to unreplied comments, update playlist `Top U.S. stories`. Cloud logs must show the measure, comment, and playlist results.
 - Sunday from 9:00 AM New York: weekly review and email.
-- Mark the publish slot done only after two public Shorts that New York day, plus the long video on Wednesday and Sunday.
+- Mark the publish slot done only after two public Shorts that New York day, plus the weekly recap on Sunday. The recap must be longer than 9 minutes.
 - Do not publish at noon New York just because a delayed job finally started.
 - When `YOUTUBE_REFRESH_TOKEN` is present, publish/comments/playlist use YouTube Data API (`dang_api.py`).
 - Home PC scheduled tasks stay disabled so the local machine does not open jobs or pop windows. A manual local run may still claim a slot in `ca-lam.json` on branch `trang-thai`; cloud then skips that slot.
@@ -78,4 +78,4 @@ Read [sources.md](sources.md) before adding a tool. Defaults:
 python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD
 ```
 
-`ĐẠT` means both daily news Shorts are present (plus the Wednesday or Sunday long video) and every blocking check passed. Fix named errors and run again.
+`ĐẠT` means both daily news Shorts are present (plus the Sunday weekly recap, longer than 9 minutes) and every blocking check passed. Fix named errors and run again.

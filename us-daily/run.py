@@ -73,6 +73,25 @@ class Story:
     image: str
     order: int
     feed: int
+    day: str = ""
+
+
+def _feed_day(stamp: str) -> str:
+    """Ngày đăng của bài RSS, theo lịch New York. Không đọc được thì để trống."""
+    if not stamp:
+        return ""
+    try:
+        from email.utils import parsedate_to_datetime
+
+        parsed = parsedate_to_datetime(stamp)
+    except (TypeError, ValueError, IndexError):
+        try:
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            return ""
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=NY)
+    return parsed.astimezone(NY).strftime("%Y-%m-%d")
 
 
 def _text(node: ET.Element | None) -> str:
@@ -148,8 +167,9 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
         summary = _text(item.find("description")) or _text(item.find("{http://www.w3.org/2005/Atom}summary"))
         author = _text(item.find("{http://purl.org/dc/elements/1.1/}creator")) or _text(item.find("author"))
         image = _image_url(item)
+        stamp = _text(item.find("pubDate")) or _text(item.find("{http://www.w3.org/2005/Atom}updated")) or _text(item.find("{http://www.w3.org/2005/Atom}published"))
         if title and link and image:
-            stories.append(Story(outlet, title, link, summary[:900], author, image, index, feed))
+            stories.append(Story(outlet, title, link, summary[:900], author, image, index, feed, _feed_day(stamp)))
     return stories
 
 
@@ -938,7 +958,13 @@ def _channel_card(dest: Path) -> Path:
     return dest
 
 
-def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
+def _build_news_video(
+    folder: Path,
+    when: datetime,
+    used: list[dict],
+    intro: str | None = None,
+    close: str | None = None,
+) -> Path:
     ffmpeg = _ffmpeg()
     work = folder / "anh"
     scenes = ROOT / "us-daily" / "static" / "scenes"
@@ -950,9 +976,9 @@ def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
     intro_card["outlet"] = "U.S. briefing"
     end_card = dict(used[0])
     end_card["outlet"] = "U.S. briefing"
-    cards = [("intro", _intro_line(when, used), intro_card, 0)]
+    cards = [("intro", intro or _intro_line(when, used), intro_card, 0)]
     cards += [(f"{index:02d}", item["spoken"], item, index + 1) for index, item in enumerate(used)]
-    cards.append(("end", _close_line(), end_card, 0))
+    cards.append(("end", close or _close_line(), end_card, 0))
 
     async def voices() -> dict[str, list[tuple[float, float, str]]]:
         timed: dict[str, list[tuple[float, float, str]]] = {}
@@ -966,20 +992,21 @@ def _build_news_video(folder: Path, when: datetime, used: list[dict]) -> Path:
         captions = work / f"{name}.ass"
         video = work / f"{name}.mp4"
         _write_captions(captions, timed[name], item["outlet"], index, total, _media_duration(ffmpeg, work / f"{name}.mp3"))
-        picture = card
+        picture = Path(item["scene"]) if item.get("scene") and Path(item["scene"]).exists() else card
         blob = f"{item.get('title', '')} {item.get('summary', '')}".lower()
-        for words, filename in (
-            (("chip", "chips", "nvidia", "semiconductor"), "scene-chips.jpg"),
-            (("iran", "hormuz", "kuwait", "tehran"), "scene-iran.jpg"),
-            (("china", "chinese", "tariff", "tariffs", "trade"), "scene-trade.jpg"),
-        ):
-            if any(word in blob for word in words) and (scenes / filename).exists():
-                picture = scenes / filename
-                break
+        if picture == card:
+            for words, filename in (
+                (("chip", "chips", "nvidia", "semiconductor"), "scene-chips.jpg"),
+                (("iran", "hormuz", "kuwait", "tehran"), "scene-iran.jpg"),
+                (("china", "chinese", "tariff", "tariffs", "trade"), "scene-trade.jpg"),
+            ):
+                if any(word in blob for word in words) and (scenes / filename).exists():
+                    picture = scenes / filename
+                    break
         _motion_clip(ffmpeg, picture, work / f"{name}.mp3", captions, video, slide)
         pieces.append(video)
     listing = work / "list.txt"
-    listing.write_text("".join(f"file '{piece.as_posix()}'\n" for piece in pieces), encoding="utf-8")
+    listing.write_text("".join(f"file '{piece.resolve().as_posix()}'\n" for piece in pieces), encoding="utf-8")
     out = folder / "vi-du-tin.mp4"
     proc = subprocess.run(
         [

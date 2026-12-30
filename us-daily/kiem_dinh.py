@@ -33,7 +33,7 @@ RULES = {
     "short-tin": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
     "short-tin-2": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
     "short-tien": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
-    "dai-tuan": {"shape": (1280, 720), "min": 120, "max": 900, "fps": 23},
+    "dai-tuan": {"shape": (1280, 720), "min": 541, "max": 900, "fps": 23},
 }
 REQUIRED = {"short-tin", "short-tin-2"}
 OUTLETS = ("PBS", "NPR", "New York Times")
@@ -310,7 +310,7 @@ def check(folder: Path) -> tuple[bool, str]:
     required = set(REQUIRED)
     try:
         from datetime import datetime as _dt
-        if _dt.strptime(folder.name, "%Y-%m-%d").weekday() in {2, 6}:
+        if _dt.strptime(folder.name, "%Y-%m-%d").weekday() == 6:
             required.add("dai-tuan")
     except ValueError:
         pass

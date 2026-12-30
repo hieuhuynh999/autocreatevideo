@@ -176,7 +176,7 @@ def render(report: dict) -> str:
         lines.append(f"- {row['views']}  {row['title']}")
     lines += [
         "",
-        "Hướng đang chạy: 2 Short tin/ngày (mỗi Short một câu chuyện) + video dài thứ Tư và Chủ nhật.",
+        "Hướng đang chạy: 2 Short tin/ngày (mỗi Short một câu chuyện) + video tổng kết tuần dài hơn 9 phút vào Chủ nhật.",
         "Tự động: từ 6:00 sáng New York đăng video, từ 8:00 sáng New York trả lời bình luận và cập nhật playlist, Chủ nhật từ 9:00 sáng New York review + mail.",
         "Video cũ giữ lại vì view vẫn tính vào 90 ngày. Chỉ ẩn bản đăng trùng gần như không ai xem.",
         "",

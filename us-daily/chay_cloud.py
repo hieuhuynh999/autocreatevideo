@@ -101,7 +101,7 @@ def _pack_ready(rows: list[dict], when: datetime) -> bool:
     longs = [row for row in rows if int(row.get("seconds") or 0) > 60]
     if len(shorts) < 2:
         return False
-    if when.weekday() in {2, 6} and not longs:
+    if when.weekday() == 6 and not longs:
         return False
     return True
 
