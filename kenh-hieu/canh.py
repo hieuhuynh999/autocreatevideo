@@ -1684,8 +1684,8 @@ def demo_servo(c, b, mode, lt, dur, t, u, st):
     deg = float(fixed) if fixed is not None else 90 + 80 * math.sin(lt * 1.4)
     if fixed is not None:
         deg = 90 + (deg - 90) * ease(lt / 0.8)
-    r = min(H * 0.46, W * 0.3)
-    cx, cy = x0 + W * 0.64, y0 + H * 0.56
+    r = min(H * 0.40, W * 0.28)
+    cx, cy = x0 + W * 0.62, y0 + H * 0.54
     bb = board(c, x0 + W * 0.16, y0 + H * 0.38, min(H * 0.7, W * 0.5), t)
     c.flow((bb[2] + 8, cy), (cx - r, cy), t, ORANGE, 2, 1.2, 5)
     c.arc(cx, cy, r, 180, 360, LINE, 6)
@@ -1695,7 +1695,7 @@ def demo_servo(c, b, mode, lt, dur, t, u, st):
     a = math.radians(360 - deg)
     c.line(((cx, cy), (cx + r * 0.92 * math.cos(a), cy + r * 0.92 * math.sin(a))), ORANGE, max(10, r / 7))
     c.circle(cx, cy, r * 0.16, WHITE)
-    c.text((cx, cy + r * 0.16 + 24 * u), f"{int(round(deg))}°", 26 * u, AMBER, "monob")
+    c.text((cx, cy + r * 0.16 + 22 * u), f"{int(round(deg))}°", 26 * u, AMBER, "monob")
     duty = 0.08 + 0.16 * deg / 180
     _trace(c, (x0, y0 + H * 0.84, x1, y1), lambda k: 1.0 if ((k * 3 + lt) % 1) < duty else 0.0, 1, TEAL, None, u * 0.5)
 
