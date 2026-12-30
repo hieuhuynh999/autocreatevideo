@@ -30,8 +30,8 @@ CONCRETE = re.compile(
     re.I,
 )
 YOU = re.compile(r"\b(bạn|các bạn)\b", re.I)
-STAKE = re.compile(r"\b(sai|lỗi|hỏng|mất|đừng|chưa|quên|treo|không)\b", re.I)
-CURIOSITY = re.compile(r"\b(vì sao|tại sao|làm sao|cách|nếu|nhưng|trước khi|khi nào)\b", re.I)
+STAKE = re.compile(r"\b(sai|lỗi|hỏng|mất|đừng|chưa|quên|treo|không|chỉ với|chỉ cần|bỏ lỡ)\b", re.I)
+CURIOSITY = re.compile(r"\b(vì sao|tại sao|làm sao|ra sao|cách|nếu|nhưng|trước khi|khi nào|có biết|được gì|những gì|là gì)\b", re.I)
 NAMES = {"ESP32", "GPIO", "ADC", "PWM", "LED", "Wi-Fi", "WIFI", "STA", "AP"}
 
 
@@ -170,6 +170,14 @@ def lint_pair(title: str, thumb: str) -> dict:
 def chapters_from_beats(beats: list[dict], spans: list[tuple[float, float]]) -> dict:
     rows = []
     for beat, (start, end) in zip(beats, spans):
+        chapter = beat.get("chapter")
+        if chapter:
+            if rows and rows[-1]["title"] == chapter:
+                rows[-1]["end"] = end
+                rows[-1]["seconds"] = end - rows[-1]["start"]
+            else:
+                rows.append({"start": start, "end": end, "title": chapter, "seconds": end - start})
+            continue
         label = (beat.get("title") or beat.get("kicker") or "Bước").strip()
         rows.append({"start": start, "end": end, "title": label, "seconds": end - start})
     # Gộp bước ngắn hơn 10 giây vào chương trước, đúng luật YouTube.

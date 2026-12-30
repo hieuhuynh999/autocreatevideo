@@ -28,6 +28,7 @@ LESSON_TAGS = {
     "softap": ["ESP32", "WiFi", "softAP", "Arduino", "IoT"],
     "interrupt": ["ESP32", "GPIO", "attachInterrupt", "FALLING", "Arduino", "IoT"],
     "gioi-thieu": ["ESP32", "Arduino", "WiFi", "Bluetooth", "IoT"],
+    "touch": ["ESP32", "touchRead", "cảm ứng", "Arduino", "IoT"],
     "i2c": ["ESP32", "I2C", "Wire", "SDA", "SCL", "Arduino", "IoT"],
 }
 
@@ -38,7 +39,7 @@ def video_tags(item: dict) -> list[str]:
         if tag not in tags:
             tags.append(tag)
     for part in (item.get("description") or "").split():
-        if part.startswith("#"):
+        if part.startswith("#") and part != "#include":
             tag = part.lstrip("#").strip(".,")
             if tag and tag not in tags:
                 tags.append(tag)
