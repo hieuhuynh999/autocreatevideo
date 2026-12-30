@@ -146,7 +146,7 @@ def _new_short_errors(folder: Path, name: str) -> list[str]:
     errors = _common_errors(name, video, meta, (1080, 1920), NEW_SHORT)
     episode = chu_de.by_key(meta.get("word") or "")
     if not episode:
-        return errors + [f"{name}: chủ đề không có trong bevui/chu_de.py"]
+        return errors + [f"{name}: chủ đề không có trong bevui/ke_hoach.txt"]
     expected = [line for scene in chu_de.script(episode) for pair in scene["pairs"] for line in pair]
     if [beat.get("speech") for beat in meta.get("beats") or []] != expected:
         errors.append(f"{name}: lời đọc không khớp kịch bản hiện tại")

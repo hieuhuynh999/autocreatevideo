@@ -238,7 +238,7 @@ def episodes_left(when: date) -> int:
 def lessons_on(when: date) -> list[dict]:
     if is_new(when):
         index = episode_index(when)
-        return [dict(chu_de.EPISODES[(index + k) % len(chu_de.EPISODES)]) for k in (0, 1)]
+        return [dict(ep) for ep in chu_de.EPISODES[index:index + 2]]  # hết kế hoạch thì dừng, không quay vòng
     index = day_index(when) * 2
     return [_lesson(LESSONS[index % len(LESSONS)]), _lesson(LESSONS[(index + 1) % len(LESSONS)])]
 

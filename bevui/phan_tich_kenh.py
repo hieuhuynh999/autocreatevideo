@@ -281,7 +281,7 @@ def next_week_plan(report: dict, now: datetime) -> dict:
     if fresh and older:
         actions.append(f"So định dạng: Short song ngữ theo chủ đề trung bình {sum(fresh) / len(fresh):.1f} view ({len(fresh)} video), Short một từ kiểu cũ {sum(older) / len(older):.1f} view ({len(older)} video).")
     left = giao_an.episodes_left(today + timedelta(days=1))
-    if left < 14:
+    if left < 28:
         actions.append(f"Viết thêm chặng mới trong bevui/ke_hoach.txt: chỉ còn {left} tập chưa dùng.")
     topics = [item for item in report["topics"] if item["count"] >= 2] or report["topics"]
     if topics:
@@ -365,7 +365,7 @@ def render(report: dict, extra: str = "") -> str:
         lines += ["", "Kế hoạch chốt cho tuần sau:", extra.strip()]
     lines += ["", "Bài dự kiến tuần sau:"]
     for item in plan["upcoming"]:
-        lines.append(f"- {item['day']}: {', '.join(item['words'])}")
+        lines.append(f"- {item['day']}: {', '.join(item['words']) or 'chưa có chặng, cần viết thêm'}")
     lines += ["", "Quy tắc đang giữ:"]
     lines += [f"- {item}" for item in kenh.CLEANUP]
     lines += ["", "Kênh đối chiếu:"]
