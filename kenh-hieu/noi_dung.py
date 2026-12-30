@@ -36,10 +36,13 @@ SECTIONS = {
 CORE_SECTIONS = ("lam-duoc", "code", "ung-dung", "do-an")
 
 
-def beat(section, title, spoken, scene, short="", keep=None):
-    """`keep` chọn bớt các bước của cảnh khi đưa sang Short."""
+def beat(section, title, spoken, scene, short="", keep=None, cues=None):
+    """`keep` chọn bớt các bước của cảnh khi đưa sang Short.
+
+    `cues` là các cụm từ trong lời Short để bật bước thứ hai trở đi.
+    """
     return {"section": section, "kicker": SECTIONS[section], "title": title, "spoken": spoken,
-            "scene": scene, "short": short, "keep": keep}
+            "scene": scene, "short": short, "keep": keep, "cues": cues}
 
 
 def it(icon, label, note="", at="", color=""):
@@ -89,7 +92,7 @@ GIOI_THIEU = lesson(
     [("Arduino-ESP32 Getting Started", doc("getting_started")), ("Arduino-ESP32 Installing", doc("installing")),
      ("Arduino-ESP32 Libraries", doc("libraries/index")), ("GPIO", doc("libraries/gpio")), ("ADC", doc("libraries/adc")),
      ("LEDC", doc("libraries/ledc")), ("Wi-Fi", doc("libraries/wifi")), ("ESP-NOW", doc("libraries/espnow")),
-     ("ESP RainMaker", doc("libraries/rainmaker")), ("RMT", doc("libraries/rmt")), ("I2S", doc("libraries/i2s")),
+     ("ESP RainMaker", doc("libraries/rainmaker")), ("RMT", doc("libraries/rmt")), ("Touch", doc("libraries/touch")),
      ("Deep Sleep", doc("libraries/deepsleep")), ("ESP32", "https://www.espressif.com/en/products/socs/esp32")],
     "Arduino",
     "ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay",
@@ -109,23 +112,26 @@ GIOI_THIEU = lesson(
              "ESP32 là một vi điều khiển do hãng Espressif thiết kế. Điểm ăn tiền là Wi-Fi và Bluetooth đã nằm sẵn trong chip. Nhờ vậy, mạch của bạn nối được với mạng và điện thoại mà không cần gắn thêm mô đun thu phát.",
              scene("hub", it("chip", "Vi điều khiển", "Chạy chương trình của bạn"), it("wifi", "Wi-Fi", "Băng tần 2.4 GHz", "Wi-Fi"),
                    it("bt", "Bluetooth", "Kết nối điện thoại", "Bluetooth", "blue"), it("phone", "Không cần thêm", "mô đun thu phát rời", "Nhờ")),
-             short="ESP32 là vi điều khiển có sẵn Wi-Fi và Bluetooth, nên nối mạng được ngay.", keep=[0, 1, 2]),
+             short="ESP32 là vi điều khiển có sẵn Wi-Fi và Bluetooth, nên nối mạng được ngay.", keep=[0, 1, 2], cues=["Wi-Fi", "Bluetooth"]),
         beat("lam-duoc", "Đọc cảm biến và điều khiển thiết bị",
-             "Ngoài kết nối, ESP32 còn làm việc với thế giới bên ngoài. Chân GPIO đọc nút nhấn và bật tắt đèn. Bộ chuyển đổi tương tự sang số đọc điện áp từ cảm biến. Xung điều rộng giúp chỉnh độ sáng đèn. Còn cảm ứng điện dung thì nhận ra ngón tay chạm vào.",
-             scene("cards", it("button", "Nút nhấn và đèn", "GPIO"), it("gauge", "Đọc cảm biến", "ADC", "Bộ"),
-                   it("pulse", "Chỉnh độ sáng", "PWM", "Xung"), it("touch", "Cảm ứng chạm", "Touch", "Còn")),
-             short="Nó còn đọc được nút nhấn, cảm biến và chỉnh độ sáng đèn.", keep=[0, 1, 2]),
+             "Với chân GPIO, ESP32 đọc được nút nhấn và bật tắt đèn. Khi bạn nhấn, chip nhận tín hiệu rồi cho đèn sáng. Bộ chuyển đổi tương tự sang số biến điện áp từ cảm biến thành con số để chương trình xử lý. Xung điều rộng bật tắt thật nhanh, xung càng rộng thì đèn càng sáng. Còn cảm ứng điện dung nhận ra ngón tay chạm vào.",
+             demo(st("button", "loop", say="GPIO: đọc nút nhấn, bật tắt đèn", color="teal"),
+                  st("adc", "", "Bộ", say="ADC: đổi điện áp thành số (minh họa)", color="amber"),
+                  st("led", "dim", "Xung", say="PWM: xung càng rộng, đèn càng sáng", color="blue", state="Xung PWM"),
+                  st("touch", "lamp", "Còn", say="Touch: nhận ra ngón tay chạm", color="pink")),
+             short="Nó đọc được nút nhấn, đo tín hiệu cảm biến và chỉnh độ sáng đèn.", keep=[0, 1, 2], cues=["đo", "chỉnh"]),
         beat("lam-duoc", "Biết ngủ để tiết kiệm pin",
              "ESP32 còn biết ngủ. Với thiết bị chạy pin, chip có thể ngủ phần lớn thời gian, chỉ thức dậy theo chu kỳ hoặc khi có sự kiện, làm xong việc rồi ngủ tiếp. Cách này giúp giảm năng lượng tiêu thụ.",
              demo(st("sleep", say="Ngủ nhiều, thức ít để tiết kiệm pin", color="purple"))),
         beat("code", "Cài ESP32 vào Arduino",
-             "Cách dễ nhất để lập trình là dùng phần mềm Arduino. Đầu tiên, mở phần cài đặt và dán đường dẫn gói ESP32. Tiếp theo, vào trình quản lý bo mạch và cài gói ESP32. Cuối cùng, chọn đúng loại bo mạch bạn đang dùng. Đường dẫn nằm trong trang hướng dẫn cài đặt ở phần mô tả.",
+             "Cách dễ để lập trình là dùng phần mềm Arduino. Mở phần cài đặt và dán đường dẫn gói ESP32. Tiếp theo, vào trình quản lý bo mạch và cài gói đó. Rồi chọn đúng loại bo mạch bạn đang dùng. Cuối cùng, cắm cáp USB và bấm nút nạp chương trình. Đường dẫn cài đặt nằm trong phần mô tả.",
              scene("steps", it("download", "Cài Arduino IDE", "Windows, Linux, macOS"),
-                   it("link", "Dán đường dẫn gói", "Preferences > Additional Board Manager URLs", "Đầu"),
+                   it("link", "Dán đường dẫn gói", "Preferences > Additional Board Manager URLs", "Mở"),
                    it("chip", "Cài gói esp32", "Tools > Board > Boards Manager", "Tiếp"),
-                   it("check", "Chọn bo mạch", "Tools > Board", "Cuối"))),
+                   it("check", "Chọn bo mạch", "Tools > Board", "Rồi"),
+                   it("usb", "Nạp chương trình", "Chọn cổng trong Tools > Port, bấm Upload", "Cuối"))),
         beat("code", "Chương trình đầu tiên: nháy đèn LED",
-             "Một chương trình Arduino có hai phần. Phần cài đặt chỉ chạy một lần, ở đây ta đặt chân số 2 làm ngõ ra. Phần lặp chạy mãi. Ghi mức cao thì đèn sáng. Chờ nửa giây rồi ghi mức thấp thì đèn tắt. Cứ thế, đèn nhấp nháy liên tục.",
+             "Một chương trình Arduino có hai phần. Phần cài đặt chỉ chạy một lần, ở đây ta đặt chân số 2, nơi nhiều bo gắn sẵn đèn, làm ngõ ra. Phần lặp chạy mãi. Ghi mức cao thì đèn sáng. Chờ nửa giây rồi ghi mức thấp thì đèn tắt. Cứ thế, đèn nhấp nháy liên tục.",
              code("""
 void setup() {
   pinMode(2, OUTPUT);
@@ -140,33 +146,35 @@ void loop() {
                   st("led", "on", "Ghi", [4, 5], "HIGH: đèn sáng"),
                   st("led", "off", "ghi mức thấp", [6, 7], "LOW: đèn tắt", color="blue"),
                   st("led", "blink", "Cứ", [3, 4, 5, 6, 7], "loop() lặp mãi", color="green")),
-             short="Lập trình bằng Arduino rất gọn: cài đặt một lần, rồi cho đèn nháy liên tục.", keep=[0, 3]),
+             short="Lập trình bằng Arduino rất gọn: cài đặt một lần, rồi cho đèn nháy liên tục.", keep=[0, 3], cues=["rồi"]),
         beat("code", "Thêm vài dòng là nối được Wi-Fi",
-             "Muốn đưa mạch lên mạng, bạn nạp thư viện Wi-Fi. Sau đó gọi lệnh kết nối kèm tên mạng và mật khẩu. Chương trình chờ tới khi kết nối thành công, rồi in ra địa chỉ mà mạng cấp cho mạch.",
+             "Muốn đưa mạch lên mạng, bạn nạp thư viện Wi-Fi. Sau đó gọi lệnh kết nối kèm tên mạng và mật khẩu của nhà bạn. Chương trình chờ tới khi kết nối thành công, rồi in ra địa chỉ mà mạng cấp cho mạch.",
              code("""
 #include <WiFi.h>
-
-WiFi.begin(ssid, password);
-
-while (WiFi.status()
-       != WL_CONNECTED) {
-  delay(500);
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin("TenWiFi", "MatKhau");
+  while (WiFi.status()
+         != WL_CONNECTED) {
+    delay(500);
+  }
+  Serial.println(WiFi.localIP());
 }
-Serial.println(WiFi.localIP());""",
+void loop() {}""",
                   st("link", "wait", hl=[0], say="Nạp thư viện Wi-Fi", icon="router", label="Bộ phát Wi-Fi"),
-                  st("link", "wait", "Sau", [2], "Gửi tên mạng và mật khẩu", icon="router", label="Bộ phát Wi-Fi"),
-                  st("link", "both", "Chương", [4, 5, 6], "Chờ kết nối thành công", icon="router", label="Bộ phát Wi-Fi"),
+                  st("link", "out", "Sau", [3], "Gửi tên mạng và mật khẩu", icon="router", label="Bộ phát Wi-Fi", tone="amber"),
+                  st("link", "both", "Chương", [4, 5, 6, 7], "Chờ kết nối thành công", icon="router", label="Bộ phát Wi-Fi"),
                   st("link", "in", "rồi", [8], "Nhận địa chỉ IP từ mạng", icon="router", label="Bộ phát Wi-Fi", tone="green", color="green"))),
         beat("ung-dung", "ESP32 trong đời sống",
              "Trong đời sống, ESP32 hợp với nhiều thiết bị. Đó là công tắc và bóng đèn thông minh điều khiển qua điện thoại. Đó là cảm biến theo dõi nhiệt độ từ xa. Đó là thiết bị đeo và đồ điện tử di động. Hãng sản xuất cũng cho biết chip hoạt động ổn định trong môi trường công nghiệp.",
              scene("cards", it("home", "Nhà thông minh", "Công tắc, đèn"), it("thermo", "Giám sát từ xa", "Cảm biến nhiệt độ", "cảm"),
                    it("watch", "Thiết bị đeo", "Đồ điện tử di động", "thiết bị đeo"), it("factory", "Công nghiệp", "Từ -40°C đến 125°C", "Hãng")),
-             short="Bạn gặp nó trong nhà thông minh, cảm biến từ xa và thiết bị đeo.", keep=[0, 1, 2]),
+             short="Nó hợp với nhà thông minh, cảm biến từ xa và thiết bị đeo.", keep=[0, 1, 2], cues=["cảm", "thiết"]),
         beat("do-an", "4 đồ án ESP32 đáng thử",
              "Nếu đang tìm đề tài, bạn thử bốn hướng này. Một là nhà thông minh, bật tắt đèn và quạt qua điện thoại. Hai là trạm đo nhiệt độ gửi số liệu lên mạng. Ba là xe điều khiển từ xa bằng hai bo mạch nói chuyện trực tiếp với nhau. Bốn là bộ điều khiển hồng ngoại cho tivi.",
              scene("cards", it("fan", "Nhà thông minh", "ESP RainMaker"), it("chart", "Trạm đo nhiệt độ", "ADC + Wi-Fi", "Hai"),
                    it("car", "Xe điều khiển", "ESP-NOW", "Ba"), it("remote", "Điều khiển tivi", "Hồng ngoại, RMT", "Bốn")),
-             short="Để làm đồ án, hãy thử nhà thông minh, trạm đo nhiệt độ hoặc xe điều khiển.", keep=[0, 1, 2]),
+             short="Để làm đồ án, hãy thử nhà thông minh, trạm đo nhiệt độ hoặc xe điều khiển.", keep=[0, 1, 2], cues=["trạm", "xe"]),
         beat("do-an", "Ví dụ: trạm đo nhiệt độ",
              "Lấy trạm đo nhiệt độ làm ví dụ. Cảm biến đưa ra điện áp thay đổi theo nhiệt độ. ESP32 đổi điện áp đó thành con số. Rồi qua Wi-Fi, con số được gửi lên mạng để bạn xem biểu đồ ở bất cứ đâu.",
              scene("flow", it("thermo", "Cảm biến", "Điện áp theo nhiệt độ"), it("chip", "ESP32", "Đổi thành số", "ESP32"),
@@ -175,7 +183,7 @@ Serial.println(WiFi.localIP());""",
         beat("do-an", "Lưu ý khi chọn mua",
              "Một lưu ý nhỏ trước khi mua. Họ ESP32 có nhiều dòng chip, và không phải dòng nào cũng có đủ mọi tính năng. Chẳng hạn, cảm ứng chạm không có trên một số dòng. Hãy xem bảng tính năng của đúng con chip bạn định dùng.",
              scene("compare", it("chip", "ESP32", "Có Wi-Fi, Bluetooth và cảm ứng chạm", color="green"),
-                   it("warn", "ESP32-C3", "Có Wi-Fi và Bluetooth năng lượng thấp, không có cảm ứng chạm", "Chẳng", "amber"))),
+                   it("chip", "ESP32-C3", "Có Wi-Fi và Bluetooth năng lượng thấp, không có cảm ứng chạm", "Chẳng", "amber"))),
         beat("ket", "Bắt đầu với ESP32 ngay",
              "Tóm lại, ESP32 gom vi điều khiển, Wi-Fi và Bluetooth vào một chip, và bạn lập trình được ngay bằng Arduino. Hãy bắt đầu từ bài nháy đèn. Đăng ký kênh để cùng làm những bài tiếp theo.",
              outro("Có sẵn Wi-Fi và Bluetooth", "Đọc cảm biến, điều khiển thiết bị", "Lập trình bằng Arduino", "Nhiều đồ án để thử")),
@@ -202,7 +210,7 @@ SOFTAP = lesson(
              "Bình thường, ESP32 vào mạng của nhà bạn như một chiếc điện thoại. Đó là cách dùng khi cần ra Internet. Ngược lại, ở chế độ điểm phát, ESP32 tự tạo mạng và các thiết bị khác nối vào nó. Mạch còn chạy được một trang web ngay bên trong.",
              scene("compare", it("router", "Chế độ STA", "ESP32 vào mạng có sẵn để ra Internet", color="blue"),
                    it("wifi", "Chế độ Soft AP", "ESP32 tự phát mạng, thiết bị khác nối vào", "Ngược", "teal")),
-             short="Ở chế độ điểm phát, ESP32 tự tạo mạng Wi-Fi cho điện thoại nối vào."),
+             short="Thay vì vào mạng có sẵn, ESP32 tự tạo mạng Wi-Fi cho điện thoại nối vào.", cues=["ESP32"]),
         beat("lam-duoc", "Cách hoạt động",
              "Mọi thứ diễn ra qua ba chặng. ESP32 phát mạng. Điện thoại kết nối vào mạng đó rồi mở trình duyệt. Mỗi lần bạn bấm nút trên trang web, lệnh đi thẳng tới mạch và đèn đổi trạng thái.",
              scene("flow", it("wifi", "ESP32 phát mạng", "Tên mạng và mật khẩu riêng"), it("phone", "Điện thoại nối vào", "Mở trang web của mạch", "Điện"),
@@ -219,7 +227,7 @@ void setup() {
   bool ok = WiFi.softAP(ssid, pass);
 }""",
                   st("ap", "start", hl=[6], say="true: đã phát mạng yourAP", color="green"),
-                  st("link", "both", "Mặc", [6], "Mặc định: kênh 1, tối đa 4 máy", icon="phone", label="Tối đa 4 máy"), file="WiFiAccessPoint.ino"),
+                  st("ap", "limit", "Mặc", [6], "Có thể đổi bằng tham số channel và max_connection"), file="WiFiAccessPoint.ino"),
              short="Chỉ cần một lệnh kèm tên mạng và mật khẩu là mạng đã phát.", keep=[0]),
         beat("code", "Lỗi mật khẩu quá ngắn",
              "Nếu mạng không hiện ra, hãy kiểm tra mật khẩu trước. Mật khẩu hợp lệ phải dài hơn 7 ký tự. Sai điều kiện này thì hàm trả về sai và mạng không được tạo. Muốn mạng mở thì bạn bỏ hẳn tham số mật khẩu.",
@@ -248,11 +256,11 @@ Serial.println(myIP);""",
 NetworkServer server(80);
 server.begin();
 
-if (line.endsWith("GET /H"))
+if (currentLine.endsWith("GET /H"))
   digitalWrite(LED_BUILTIN, HIGH);
-if (line.endsWith("GET /L"))
+if (currentLine.endsWith("GET /L"))
   digitalWrite(LED_BUILTIN, LOW);""",
-                  st("link", "out", hl=[0, 1], say="Máy chủ web ở cổng 80", color="blue", icon="globe", label="Cổng 80", tone="blue"),
+                  st("link", "wait", hl=[0, 1], say="Máy chủ web chờ yêu cầu ở cổng 80", color="blue", icon="globe", label="Cổng 80", tone="blue"),
                   st("ap", "web", "Khi", [3, 4, 5, 6], "/H bật đèn, /L tắt đèn", color="green")),
              short="Thêm một trang web nhỏ trên mạch, bạn bấm là đèn bật hoặc tắt.", keep=[1]),
         beat("code", "Đếm thiết bị và tắt điểm phát",
@@ -268,12 +276,12 @@ WiFi.softAPdisconnect();""",
              "Cách này rất hợp ở những nơi thiếu mạng. Bạn có thể dùng nó để cài đặt thiết bị mới bằng điện thoại, điều khiển máy móc ngoài vườn hay công trường, hoặc xem thông số của một thiết bị đặt gần mà không phụ thuộc Internet.",
              scene("cards", it("gear", "Cài đặt thiết bị", "Qua trình duyệt"), it("plant", "Ngoài vườn", "Nơi thiếu sóng mạng", "điều"),
                    it("gauge", "Xem thông số", "Tại chỗ, không cần Internet", "hoặc")),
-             short="Rất tiện để cài đặt thiết bị hoặc điều khiển ở nơi không có mạng.", keep=[0, 1]),
+             short="Rất tiện để cài đặt thiết bị hoặc điều khiển ở nơi không có mạng.", keep=[0, 1], cues=["điều"]),
         beat("do-an", "Gợi ý đồ án",
              "Với đồ án, hãy thử xe điều khiển bằng điện thoại, bảng điều khiển đèn cho mô hình nhà, bộ hẹn giờ tưới cây chỉnh qua trình duyệt, hoặc màn hình xem nhiệt độ tại chỗ.",
              scene("cards", it("car", "Xe điều khiển", "Lái bằng điện thoại"), it("home", "Mô hình nhà", "Bật tắt từng phòng", "bảng"),
                    it("drop", "Hẹn giờ tưới cây", "Chỉnh trên web", "bộ"), it("thermo", "Xem nhiệt độ", "Ngay tại chỗ", "hoặc")),
-             short="Đồ án gợi ý là xe điều khiển, mô hình nhà và hẹn giờ tưới cây.", keep=[0, 1, 2]),
+             short="Đồ án gợi ý là xe điều khiển, mô hình nhà và hẹn giờ tưới cây.", keep=[0, 1, 2], cues=["mô", "hẹn"]),
         beat("do-an", "Ví dụ: xe điều khiển bằng điện thoại",
              "Riêng chiếc xe, bạn chỉ cần mở rộng ví dụ bật đèn. Thay hai lệnh bật tắt bằng bốn lệnh tiến, lùi, trái, phải. ESP32 nhận lệnh rồi điều khiển mạch công suất để quay động cơ.",
              scene("flow", it("phone", "Điện thoại", "Tiến, lùi, trái, phải"), it("chip", "ESP32", "Nhận lệnh qua Wi-Fi", "ESP32"),
@@ -305,7 +313,7 @@ INTERRUPT = lesson(
              "Hãy hình dung bạn đang nấu ăn. Thay vì cứ vài phút lại ra cửa xem có ai không, bạn lắp chuông. Khi chuông reo, bạn tạm dừng, ra mở cửa rồi quay lại nấu tiếp. Trên ESP32, tín hiệu ở chân đổi mức thì một hàm riêng được gọi ngay.",
              scene("flow", it("gear", "Đang chạy", "Chương trình chính"), it("bell", "Có sự kiện", "Chân GPIO đổi mức", "Khi"),
                    it("bolt", "Gọi hàm ngắt", "Ghi nhận ngay", "tạm"), it("check", "Chạy tiếp", "Quay lại việc cũ", "quay")),
-             short="Ngắt giống chuông cửa. Có sự kiện là ESP32 gọi ngay một hàm riêng."),
+             short="Ngắt giống chuông cửa. Có sự kiện là ESP32 gọi ngay một hàm riêng.", keep=[1, 2], cues=["gọi"]),
         beat("code", "Chuẩn bị chân cho nút nhấn",
              "Trước hết, đặt chân số 18 làm ngõ vào có kéo lên. Bên trong chip có sẵn điện trở khoảng 45 ki lô ôm giữ chân ở mức cao. Khi bạn nhấn nút nối xuống đất, chân rơi xuống mức thấp.",
              code("""
@@ -346,7 +354,7 @@ void loop() {
 }""",
                   st("irq", "isr", hl=[0, 1, 2], say="Trong ngắt: đếm và bật cờ"),
                   st("irq", "handle", "Việc", [5, 6, 7], "Trong loop: in và xóa cờ", color="teal")),
-             short="Hàm ngắt chỉ ghi nhận nhanh, phần việc còn lại để vòng lặp chính lo."),
+             short="Hàm ngắt chỉ ghi nhận nhanh, phần việc còn lại để vòng lặp chính lo.", cues=["phần"]),
         beat("code", "Nhiều nút dùng chung một hàm",
              "Nếu có nhiều nút, bạn không cần viết mỗi nút một hàm. Phiên bản có tham số cho phép gửi kèm thông tin của từng nút vào chung một hàm xử lý. Nhìn tham số là biết nút nào vừa được nhấn.",
              code("""
@@ -368,12 +376,12 @@ if (millis() > 10000) {
              "Ngắt hợp với mọi việc cần phản ứng kịp thời: nút dừng trên máy, cảm biến báo mở cửa, đếm sản phẩm chạy qua băng chuyền, hay đếm xung từ cảm biến lưu lượng nước.",
              scene("cards", it("button", "Nút dừng máy", "Phản ứng kịp thời", color="red"), it("door", "Báo mở cửa", "Cảm biến cửa", "cảm"),
                    it("conveyor", "Đếm sản phẩm", "Trên băng chuyền", "đếm"), it("drop", "Đo lưu lượng", "Đếm xung nước", "hay")),
-             short="Ngắt rất hợp cho nút dừng, báo mở cửa và đếm sản phẩm.", keep=[0, 1, 2]),
+             short="Ngắt rất hợp cho nút dừng, báo mở cửa và đếm sản phẩm.", keep=[0, 1, 2], cues=["báo", "đếm"]),
         beat("do-an", "Gợi ý đồ án dùng ngắt",
              "Bốn đồ án bạn có thể làm là máy đếm người ra vào, đồng hồ đo tốc độ vòng quay, hệ thống báo động cửa, và đồng hồ bấm giờ thi đấu.",
              scene("cards", it("counter", "Đếm người", "Cảm biến ở lối vào"), it("gauge", "Đo vòng quay", "Đếm xung mỗi vòng", "đồng"),
                    it("lock", "Báo động cửa", "Hú còi khi cửa mở", "hệ"), it("clock", "Bấm giờ thi đấu", "Nút bấm giành quyền", "và")),
-             short="Bạn có thể làm máy đếm người, đo vòng quay hoặc báo động cửa.", keep=[0, 1, 2]),
+             short="Bạn có thể làm máy đếm người, đo vòng quay hoặc báo động cửa.", keep=[0, 1, 2], cues=["đo", "báo"]),
         beat("do-an", "Lưu ý: nút cơ bị dội",
              "Khi làm với nút cơ, một lần nhấn có thể tạo ra vài xung nhỏ do tiếp điểm rung. Cách xử lý quen thuộc là bỏ qua những lần kích hoạt đến quá sát nhau.",
              scene("flow", it("button", "Một lần nhấn", ""), it("pulse", "Nhiều xung nhỏ", "Do tiếp điểm rung", "vài", "red"),
@@ -434,7 +442,7 @@ Wire.endTransmission();""",
                   st("i2c", "select", hl=[0], say="1. Chọn thiết bị"),
                   st("i2c", "write", "Bước hai", [2], "2. Ghi vào bộ đệm", color="blue"),
                   st("i2c", "send", "Bước ba", [4], "3. Gửi đi thật sự", color="green")),
-             short="Để gửi, bạn chọn địa chỉ, ghi vào bộ đệm, rồi mới truyền đi."),
+             short="Để gửi, bạn chọn địa chỉ, ghi vào bộ đệm, rồi mới truyền đi.", cues=["ghi", "rồi"]),
         beat("code", "Đọc dữ liệu về",
              "Để đọc, bạn yêu cầu thiết bị gửi về một số byte, ở đây là 16. Hàm trả về số byte nhận được. Nếu có dữ liệu, ta chép chúng vào mảng để xử lý.",
              code("""
@@ -462,12 +470,12 @@ Wire.end();""",
              "Nhờ gọn dây, I2C xuất hiện trong rất nhiều mạch điện tử: cảm biến đo môi trường, đồng hồ giữ giờ, bộ nhớ lưu cấu hình và màn hình hiển thị nhỏ.",
              scene("cards", it("thermo", "Cảm biến", "Đo môi trường"), it("clock", "Đồng hồ RTC", "Giữ giờ", "đồng"),
                    it("memory", "Bộ nhớ EEPROM", "Lưu cấu hình", "bộ"), it("screen", "Màn hình OLED", "Hiển thị thông số", "và")),
-             short="Nó có trong cảm biến, đồng hồ và màn hình nhỏ.", keep=[0, 1, 3]),
+             short="Nó có trong cảm biến, đồng hồ và màn hình nhỏ.", keep=[0, 1, 3], cues=["đồng", "màn"]),
         beat("do-an", "Gợi ý đồ án với I2C",
              "Bạn thử làm trạm thời tiết mini có màn hình, đồng hồ báo thức để bàn, máy ghi dữ liệu nhiệt độ, hoặc xe tự cân bằng dùng cảm biến góc nghiêng.",
              scene("cards", it("cloud", "Trạm thời tiết", "Cảm biến + OLED"), it("bell", "Đồng hồ báo thức", "RTC + OLED", "đồng"),
                    it("chart", "Máy ghi dữ liệu", "Cảm biến + bộ nhớ", "máy"), it("car", "Xe tự cân bằng", "Cảm biến góc nghiêng", "hoặc")),
-             short="Hãy thử làm trạm thời tiết, đồng hồ báo thức hoặc máy ghi dữ liệu.", keep=[0, 1, 2]),
+             short="Hãy thử làm trạm thời tiết, đồng hồ báo thức hoặc máy ghi dữ liệu.", keep=[0, 1, 2], cues=["đồng", "máy"]),
         beat("do-an", "Ví dụ: đồng hồ để bàn",
              "Với chiếc đồng hồ để bàn, ESP32 hỏi giờ từ mô đun đồng hồ, rồi gửi giờ đó sang màn hình. Cả hai cùng nằm trên một cặp dây, chừa lại nhiều chân cho nút bấm và còi.",
              scene("flow", it("clock", "Mô đun RTC", "Cung cấp giờ"), it("chip", "ESP32", "Đọc rồi định dạng", "ESP32"),
@@ -498,7 +506,7 @@ TOUCH = lesson(
              "Bên trong ESP32 có mạch liên tục nạp và xả điện trên chân cảm ứng, rồi đếm số chu kỳ trong một khoảng thời gian. Khi ngón tay chạm vào, điện dung tăng lên và con số đếm được thay đổi. Nhìn vào thay đổi đó là biết có người chạm.",
              scene("flow", it("wave", "Nạp và xả", "Liên tục trên chân"), it("counter", "Đếm chu kỳ", "Trong thời gian cố định", "rồi"),
                    it("touch", "Ngón tay chạm", "Điện dung tăng", "Khi"), it("check", "Nhận ra chạm", "Số đếm thay đổi", "Nhìn")),
-             short="ESP32 đếm chu kỳ nạp xả trên chân. Ngón tay chạm vào làm con số đó đổi."),
+             short="ESP32 đếm chu kỳ nạp xả trên chân. Ngón tay chạm vào làm con số đó đổi.", keep=[1, 2, 3], cues=["Ngón", "làm"]),
         beat("code", "Đọc giá trị cảm ứng",
              "Để đọc, gọi hàm đọc cảm ứng với tên chân. Ví dụ mẫu dùng chân T2, tức chân số 2 trên ESP32. Hãy in giá trị ra mỗi giây và quan sát. Trên ESP32 đời đầu, giá trị sẽ giảm khi bạn chạm.",
              code("""
@@ -547,12 +555,12 @@ touchDetachInterrupt(T2);""",
              "Miếng cảm ứng thay được nút bấm cơ. Bạn có thể dùng nó cho công tắc đèn, bảng điều khiển đồ gia dụng, hoặc để đánh thức thiết bị chạy pin đang ngủ.",
              scene("cards", it("bulb", "Công tắc đèn", "Thay nút cơ"), it("home", "Đồ gia dụng", "Bảng điều khiển chạm", "bảng"),
                    it("battery", "Thiết bị chạy pin", "Chạm để đánh thức", "hoặc")),
-             short="Nó thay được nút cơ trên công tắc đèn và đồ gia dụng.", keep=[0, 1]),
+             short="Nó thay được nút cơ trên công tắc đèn và đồ gia dụng.", keep=[0, 1], cues=["đồ"]),
         beat("do-an", "Gợi ý đồ án cảm ứng",
              "Bốn ý tưởng đồ án: đèn ngủ chạm để bật, đàn điện tử mini với mỗi phím là một chân cảm ứng, khóa cửa nhập mã bằng phím chạm, và chuông cửa cảm ứng.",
              scene("cards", it("moon", "Đèn ngủ", "Chạm để bật tắt"), it("music", "Đàn điện tử", "Mỗi phím một nốt", "đàn"),
                    it("lock", "Khóa mã số", "Nhập mã bằng chạm", "khóa"), it("bell", "Chuông cửa", "Không cần nút cơ", "và")),
-             short="Thử làm đèn ngủ cảm ứng, đàn điện tử hoặc khóa mã số.", keep=[0, 1, 2]),
+             short="Thử làm đèn ngủ cảm ứng, đàn điện tử hoặc khóa mã số.", keep=[0, 1, 2], cues=["đàn", "khóa"]),
         beat("do-an", "Ví dụ: đàn điện tử mini",
              "Với cây đàn mini, mỗi phím chạm ứng với một nốt. ESP32 nhận ra phím nào được chạm rồi phát đúng tần số của nốt đó ra loa.",
              scene("flow", it("touch", "Phím chạm", "Mỗi phím một chân"), it("chip", "ESP32", "Chọn tần số nốt nhạc", "ESP32"),
@@ -563,6 +571,13 @@ touchDetachInterrupt(T2);""",
     ],
 )
 
+GIOI_THIEU["long_description"] += (
+    "\n\nĐường dẫn gói ESP32 cho Arduino IDE:\nhttps://espressif.github.io/arduino-esp32/package_esp32_index.json"
+    "\n\nCode nháy đèn (đổi chân 2 cho đúng bo của bạn):\n" + "\n".join(GIOI_THIEU["long_beats"][5]["scene"]["code"])
+    + "\n\nCode kết nối Wi-Fi (thay TenWiFi và MatKhau):\n"
+    + "\n".join(GIOI_THIEU["long_beats"][6]["scene"]["code"]).replace("<WiFi.h>", '"WiFi.h"')
+)
+
 LESSONS = [GIOI_THIEU, SOFTAP, INTERRUPT, I2C, TOUCH]
 PACKAGING = {item["id"]: item["pack"] for item in LESSONS}
 
@@ -570,7 +585,10 @@ PACKAGING = {item["id"]: item["pack"] for item in LESSONS}
 def short_from_long(item: dict) -> list[dict]:
     """Rút Short từ bài dài: cùng thứ tự, cùng cảnh, lời gọn hơn."""
     beats = item["long_beats"]
-    out = [dict(beats[0], spoken="", origin=0)]
+    out = [dict(beats[0], spoken="", origin=0, scene=copy.deepcopy(beats[0]["scene"]))]
+    # Cảnh mở đầu của Short chỉ đọc hook nên các mục hiện lần lượt.
+    for part in out[0]["scene"].get("steps") or out[0]["scene"].get("items") or []:
+        part["at"] = ""
     for index, row in enumerate(beats):
         if not row.get("short"):
             continue
@@ -578,6 +596,11 @@ def short_from_long(item: dict) -> list[dict]:
         if row.get("keep"):
             key = "steps" if "steps" in sc else "items"
             sc[key] = [sc[key][i] for i in row["keep"]]
+        parts = (sc.get("steps") or sc.get("items") or [])[1:]
+        for part in parts:
+            part["at"] = ""
+        for part, cue in zip(parts, row.get("cues") or []):
+            part["at"] = cue
         if sc["kind"] == "code":
             # Short chỉ giữ những dòng code được nhắc tới để chữ đủ lớn.
             used = sorted({i for step in sc["steps"] for i in step["hl"]})

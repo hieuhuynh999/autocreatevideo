@@ -1039,8 +1039,8 @@ def demo_led(c, b, mode, lt, dur, t, u, st):
     else:
         raise KeyError(mode)
     bb = board(c, bx, cy, min(H * 0.86, W * 0.62), t, led=on)
-    r = min(W, H) * 0.1
-    ly = y0 + H * (0.32 if mode == "dim" else 0.40)
+    r = min(W, H) * (0.085 if mode == "dim" else 0.1)
+    ly = y0 + H * (0.30 if mode == "dim" else 0.40)
     wy = ly + r * 2.0
     a, z = (bb[2], wy), (lx - r * 0.4, wy)
     if on > 0.05 or mode == "setup":
@@ -1050,7 +1050,7 @@ def demo_led(c, b, mode, lt, dur, t, u, st):
     led(c, lx, ly, r, on)
     if mode == "dim":
         _trace(c, (x0 + W * 0.48, y1 - H * 0.2, x1, y1), lambda k: 1.0 if ((k * 4 + lt) % 1) < on else 0.0, 1, TEAL, None, u * 0.6)
-        c.text((lx, y1 - H * 0.2 - 20 * u), state, 22 * u, AMBER, "monob", width=W * 0.5)
+        c.text((lx, y1 - H * 0.2 - 20 * u), st.get("state", state), 22 * u, AMBER, "monob", width=W * 0.5)
     else:
         c.pill(lx, y1 - 26 * u, state, 24 * u, AMBER if on else BLUE, kind="monob", width=W * 0.48)
 
@@ -1218,12 +1218,14 @@ def demo_ap(c, b, mode, lt, dur, t, u, st):
             c.flow(a, z, t, GREEN if on else RED, 2, 1.2)
             led(c, (a[0] + z[0]) / 2, cy - bh * 0.18, min(20 * u, (a[0] - z[0]) * 0.16), 1.0 if on else 0.0)
         return
-    if mode in ("count", "stop"):
+    if mode in ("count", "stop", "limit"):
         area = H - 50 * u
         cx, cy = x0 + W * 0.5, y0 + area / 2
         r = min(40 * u, area * 0.18)
         spots = [(x0 + W * 0.13, y0 + area * 0.24), (x1 - W * 0.13, y0 + area * 0.24), (x0 + W * 0.13, y0 + area * 0.76), (x1 - W * 0.13, y0 + area * 0.76)]
-        if mode == "count":
+        if mode == "limit":
+            n, live = 4, True
+        elif mode == "count":
             n, live = min(4, 1 + int(lt / max(0.5, min(1.2, dur / 5)))), True
         else:
             spots = spots[:3]
@@ -1242,7 +1244,7 @@ def demo_ap(c, b, mode, lt, dur, t, u, st):
             c.icon("phone", *p, r * 1.4, TEAL if i < n else MUTED)
             if mode == "stop" and not live:
                 c.icon("cross", p[0] + r * 0.7, p[1] - r * 0.6, r * 0.75, RED)
-        label = f"Số máy đang nối: {n}" if mode == "count" else ("Đang phát" if live else "Đã ngắt điểm phát")
+        label = "Kênh 1 · tối đa 4 máy" if mode == "limit" else f"Số máy đang nối: {n}" if mode == "count" else ("Đang phát" if live else "Đã ngắt điểm phát")
         c.text((cx, y1 - 20 * u), label, 28 * u, TEAL if live else RED, width=W)
         return
     raise KeyError(mode)
@@ -1437,8 +1439,8 @@ def demo_i2c(c, b, mode, lt, dur, t, u, st):
         c.text(up, "Bus sẵn sàng", 22 * u, GREEN, width=gap)
         c.text(_mid(buf), st.get("pins", "SDA: GPIO21  SCL: GPIO22"), 22 * u, GREEN, "monob", width=bw - 20)
     elif mode == "select":
-        c.packet(a, z, ease(k), AMBER, 10)
-        c.pill(mid, dy - 38 * u, "Gọi 0x55", 20 * u, AMBER, True, gap)
+        c.dashed(a, z, AMBER, 5, 12, t * 50)
+        c.pill(mid, dy - 38 * u, "Chọn 0x55", 20 * u, AMBER, True, gap)
         c.text(_mid(buf), "Chọn thiết bị địa chỉ 0x55", 22 * u, AMBER, width=bw - 20)
     elif mode == "end":
         c.icon("cross", mid, dy, 54 * u, RED)

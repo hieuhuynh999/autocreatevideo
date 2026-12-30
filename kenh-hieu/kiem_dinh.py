@@ -156,16 +156,14 @@ def scene_problems(plan, is_long: bool = True) -> list[str]:
             bad.append(f"cảnh «{title}» dùng biểu tượng không có")
         if any(p["demo"] not in canh.DEMOS for p in scene.get("steps") or []):
             bad.append(f"cảnh «{title}» dùng mô phỏng không có")
-        if not is_long:
-            continue
         spoken, cursor = [canh.norm(w) for w in b.get("spoken", "").split()], 0
-        for p in parts[1:]:
+        for p in ([] if not is_long and b is beats[0] else parts[1:]):
             i = canh.find_cue(p["at"], spoken, cursor) if p.get("at") else None
             if i is None:
                 bad.append(f"cảnh «{title}» có bước không khớp lời đọc")
                 break
             cursor = i + 1
-        if scene["kind"] == "code":
+        if is_long and scene["kind"] == "code":
             for step in scene["steps"]:
                 if any(i >= len(scene["code"]) for i in step.get("hl", [])):
                     bad.append(f"cảnh «{title}» trỏ sai dòng code")
