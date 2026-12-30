@@ -13,7 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import canh
 import ky_nang
+import noi_dung
 RULES = {
     "dai-iot": {"shape": (1280, 720), "min": 90, "max": 720, "fps": 29},
     "short-iot": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
@@ -113,9 +115,83 @@ def _layout_problems(path: Path) -> list[str]:
         text = spoken.read_text(encoding="utf-8")
         if "…" in text:
             bad.append("lời đọc bị rút gọn bằng dấu ba chấm")
-        if "Trên hình" not in text:
-            bad.append("lời đọc chưa mô tả hình đang hiện")
+        if "trên hình" in text.lower():
+            bad.append("lời đọc còn lặp kiểu «Trên hình»")
     return bad
+
+
+def _parts(scene: dict) -> list[dict]:
+    if scene.get("kind") == "outro":
+        return []
+    return scene.get("steps") or scene.get("items") or []
+
+
+def _load_plan(path: Path):
+    file = path.with_suffix(".canh.json")
+    return json.loads(file.read_text(encoding="utf-8")) if file.exists() else None
+
+
+def scene_problems(plan, is_long: bool = True) -> list[str]:
+    """Một giọng Việt, đủ bốn phần, và mỗi hàm có mô phỏng riêng khớp lời."""
+    if not plan:
+        return ["thiếu kịch bản cảnh"]
+    bad = []
+    voices = plan.get("voices") or []
+    if len(voices) != 1 or not voices[0].startswith("vi-VN"):
+        bad.append("phải dùng đúng một giọng đọc tiếng Việt")
+    beats = plan.get("beats") or []
+    missing = [noi_dung.SECTIONS[s] for s in noi_dung.CORE_SECTIONS if not any(b.get("section") == s for b in beats)]
+    if missing:
+        bad.append("thiếu phần: " + ", ".join(missing))
+    if is_long and not any((b.get("scene") or {}).get("kind") == "code" for b in beats):
+        bad.append("thiếu cảnh hướng dẫn code")
+    seen = {}
+    for b in beats:
+        scene, title = b.get("scene") or {}, b.get("title", "")
+        if scene.get("kind") not in canh.SCENES:
+            bad.append(f"cảnh «{title}» chưa khai báo hình")
+            continue
+        parts = _parts(scene)
+        if any(p.get("icon") and p["icon"] not in canh.ICONS for p in parts):
+            bad.append(f"cảnh «{title}» dùng biểu tượng không có")
+        if any(p["demo"] not in canh.DEMOS for p in scene.get("steps") or []):
+            bad.append(f"cảnh «{title}» dùng mô phỏng không có")
+        if not is_long:
+            continue
+        spoken, cursor = [canh.norm(w) for w in b.get("spoken", "").split()], 0
+        for p in parts[1:]:
+            i = canh.find_cue(p["at"], spoken, cursor) if p.get("at") else None
+            if i is None:
+                bad.append(f"cảnh «{title}» có bước không khớp lời đọc")
+                break
+            cursor = i + 1
+        if scene["kind"] == "code":
+            for step in scene["steps"]:
+                if any(i >= len(scene["code"]) for i in step.get("hl", [])):
+                    bad.append(f"cảnh «{title}» trỏ sai dòng code")
+                sig = json.dumps({k: v for k, v in step.items() if k not in ("at", "hl", "say", "color")}, sort_keys=True)
+                if seen.get(sig, title) != title:
+                    bad.append(f"cảnh «{title}» lặp lại mô phỏng của «{seen[sig]}»")
+                seen[sig] = title
+    return bad
+
+
+def summary_problems(long_plan, short_plan) -> list[str]:
+    """Short phải là bản rút gọn của bài dài, đúng thứ tự và đúng cảnh."""
+    if not long_plan or not short_plan:
+        return []
+    source = long_plan["beats"]
+    last = -1
+    for b in short_plan["beats"]:
+        i = b.get("origin")
+        if i is None:
+            if b["scene"].get("kind") != "outro":
+                return ["Short có cảnh không lấy từ bài dài"]
+            continue
+        if not (last < i < len(source)) or source[i]["title"] != b["title"] or source[i]["scene"]["kind"] != b["scene"]["kind"]:
+            return ["Short không bám theo bài dài"]
+        last = i
+    return []
 
 
 def _stage_motion(path: Path, duration: float, stage) -> list[str]:
@@ -138,7 +214,7 @@ def _stage_motion(path: Path, duration: float, stage) -> list[str]:
     moved = 0
     for left, right in ((shots[0], shots[1]), (shots[2], shots[3])):
         delta = ImageChops.difference(left, right).convert("L")
-        changed = sum(1 for value in delta.get_flattened_data() if value > 18)
+        changed = sum(delta.histogram()[19:])
         if changed > 80:
             moved += 1
     if moved == 0:
@@ -189,6 +265,9 @@ def check(folder: Path) -> tuple[bool, str]:
             if length and _dark_frames(path, length) >= 2:
                 bad.append("hình đen ở nhiều đoạn")
             bad.extend(_layout_problems(path))
+            bad.extend(scene_problems(_load_plan(path), slot == "dai-iot"))
+            if slot == "short-iot":
+                bad.extend(summary_problems(_load_plan(path.with_name("dai-iot.mp4")), _load_plan(path)))
             layout_file = path.with_suffix(".layout.json")
             stage = None
             if layout_file.exists():
@@ -197,6 +276,8 @@ def check(folder: Path) -> tuple[bool, str]:
                 bad.extend(_stage_motion(path, length, stage))
         if not title or len(title) > 100:
             bad.append(f"tiêu đề {len(title)} ký tự, cần 1–100")
+        if "<" in description or ">" in description or len(description) > 5000:
+            bad.append("mô tả có ký tự < > hoặc dài quá 5000 ký tự")
         if "…" in title or "..." in title:
             bad.append("tiêu đề bị rút gọn")
         for cite in item.get("must_cite") or []:

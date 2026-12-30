@@ -1,540 +1,598 @@
 """Kho bài ESP32/Arduino/IoT tiếng Việt cho kênh Hiếu IoT.
 
-Mỗi dữ kiện lấy từ trang nguồn ghi trong bài. Không bịa số đo.
+Mỗi bài dài đi qua bốn phần: làm được gì, code thế nào, ứng dụng thực tế và
+gợi ý đồ án. Mỗi nhịp lời khai báo cảnh riêng (xem canh.py).
+
+Short không có kịch bản riêng. Nhịp nào của bài dài có `short` thì được rút
+gọn thành một nhịp của Short, dùng lại đúng cảnh đó.
+
+Dữ kiện kỹ thuật lấy từ trang nguồn ghi trong bài. Không bịa số đo.
 Bài đã đăng nằm trong da-dang.json để lịch ngày sau không đăng lại.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
 PUBLISHED = Path(__file__).resolve().parent / "da-dang.json"
 
-THINGSPEAK = (
-    "https://www.mathworks.com/help/thingspeak/measure-arduino-wifi-signal-strength-with-esp32.html",
-    "https://www.mathworks.com/help/thingspeak/writedata.html",
-    "https://www.mathworks.com/help/thingspeak/channel-settings.html",
-    "https://docs.wokwi.com/guides/esp32-wifi",
-)
-GPIO = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/gpio.html"
-WIFI = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/wifi.html"
-ADC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/adc.html"
-LEDC = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/ledc.html"
-START = "https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html"
-I2C = "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/i2c.html"
+DOCS = "https://docs.espressif.com/projects/arduino-esp32/en/latest/"
 
 
-def _beat(kicker, title, lines, spoken, code=""):
-    return {"kicker": kicker, "title": title, "lines": lines, "code": code, "spoken": spoken}
+def doc(page: str) -> str:
+    return f"{DOCS}{page}.html"
 
 
-LESSONS = [
-    {
-        "id": "thingspeak",
-        "source_label": "Nguồn: MathWorks ThingSpeak",
-        "sources": THINGSPEAK,
-        "must_cite": ("MathWorks", "ThingSpeak"),
-        "long_must_cite": ("Wokwi",),
-        "long_title": "ESP32 gửi dữ liệu lên ThingSpeak từng bước",
-        "short_title": "ESP32 gửi số đo lên ThingSpeak trong 15 giây",
-        "long_beats": [
-            _beat("BÀI 1", "ESP32 gửi số đo lên ThingSpeak", ["Một yêu cầu HTTP", "Tài liệu MathWorks"], "ESP32 gửi được số đo lên ThingSpeak bằng một yêu cầu HTTP. Video này làm lại từng bước, theo tài liệu của MathWorks."),
-            _beat("KÊNH", "Mỗi kênh có tối đa 8 trường", ["Bật Field 1", "Đặt tên RSSI", "Lưu kênh"], "Theo tài liệu ThingSpeak của MathWorks, mỗi kênh có tối đa tám trường dữ liệu. Tạo kênh mới, bật Field một, đặt tên RSSI, rồi lưu."),
-            _beat("KHÓA GHI", "Write API Key ở tab API Keys", ["Chỉ dùng khóa ghi của kênh", "Không đưa khóa vào video công khai"], "Write API Key nằm ở tab API Keys của kênh. Đây là khóa để ghi dữ liệu. Không đọc khóa đó thành tiếng, và không để khóa thật trên video công khai."),
-            _beat("GIỚI HẠN", "Tài khoản miễn phí: 15 giây", ["Hai lần gửi cách nhau ít nhất 15 giây"], "Nếu bạn dùng tài khoản miễn phí, MathWorks ghi rõ: gửi dữ liệu lên ThingSpeak mỗi mười lăm giây một lần. Ví dụ ESP32 của họ đặt khoảng chờ đúng mười lăm nghìn mili giây.", "postingInterval = 15 * 1000"),
-            _beat("ĐO WI-FI", "WiFi.RSSI đọc cường độ mạng", ["Ví dụ chính thức dùng ESP32", "Đo nhiều lần rồi lấy trung bình"], "Ví dụ chính thức của MathWorks dùng ESP32 để đo cường độ Wi-Fi. Hàm WiFi chấm RSSI trả về cường độ mạng đang kết nối. Mạch đo nhiều lần rồi lấy trung bình.", "rssi = WiFi.RSSI();"),
-            _beat("THƯ VIỆN", "Nạp WiFi.h rồi điền mạng", ["Tên Wi-Fi", "Mật khẩu", "Write API Key"], "Trong Arduino, nạp thư viện WiFi.h. Điền tên Wi-Fi, mật khẩu, và Write API Key của kênh. Chọn board ESP32 Dev Module và đúng cổng COM.", "#include <WiFi.h>"),
-            _beat("KẾT NỐI", "Chờ WiFi.status bằng WL_CONNECTED", ["Gọi WiFi.begin", "In Connected khi đã vào mạng"], "Khi WiFi.status chưa bằng WL_CONNECTED, gọi WiFi.begin với tên mạng và mật khẩu. Khi đã kết nối, ví dụ của MathWorks in chữ Connected.", "WiFi.begin(ssid, password);"),
-            _beat("GỬI POST", "POST /update tới api.thingspeak.com", ["Header X-THINGSPEAKAPIKEY", "Nội dung field1"], "Để gửi dữ liệu, mở kết nối tới api.thingspeak.com. Gửi POST tới đường dẫn update, kèm header X-THINGSPEAKAPIKEY và nội dung field một.", "POST /update  field1=..."),
-            _beat("CÁCH GET", "GET hoặc POST đều ghi được", ["https://api.thingspeak.com/update", "api_key và field1"], "Tài liệu Write Data của ThingSpeak cho phép GET hoặc POST tới địa chỉ api.thingspeak.com/update. Tham số api_key là Write API Key. field1 là giá trị cần ghi.", "update?api_key=KEY&field1=123"),
-            _beat("KẾT QUẢ", "Thành công trả số bản ghi", ["Mã 200 khi máy chủ nhận", "Thất bại thì phản hồi là 0"], "Nếu ghi thành công, máy chủ trả mã 200 và số thứ tự của bản ghi. Nếu ghi thất bại, phản hồi là 0.", "OK -> entry ID    lỗi -> 0"),
-            _beat("WOKWI", "Chưa có mạch thì dùng Wokwi", ["Mạng ảo Wokwi-GUEST", "Không cần mật khẩu", "Kênh Wi-Fi số 6"], "Nếu chưa có mạch thật, Wokwi mô phỏng ESP32 và có Wi-Fi ảo. Mạng tên Wokwi-GUEST, không cần mật khẩu. Khi gọi WiFi.begin, tài liệu Wokwi ghi kênh 6 để bỏ bước quét mạng.", 'WiFi.begin("Wokwi-GUEST", "", 6);'),
-            _beat("LỖI HAY GẶP", "Sai khóa hoặc gửi quá nhanh", ["Giữ đủ 15 giây", "Đúng Write API Key", "Đã bật Field 1"], "Giữ khoảng cách ít nhất mười lăm giây giữa hai lần gửi trên tài khoản miễn phí. Sai Write API Key thì ThingSpeak không nhận số đo. Field một phải được bật trước khi ghi."),
-            _beat("NGUỒN", "Làm theo tài liệu gốc", ["MathWorks ThingSpeak", "Wokwi ESP32 WiFi"], "Nguồn của video này là tài liệu ThingSpeak của MathWorks và tài liệu Wi-Fi ESP32 của Wokwi. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("ESP32", "Gửi số đo lên ThingSpeak", ["Một yêu cầu HTTP"], "ESP32 gửi số đo lên ThingSpeak bằng một yêu cầu HTTP."),
-            _beat("15 GIÂY", "Tài khoản miễn phí", ["Cách nhau ít nhất 15 giây"], "Tài khoản miễn phí gửi dữ liệu mỗi mười lăm giây một lần."),
-            _beat("GHI", "Ghi tới ThingSpeak", ["api_key và field1"], "Ghi bằng GET hoặc POST tới api.thingspeak.com/update, kèm api key và field một.", "field1"),
-            _beat("KẾT QUẢ", "Thành công ra số bản ghi", ["Thất bại thì trả về 0"], "Thành công thì máy chủ trả số bản ghi. Thất bại thì phản hồi là không."),
-            _beat("NGUỒN", "MathWorks ThingSpeak", ["Đăng ký để xem bài tiếp"], "Nguồn là tài liệu ThingSpeak của MathWorks. Đăng ký kênh để xem bài tiếp."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 gửi số đo lên ThingSpeak từng bước.",
-            "",
-            "Nguồn:",
-            "MathWorks, Wireless Network Signal Strength with ESP32:",
-            THINGSPEAK[0],
-            "MathWorks, Write Data:",
-            THINGSPEAK[1],
-            "MathWorks, Channel Properties:",
-            THINGSPEAK[2],
-            "Wokwi, ESP32 WiFi Networking:",
-            THINGSPEAK[3],
-            "",
-            "Tài khoản ThingSpeak miễn phí gửi dữ liệu mỗi 15 giây một lần.",
-            "Không dán Write API Key thật vào phần bình luận.",
-        ]),
-        "short_description": "\n".join([
-            "ESP32 gửi số đo lên ThingSpeak. Tài khoản miễn phí: mỗi 15 giây một lần.",
-            "Nguồn: MathWorks ThingSpeak Write Data và ví dụ ESP32.",
-            THINGSPEAK[0],
-            THINGSPEAK[1],
-            "#Shorts #ESP32 #ThingSpeak #IoT",
-        ]),
-    },
-    {
-        "id": "gpio",
-        "source_label": "Nguồn: Espressif GPIO",
-        "sources": (GPIO,),
-        "must_cite": ("Espressif", "GPIO"),
-        "long_must_cite": ("pinMode",),
-        "long_title": "ESP32 bật tắt LED và đọc nút nhấn",
-        "short_title": "ESP32 đọc nút nhấn bằng INPUT_PULLUP",
-        "long_beats": [
-            _beat("GPIO", "Chân GPIO đọc và ghi mức số", ["HIGH hoặc LOW", "Dùng cho LED và nút"], "Theo tài liệu GPIO của Espressif cho Arduino ESP32, GPIO dùng để ghi hoặc đọc trạng thái số của một chân. Ví dụ thường gặp là nhấp nháy LED hoặc đọc một nút nhấn."),
-            _beat("HAI CHẾ ĐỘ", "Input nhận tín hiệu, Output xuất tín hiệu", ["Nút dùng chế độ Input", "LED dùng chế độ Output"], "Tài liệu chia hai chế độ. Input nhận trạng thái số từ thiết bị như nút hoặc công tắc. Output đổi trạng thái số để điều khiển thiết bị, ví dụ một đèn LED."),
-            _beat("PINMODE", "pinMode chọn chế độ cho từng chân", ["INPUT", "OUTPUT", "INPUT_PULLUP"], "Hàm pinMode đặt chế độ cho một chân. INPUT là ngõ vào không kéo lên hay kéo xuống. OUTPUT là ngõ ra. INPUT_PULLUP bật điện trở kéo lên bên trong. INPUT_PULLDOWN bật điện trở kéo xuống bên trong.", "pinMode(pin, mode);"),
-            _beat("ĐIỆN TRỞ", "Kéo lên hoặc kéo xuống khoảng 45 kOhm", ["Không khai báo thì chân thả nổi"], "Espressif ghi họ ESP32 hỗ trợ điện trở kéo lên và kéo xuống bên trong khoảng bốn mươi lăm kilo ohm. Nếu không chọn chế độ kéo, chân ở trạng thái trở kháng cao."),
-            _beat("GHI", "digitalWrite chỉ dùng khi chân là OUTPUT", ["Giá trị HIGH hoặc LOW"], "digitalWrite đặt chân OUTPUT thành HIGH hoặc LOW. Tài liệu nói hàm này chỉ dùng khi pinMode đã cấu hình chân đó là OUTPUT.", "digitalWrite(pin, HIGH);"),
-            _beat("ĐỌC", "digitalRead trả HIGH hoặc LOW", ["Chỉ đọc chân đã đặt INPUT"], "digitalRead đọc chân đã cấu hình INPUT. Hàm trả về mức logic HIGH hoặc LOW của chân đó.", "digitalRead(pin);"),
-            _beat("VÍ DỤ", "LED chân 12, nút chân 2", ["Nút dùng INPUT_PULLUP", "Nhấn thì đảo trạng thái LED"], "Ví dụ chính thức đặt LED ở chân mười hai và nút ở chân hai. setup gọi pinMode LED là OUTPUT và nút là INPUT_PULLUP. Trong loop, nếu digitalRead nút bằng không thì đảo trạng thái LED rồi digitalWrite.", "if (!digitalRead(BUTTON))"),
-            _beat("GIỚI HẠN", "Không phải chân nào cũng dùng được", ["Một số GPIO bị hạn chế", "Xem sơ đồ chân của board"], "Tài liệu lưu ý một số GPIO có hạn chế riêng, và không phải mọi GPIO đều đưa ra trên board. Cần xem sơ đồ chân của đúng board đang dùng."),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["GPIO API của Arduino ESP32"], "Nguồn của video này là trang GPIO trong tài liệu Arduino ESP32 của Espressif. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("NÚT", "Đọc nút bằng GPIO", ["Chế độ Input"], "ESP32 đọc nút nhấn bằng chân GPIO ở chế độ Input."),
-            _beat("PULLUP", "Dùng INPUT_PULLUP", ["Điện trở kéo lên bên trong"], "Tài liệu Espressif có chế độ INPUT_PULLUP, bật điện trở kéo lên bên trong."),
-            _beat("ĐỌC", "digitalRead trả HIGH hoặc LOW", ["Chân phải được đặt Input"], "digitalRead trả về HIGH hoặc LOW khi chân đã được đặt Input."),
-            _beat("VÍ DỤ", "Nút chân 2 trong ví dụ gốc", ["Nhấn thì mức đọc bằng không"], "Ví dụ của Espressif đặt nút ở chân hai. Khi digitalRead bằng không thì đảo trạng thái LED."),
-            _beat("NGUỒN", "Espressif GPIO", ["Đăng ký để xem bài tiếp"], "Nguồn là tài liệu GPIO của Espressif. Đăng ký kênh để xem bài tiếp."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 bật tắt LED và đọc nút nhấn bằng GPIO.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 GPIO:",
-            GPIO,
-            "",
-            "pinMode chọn INPUT, OUTPUT, INPUT_PULLUP hoặc INPUT_PULLDOWN.",
-            "digitalWrite chỉ dùng khi chân đã là OUTPUT.",
-        ]),
-        "short_description": "\n".join([
-            "ESP32 đọc nút nhấn bằng INPUT_PULLUP và digitalRead.",
-            "Nguồn: Espressif Arduino-ESP32 GPIO.",
-            GPIO,
-            "#Shorts #ESP32 #GPIO #IoT",
-        ]),
-    },
-    {
-        "id": "wifi-sta",
-        "source_label": "Nguồn: Espressif Wi-Fi",
-        "sources": (WIFI,),
-        "must_cite": ("Espressif", "WiFi"),
-        "long_must_cite": ("WL_CONNECTED",),
-        "long_title": "ESP32 kết nối Wi-Fi ở chế độ STA",
-        "short_title": "ESP32 chờ WL_CONNECTED rồi in địa chỉ IP",
-        "long_beats": [
-            _beat("WI-FI", "ESP32 có chế độ STA và AP", ["STA nối vào mạng có sẵn", "AP tự phát mạng"], "Tài liệu Wi-Fi của Espressif cho Arduino ESP32 mô tả hai cách làm việc. STA, còn gọi là chế độ máy khách, nối ESP32 vào một điểm truy cập. AP, còn gọi là Soft AP, để thiết bị khác nối vào ESP32."),
-            _beat("STA", "STA dùng khi cần vào Internet", ["Mạng do điểm truy cập phát"], "Chế độ STA dùng khi dự án cần nối ESP32 vào một mạng Wi-Fi do điểm truy cập cung cấp. Tài liệu nói đây là chế độ dùng khi muốn kết nối dự án tới Internet."),
-            _beat("THƯ VIỆN", "Gọi WiFi.begin với tên mạng và mật khẩu", ["ssid", "password"], "Cách dùng cơ bản trong tài liệu là gọi WiFi.begin với ssid và password của mạng muốn nối.", "WiFi.begin(ssid, password);"),
-            _beat("CHỜ", "Lặp đến khi trạng thái là WL_CONNECTED", ["WiFi.status", "delay 500"], "Để biết đã nối thành công, tài liệu chờ trong khi WiFi.status khác WL_CONNECTED. Mỗi vòng chờ năm trăm mili giây rồi in một dấu chấm.", "while (WiFi.status() != WL_CONNECTED)"),
-            _beat("IP", "Nối xong thì in WiFi.localIP", ["Địa chỉ do mạng cấp"], "Sau khi nối thành công, tài liệu in địa chỉ IP bằng WiFi.localIP.", "WiFi.localIP();"),
-            _beat("TÊN MÁY", "setHostname phải gọi trước khi bật Wi-Fi", ["Trước begin, softAP, mode hoặc run"], "setHostname phải được gọi trước khi Wi-Fi khởi động bằng WiFi.begin, WiFi.softAP, WiFi.mode hoặc WiFi.run. Muốn đổi tên thì đưa Wi-Fi về WIFI_MODE_NULL rồi đặt lại từ đầu."),
-            _beat("IP TĨNH", "WiFi.config đặt IP cố định", ["Địa chỉ IP", "Gateway", "Subnet"], "Muốn ESP32 luôn có cùng một địa chỉ, gọi WiFi.config với địa chỉ IP, gateway và subnet, rồi mới gọi WiFi.begin. Hàm trả về true nếu cấu hình thành công. Tài liệu chỉ tới ví dụ WiFiClientStaticIP.", "WiFi.config(ip, gateway, subnet);"),
-            _beat("MẤT MẠNG", "setAutoReconnect tự nối lại", ["isConnected kiểm tra kết nối"], "Khi mất kết nối, setAutoReconnect với giá trị true bật chế độ tự nối lại. Hàm isConnected cho biết ESP32 còn đang nối mạng hay không.", "WiFi.setAutoReconnect(true);"),
-            _beat("NGẮT", "WiFi.disconnect chủ động ngắt mạng", ["wifioff tắt sóng", "eraseap xóa cấu hình đã lưu"], "Muốn chủ động ngắt, gọi WiFi.disconnect. Tham số wifioff bằng true thì tắt luôn sóng Wi-Fi. Tham số eraseap bằng true thì xóa cấu hình điểm truy cập đã lưu trong bộ nhớ NVS.", "WiFi.disconnect(true);"),
-            _beat("NHIỀU MẠNG", "WiFiMulti thử nhiều mạng", ["addAP thêm từng mạng", "run tự chọn mạng để nối"], "Nếu có nhiều mạng, thư viện WiFiMulti cho thêm từng mạng bằng addAP, rồi gọi run để thư viện tự lo việc kết nối. Thời gian chờ mặc định của run là năm nghìn mili giây.", "wifiMulti.addAP(ssid, password);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Wi-Fi API của Arduino ESP32"], "Nguồn của video này là trang Wi-Fi API trong tài liệu Arduino ESP32 của Espressif. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("STA", "Nối ESP32 vào Wi-Fi có sẵn", ["Chế độ máy khách"], "Chế độ STA nối ESP32 vào mạng Wi-Fi do điểm truy cập phát."),
-            _beat("BEGIN", "WiFi.begin với ssid và password", ["Đúng tên mạng"], "Gọi WiFi.begin với tên mạng và mật khẩu.", "WiFi.begin(ssid, password);"),
-            _beat("CHỜ", "Chờ WiFi.status bằng WL_CONNECTED", ["Chưa nối thì tiếp tục chờ"], "Chờ đến khi WiFi.status bằng WL_CONNECTED."),
-            _beat("IP", "In địa chỉ bằng WiFi.localIP", ["Sau khi đã nối"], "Khi đã nối, in địa chỉ IP bằng WiFi.localIP."),
-            _beat("NGUỒN", "Espressif Wi-Fi API", ["Đăng ký để xem bài tiếp"], "Nguồn là tài liệu Wi-Fi của Espressif. Đăng ký kênh để xem bài tiếp."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 kết nối Wi-Fi ở chế độ STA bằng WiFi.begin, chờ WiFi.status bằng WL_CONNECTED rồi in địa chỉ IP bằng WiFi.localIP.",
-            "Thêm: WiFi.config đặt IP tĩnh, setAutoReconnect, WiFi.disconnect và WiFiMulti.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 Wi-Fi API:",
-            WIFI,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 chờ WL_CONNECTED rồi in địa chỉ IP bằng WiFi.localIP.",
-            "Nguồn: Espressif Arduino-ESP32 Wi-Fi API.",
-            WIFI,
-            "#Shorts #ESP32 #WiFi #IoT",
-        ]),
-    },
-    {
-        "id": "wifi-scan",
-        "source_label": "Nguồn: Espressif Wi-Fi",
-        "sources": (WIFI,),
-        "must_cite": ("Espressif", "scanNetworks"),
-        "long_must_cite": ("getNetworkInfo",),
-        "long_title": "ESP32 quét mạng Wi-Fi xung quanh",
-        "short_title": "ESP32 lấy tên mạng và RSSI sau khi quét",
-        "long_beats": [
-            _beat("QUÉT", "ESP32 quét được mạng Wi-Fi gần đó", ["scanNetworks", "ssid", "RSSI", "channel"], "ESP32 gọi scanNetworks để quét các điểm truy cập gần đó. Trên hình đã hiện ssid, RSSI và channel sau khi quét xong. Tài liệu Wi-Fi của Espressif ghi API này hỗ trợ quét, ngoài chế độ STA và AP.", "WiFi.scanNetworks();"),
-            _beat("BẮT ĐẦU", "scanNetworks bắt đầu lần quét", ["Có chế độ đồng bộ và bất đồng bộ"], "Hàm scanNetworks bắt đầu quét mạng Wi-Fi đang có. Tham số async chọn quét bất đồng bộ. show_hidden chọn có hiện mạng ẩn hay không.", "WiFi.scanNetworks();"),
-            _beat("BẤT ĐỒNG BỘ", "scanComplete đọc trạng thái khi quét async", ["Gọi sau khi đã bắt đầu"], "Khi quét ở chế độ bất đồng bộ, scanComplete được gọi để lấy trạng thái của lần quét.", "WiFi.scanComplete();"),
-            _beat("ĐỌC", "getNetworkInfo lấy thông tin từng mạng", ["ssid", "kiểu mã hóa", "RSSI", "BSSID", "kênh"], "getNetworkInfo nạp thông tin của một mạng đã quét vào các biến: ssid, encryptionType, RSSI, BSSID và channel.", "WiFi.getNetworkInfo(...)"),
-            _beat("DỌN", "scanDelete xóa kết quả lần quét trước", ["Giải phóng bộ nhớ"], "scanDelete xóa kết quả lần quét trước khỏi RAM.", "WiFi.scanDelete();"),
-            _beat("VÍ DỤ", "Xem WiFiScan trong bộ ví dụ", ["WiFiScan.ino", "WiFiScanAsync.ino"], "Tài liệu chỉ tới hai ví dụ WiFiScan và WiFiScanAsync để xem cách dùng phần quét mạng.", "WiFiScan.ino  WiFiScanAsync.ino"),
-            _beat("THAM SỐ", "scanNetworks còn chỉnh được cách quét", ["passive: quét thụ động", "max_ms_per_chan: 300 ms", "channel: 0 là mọi kênh"], "Ngoài async và show_hidden, scanNetworks còn có tham số passive để quét thụ động, max_ms_per_chan mặc định ba trăm mili giây cho mỗi kênh, và channel mặc định bằng 0 để quét mọi kênh.", "WiFi.scanNetworks(false, false, false, 300, 0);"),
-            _beat("IN DANH SÁCH", "Lặp qua từng mạng đã quét", ["getNetworkInfo theo số thứ tự", "In ssid, RSSI, channel"], "Để in danh sách, chạy vòng lặp qua từng mạng đã quét. Mỗi vòng gọi getNetworkInfo với số thứ tự của mạng, rồi in ssid, RSSI và channel ra Serial. In xong thì gọi scanDelete để dọn bộ nhớ.", "WiFi.getNetworkInfo(i, ssid, enc, rssi, bssid, ch);"),
-            _beat("SỰ KIỆN", "Quét xong phát ARDUINO_EVENT_WIFI_SCAN_DONE", ["Bắt bằng WiFi.onEvent"], "Khi quét xong, Wi-Fi API phát sự kiện ARDUINO_EVENT_WIFI_SCAN_DONE. Có thể bắt sự kiện này bằng WiFi.onEvent thay vì hỏi trạng thái liên tục.", "WiFi.onEvent(onWiFiEvent);"),
-            _beat("LƯU Ý", "Không gọi onEvent trong callback", ["onEvent và removeEvent", "không an toàn luồng"], "Tài liệu cảnh báo WiFi.onEvent và WiFi.removeEvent không an toàn luồng. Không bao giờ gọi hai hàm này từ bên trong một hàm callback.", "WiFi.removeEvent(...);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Wi-Fi API của Arduino ESP32"], "Nguồn của video này là trang Wi-Fi API trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 lấy tên mạng và RSSI sau khi quét. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("QUÉT", "ESP32 quét mạng Wi-Fi", ["scanNetworks", "ssid", "RSSI"], "ESP32 gọi scanNetworks. Trên hình đã hiện ssid và RSSI sau khi quét xong.", "WiFi.scanNetworks();"),
-            _beat("CHỜ", "Quét async thì gọi scanComplete", ["Đọc trạng thái lần quét"], "Nếu quét bất đồng bộ, gọi scanComplete để biết trạng thái.", "WiFi.scanComplete();"),
-            _beat("ĐỌC", "getNetworkInfo lấy ssid và RSSI", ["Kèm kênh và kiểu mã hóa"], "getNetworkInfo lấy ssid, kiểu mã hóa, RSSI, BSSID và kênh của mạng đã quét.", "WiFi.getNetworkInfo(...);"),
-            _beat("DỌN", "scanDelete xóa kết quả cũ", ["Xóa khỏi RAM"], "scanDelete xóa kết quả lần quét trước khỏi RAM.", "WiFi.scanDelete();"),
-            _beat("NGUỒN", "Espressif Wi-Fi API", ["Bài dài: ESP32 quét mạng Wi-Fi xung quanh"], "Bài dài: ESP32 quét mạng Wi-Fi xung quanh."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 quét mạng Wi-Fi bằng scanNetworks rồi đọc tên mạng, RSSI và kênh bằng getNetworkInfo.",
-            "Thêm: scanComplete khi quét bất đồng bộ, scanDelete và sự kiện ARDUINO_EVENT_WIFI_SCAN_DONE.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 Wi-Fi API:",
-            WIFI,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 quét bằng scanNetworks rồi lấy tên mạng và RSSI bằng getNetworkInfo.",
-            "Nguồn: Espressif Arduino-ESP32 Wi-Fi API.",
-            WIFI,
-            "#Shorts #ESP32 #WiFi #IoT",
-        ]),
-    },
-    {
-        "id": "adc",
-        "source_label": "Nguồn: Espressif ADC",
-        "sources": (ADC,),
-        "must_cite": ("Espressif", "analogRead"),
-        "long_must_cite": ("analogReadMilliVolts",),
-        "long_title": "ESP32 đọc cảm biến analog bằng ADC",
-        "short_title": "ESP32 đổi số analogRead sang millivolt",
-        "long_beats": [
-            _beat("ADC", "ADC đổi điện áp thành số", ["Dùng cho cảm biến analog"], "Tài liệu ADC của Espressif nói bộ chuyển đổi này đổi tín hiệu analog, chẳng hạn điện áp, thành dạng số để vi điều khiển đọc và xử lý. Nhiều cảm biến nhiệt độ, áp suất, lực đưa ra điện áp analog."),
-            _beat("ONESHOT", "analogRead đọc một lần", ["Tương thích hàm Arduino"], "Chế độ OneShot tương thích với analogRead của Arduino. Gọi analogRead hoặc analogReadMilliVolts sẽ trả về kết quả của một lần chuyển đổi trên chân đã chọn."),
-            _beat("THÔ", "analogRead trả giá trị thô", ["Chưa hiệu chuẩn"], "analogRead trả giá trị analog thô, chưa hiệu chuẩn, của chân hoặc kênh ADC.", "analogRead(pin);"),
-            _beat("MILLIVOLT", "analogReadMilliVolts trả millivolt đã hiệu chuẩn", ["Đơn vị millivolt"], "analogReadMilliVolts đọc rồi đổi sang kết quả đã hiệu chuẩn, đơn vị millivolt. Trong tài liệu tên hàm viết là analogReadMilliVolts.", "analogReadMilliVolts(pin);"),
-            _beat("ĐỘ PHÂN GIẢI", "Mặc định 12 bit, ESP32-S2 bản v0.0 là 13 bit", ["analogReadResolution đổi độ phân giải"], "Độ phân giải mặc định của analogRead là 12 bit, dải từ 0 đến 4095. Riêng ESP32-S2 bản chip v0.0 thì mặc định 13 bit, dải từ 0 đến 8191, do lỗi ADC-112. Bản sau dùng lại 12 bit. analogReadResolution đặt lại độ phân giải này.", "analogReadResolution(12);"),
-            _beat("SUY HAO", "Mức suy hao đổi dải điện áp đo được", ["Xem bảng theo từng chip"], "Điện áp vào có thể bị suy hao trước khi vào ADC. Tài liệu có bốn mức suy hao. Suy hao càng cao thì điện áp đo được càng cao. Dải đo cụ thể khác nhau theo từng chip, phải xem bảng trong trang ADC."),
-            _beat("VÍ DỤ", "Đọc chân A0 rồi in ra Serial", ["Serial 115200", "analogReadResolution 12"], "Cửa sổ Serial hiện A0, analogRead và analogReadMilliVolts. Ví dụ trong tài liệu mở Serial ở 115200, đặt độ phân giải 12 bit, đọc analogRead và analogReadMilliVolts trên chân A0, rồi in hai giá trị đó. Số GPIO của A0 khác nhau theo từng chip.", "analogReadMilliVolts(A0);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["ADC API của Arduino ESP32"], "Nguồn của video này là trang ADC trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 đổi số analogRead sang millivolt. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("ADC", "Đọc điện áp analog trên ESP32", ["Đổi thành số"], "Trên hình, ADC đổi điện áp analog thành số."),
-            _beat("THÔ", "analogRead trả số chưa hiệu chuẩn", ["Một lần chuyển đổi"], "Trên hình, analogRead trả số chưa hiệu chuẩn."),
-            _beat("MV", "analogReadMilliVolts trả millivolt", ["Kết quả đã hiệu chuẩn"], "Trên hình, analogReadMilliVolts trả millivolt đã hiệu chuẩn."),
-            _beat("BIT", "Mặc định 12 bit", ["ESP32-S2 bản v0.0 là 13 bit"], "Trên hình, mặc định 12 bit. Riêng ESP32-S2 bản v0.0 là 13 bit."),
-            _beat("NGUỒN", "Espressif ADC", ["Bài dài: ESP32 đọc cảm biến analog bằng ADC"], "Bài dài: ESP32 đọc cảm biến analog bằng ADC."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 đọc cảm biến analog bằng ADC: analogRead trả số chưa hiệu chuẩn, analogReadMilliVolts đổi sang millivolt.",
-            "Bài này đi theo tài liệu ADC của Espressif cho Arduino ESP32, gồm độ phân giải mặc định và ví dụ đọc chân A0.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 ADC:",
-            ADC,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 đổi số analogRead sang millivolt bằng analogReadMilliVolts.",
-            "analogRead trả số chưa hiệu chuẩn. analogReadMilliVolts trả millivolt đã hiệu chuẩn.",
-            "Nguồn: Espressif Arduino-ESP32 ADC.",
-            ADC,
-            "#Shorts #ESP32 #ADC #IoT",
-        ]),
-    },
-    {
-        "id": "ledc",
-        "source_label": "Nguồn: Espressif LEDC",
-        "sources": (LEDC,),
-        "must_cite": ("Espressif", "ledcAttach"),
-        "long_must_cite": ("ledcFade",),
-        "long_title": "ESP32 làm mờ LED bằng PWM",
-        "short_title": "ESP32 gắn chân LED vào ledcAttach",
-        "long_beats": [
-            _beat("LEDC", "LEDC chỉnh độ sáng LED bằng PWM", ["Cũng tạo được xung PWM cho việc khác"], "Tài liệu LEDC của Espressif nói ngoại vi này chủ yếu để chỉnh cường độ LED, và cũng dùng được để tạo tín hiệu PWM cho mục đích khác."),
-            _beat("KÊNH", "Số kênh LEDC khác nhau theo từng chip", ["ESP32 có 16 kênh", "Xem bảng trong tài liệu"], "Tài liệu có bảng số kênh theo từng chip. ESP32 và ESP32-S31 có 16 kênh. ESP32-S2, ESP32-S3 và ESP32-P4 có 8 kênh. ESP32-C3, ESP32-C5, ESP32-C6 và ESP32-H2 có 6 kênh."),
-            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh được chọn tự động"], "ledcAttach gắn một chân với tần số và độ phân giải. Kênh LEDC được chọn tự động. Hàm trả về true nếu cấu hình thành công. Hai chân cùng tần số và cùng độ phân giải thì dùng chung một timer.", "ledcAttach(pin, freq, resolution);"),
-            _beat("BIT", "Độ phân giải 1 đến 14 bit", ["ESP32 lên tới 20 bit"], "Độ phân giải từ 1 đến 14 bit. Riêng ESP32 thì từ 1 đến 20 bit."),
-            _beat("GHI", "ledcWrite đặt duty cho chân", ["Sáng hẳn là 2 mũ độ phân giải"], "ledcWrite đặt duty cho chân LEDC. Dải hợp lệ từ 0 đến 2 mũ độ phân giải, và mức đó là sáng hẳn. Hàm trả về true nếu đặt duty thành công. ledcRead đọc duty đang cấu hình của chân đó.", "ledcWrite(pin, duty);"),
-            _beat("MỜ", "ledcFade chạy từ duty đầu tới duty đích", ["Có thời gian tối đa"], "ledcFade bắt đầu làm mờ từ duty đầu tới duty đích, trong thời gian tối đa tính bằng mili giây. Duty đầu và duty đích cũng nằm trong dải từ 0 đến 2 mũ độ phân giải.", "ledcFade(pin, start, target, ms);"),
-            _beat("VÍ DỤ", "Ví dụ gốc: 5000 Hz, 12 bit, chân 4", ["Duty từ 0 tới 4096", "Thời gian 3000 ms"], "Ví dụ fade trong tài liệu dùng độ phân giải 12 bit, tần số 5000 Hz, chân LED số 4. Fade bật đi từ duty 0 tới 4096 trong 3000 mili giây. Ở bản 4.0, 4096 là mức sáng hẳn của độ phân giải 12 bit.", "ledcFade(LED_PIN, 0, 4096, 3000);"),
-            _beat("ANALOGWRITE", "analogWrite mặc định từ 0 đến 255", ["0 là tắt hẳn", "255 là sáng hẳn"], "analogWrite ghi giá trị analog tương thích Arduino. Độ phân giải mặc định là 8 bit, nên dải từ 0, luôn tắt, đến 255, luôn bật. analogWrite vẫn dùng dải này, khác với ledcWrite.", "analogWrite(pin, value);"),
-            _beat("BÁO XONG", "ledcFadeWithInterrupt gọi hàm khi xong", ["Ví dụ dùng cờ fade_ended"], "ledcFadeWithInterrupt làm mờ giống ledcFade, nhưng gọi thêm một hàm của bạn khi ngắt kích hoạt. Ví dụ fade trong tài liệu bật cờ fade_ended trong hàm đó, rồi loop đọc cờ để đổi chiều làm mờ.", "ledcFadeWithInterrupt(pin, 0, 4096, 3000, isr);"),
-            _beat("ÂM THANH", "ledcWriteTone phát xung 50 phần trăm", ["Tần số 0 thì duty về 0", "ledcWriteNote phát theo nốt"], "ledcWriteTone đặt chân LEDC phát xung PWM năm mươi phần trăm ở tần số đã chọn. Tần số bằng 0 thì duty về 0. ledcWriteNote phát theo nốt nhạc và quãng tám.", "ledcWriteTone(pin, freq);"),
-            _beat("ĐỔI VÀ GỠ", "Đổi tần số hoặc gỡ chân khỏi LEDC", ["ledcChangeFrequency", "ledcDetach"], "ledcChangeFrequency đổi tần số và độ phân giải của timer mà chân đang dùng. Mọi kênh dùng chung timer đó cũng nhận tần số và độ phân giải mới. ledcDetach gỡ chân khỏi LEDC và trả về true nếu gỡ thành công.", "ledcDetach(pin);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["LEDC API của Arduino ESP32"], "Nguồn của video này là trang LEDC trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 gắn chân LED vào ledcAttach. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("PWM", "Làm mờ LED bằng LEDC", ["Xung PWM"], ""),
-            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh chọn tự động"], "Trên hình, ledcAttach gắn chân với tần số và độ phân giải.", "ledcAttach(pin, freq, resolution);"),
-            _beat("GHI", "ledcWrite đặt duty", ["Sáng hẳn là 2 mũ độ phân giải"], "Trên hình, ledcWrite đặt duty. Sáng hẳn là 2 mũ độ phân giải.", "ledcWrite(pin, duty);"),
-            _beat("MỜ", "ledcFade chạy trong một khoảng thời gian", ["Từ duty đầu tới duty đích"], "Trên hình, ledcFade chạy từ duty đầu tới duty đích.", "ledcFade(pin, start, target, ms);"),
-            _beat("NGUỒN", "Espressif LEDC", ["Bài dài: ESP32 làm mờ LED bằng PWM"], "Nguồn Espressif. Bài dài: ESP32 làm mờ LED bằng PWM."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 làm mờ LED bằng ledcAttach, ledcWrite và ledcFade.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 LEDC:",
-            LEDC,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 gắn chân LED vào ledcAttach rồi chỉnh duty.",
-            "Nguồn: Espressif Arduino-ESP32 LEDC.",
-            LEDC,
-            "#Shorts #ESP32 #PWM #IoT",
-        ]),
-    },
-    {
-        "id": "softap",
-        "source_label": "Nguồn: Espressif Wi-Fi",
-        "sources": (WIFI,),
-        "must_cite": ("Espressif", "softAP"),
-        "long_must_cite": ("softAPIP",),
-        "long_title": "ESP32 tự phát Wi-Fi bằng Soft AP",
-        "short_title": "ESP32 phát Wi-Fi riêng bằng softAP",
-        "long_beats": [
-            _beat("AP", "Soft AP để thiết bị khác nối vào ESP32", ["ESP32 tự phát một mạng"], "Tài liệu Wi-Fi của Espressif nói ở chế độ AP, ESP32 làm điểm truy cập và nhận kết nối từ các máy khác bằng cách phát một mạng Wi-Fi."),
-            _beat("DÙNG", "Có thể chạy máy chủ HTTP trên ESP32", ["Máy khác vào mạng của ESP32"], "Tài liệu nêu chế độ này dùng được để phục vụ máy chủ HTTP hoặc HTTPS ngay trên ESP32."),
-            _beat("BẬT", "softAP nhận tên mạng và mật khẩu", ["Kênh mặc định là 1", "Tối đa kết nối mặc định là 4"], "softAP cấu hình điểm truy cập và trả về true nếu thành công. Tham số gồm ssid, mật khẩu, kênh mặc định 1, ẩn tên mạng mặc định 0, số kết nối tối đa mặc định 4. ftm_responder mặc định false, chỉ dùng cho ESP32-S2 và ESP32-C3.", 'WiFi.softAP(ssid, password);'),
-            _beat("IP", "softAPIP trả địa chỉ của điểm truy cập", ["Địa chỉ IP nội bộ"], "softAPIP trả địa chỉ IP của Soft AP.", "WiFi.softAPIP();"),
-            _beat("ĐẾM", "softAPgetStationNum đếm máy đang nối", ["Số máy đang kết nối"], "softAPgetStationNum trả về số máy đang nối vào Soft AP.", "WiFi.softAPgetStationNum();"),
-            _beat("TÊN", "softAPSSID đọc lại tên mạng đang phát", ["SSID của AP"], "softAPSSID trả về SSID của điểm truy cập.", "WiFi.softAPSSID();"),
-            _beat("TẮT", "softAPdisconnect ngắt chế độ AP", ["Có thể tắt luôn Wi-Fi"], "softAPdisconnect ngắt Soft AP. Tham số wifioff mặc định là false.", "WiFi.softAPdisconnect();"),
-            _beat("MẬT KHẨU", "Mật khẩu phải dài hơn 7 ký tự", ["Bỏ mật khẩu thì mạng mở"], "Ví dụ WiFiAccessPoint trong tài liệu ghi chú: mật khẩu hợp lệ phải dài hơn bảy ký tự. Muốn mạng mở thì bỏ tham số mật khẩu.", 'WiFi.softAP("yourAP", "yourPassword");'),
-            _beat("IP TĨNH", "softAPConfig đặt IP cố định cho AP", ["Mặt nạ từ /24 đến /28", "Sai mặt nạ thì trả false"], "softAPConfig đặt địa chỉ IP cố định cho điểm truy cập, cùng với gateway và subnet. Hàm trả về true nếu cấu hình thành công. Mặt nạ subnet của Soft AP phải liên tục và nằm từ hai mươi tư đến hai mươi tám. Mặt nạ không hợp lệ thì hàm trả về false, không đổi IP đang có và không đổi trạng thái máy chủ DHCP.", "WiFi.softAPConfig(ip, gateway, subnet);"),
-            _beat("VÍ DỤ", "Phát Wi-Fi rồi mở web cổng 80", ["softAP trả false là lỗi", "NetworkServer ở cổng 80"], "Ví dụ WiFiAccessPoint nạp WiFi.h, WiFiAP.h và NetworkClient.h, rồi gọi softAP. Nếu hàm trả về false thì ghi lỗi tạo Soft AP thất bại. Nếu thành công, ví dụ in địa chỉ từ softAPIP, rồi mở NetworkServer ở cổng 80.", "NetworkServer server(80);"),
-            _beat("SỰ KIỆN", "Biết khi có máy nối vào", ["AP_STACONNECTED", "AP_STAIPASSIGNED"], "Khi có máy nối vào, Wi-Fi API phát sự kiện ARDUINO_EVENT_WIFI_AP_STACONNECTED. Khi ESP32 cấp địa chỉ IP cho máy đó, sự kiện là ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED.", "WiFi.onEvent(onWiFiEvent);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Wi-Fi API của Arduino ESP32"], "Nguồn của video này là trang Wi-Fi API trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 phát Wi-Fi riêng bằng softAP. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("AP", "ESP32 tự phát một mạng Wi-Fi", ["Chế độ Soft AP"], "Trên hình, Soft AP để ESP32 tự phát một mạng Wi-Fi."),
-            _beat("BẬT", "Gọi softAP với tên mạng và mật khẩu", ["Kênh mặc định là 1"], "Trên hình là code gọi softAP với tên mạng và mật khẩu. Kênh mặc định là 1.", "WiFi.softAP(ssid, password);"),
-            _beat("IP", "softAPIP trả địa chỉ của AP", ["Địa chỉ nội bộ"], "Trên hình, Serial in softAPIP, địa chỉ IP của điểm truy cập.", "WiFi.softAPIP();"),
-            _beat("ĐẾM", "softAPgetStationNum đếm máy đang nối", ["Số kết nối hiện tại"], "Trên hình, softAPgetStationNum đếm số máy đang nối vào ESP32."),
-            _beat("NGUỒN", "Espressif Wi-Fi API", ["Bài dài: ESP32 tự phát Wi-Fi bằng Soft AP"], "Nguồn Espressif. Bài dài: ESP32 tự phát Wi-Fi bằng Soft AP."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 tự phát Wi-Fi bằng softAP, đọc địa chỉ IP bằng softAPIP và đếm máy đang nối bằng softAPgetStationNum.",
-            "Thêm: softAPConfig đặt IP tĩnh với mặt nạ từ /24 đến /28, softAPdisconnect, và ví dụ WiFiAccessPoint dùng NetworkServer ở cổng 80.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 Wi-Fi API:",
-            WIFI,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 phát Wi-Fi riêng bằng softAP.",
-            "Nguồn: Espressif Arduino-ESP32 Wi-Fi API.",
-            WIFI,
-            "#Shorts #ESP32 #WiFi #IoT",
-        ]),
-    },
-    {
-        "id": "interrupt",
-        "source_label": "Nguồn: Espressif GPIO",
-        "sources": (GPIO,),
-        "must_cite": ("Espressif", "attachInterrupt"),
-        "long_must_cite": ("FALLING",),
-        "long_title": "ESP32 bắt sự kiện nút bằng ngắt GPIO",
-        "short_title": "ESP32 gắn ngắt FALLING cho nút nhấn",
-        "long_beats": [
-            _beat("NGẮT", "GPIO của ESP32 hỗ trợ ngắt", ["attachInterrupt gắn hàm vào chân"], "Tài liệu GPIO của Espressif ghi ngoại vi GPIO trên ESP32 hỗ trợ ngắt."),
-            _beat("GẮN", "attachInterrupt gắn hàm xử lý vào chân", ["pin", "handler", "mode"], "attachInterrupt gắn ngắt vào một chân. Cần số chân, hàm xử lý, và chế độ ngắt.", "attachInterrupt(pin, handler, mode);"),
-            _beat("CHẾ ĐỘ", "Có RISING, FALLING và CHANGE", ["Còn DISABLED, ONLOW, ONHIGH"], "Các chế độ tài liệu liệt kê gồm DISABLED, RISING, FALLING, CHANGE, ONLOW, ONHIGH, ONLOW_WE và ONHIGH_WE."),
-            _beat("THAM SỐ", "attachInterruptArg truyền thêm con trỏ", ["Dùng khi hàm cần dữ liệu"], "attachInterruptArg gắn ngắt và truyền thêm một con trỏ đối số vào hàm xử lý.", "attachInterruptArg(pin, isr, &button, FALLING);"),
-            _beat("VÍ DỤ", "Hai nút chân 23 và chân 18", ["INPUT_PULLUP", "Ngắt FALLING"], "Ví dụ ngắt trong tài liệu đặt nút một ở chân 23 và nút hai ở chân 18. Cả hai dùng INPUT_PULLUP. Nút một gắn bằng attachInterruptArg với chế độ FALLING. Nút hai gắn bằng attachInterrupt cũng với FALLING."),
-            _beat("ĐẾM", "Hàm ngắt tăng số lần nhấn", ["loop chỉ in khi cờ pressed bật"], "Khi nút được nhấn, hàm ngắt tăng biến đếm và bật cờ pressed. Trong loop, nếu cờ bật thì in số lần nhấn rồi tắt cờ."),
-            _beat("GỠ", "detachInterrupt gỡ ngắt khỏi chân", ["Ví dụ gỡ sau 10000 ms"], "detachInterrupt gỡ ngắt của một chân. Trong ví dụ, sau 10000 mili giây chương trình gỡ ngắt của nút một.", "detachInterrupt(pin);"),
-            _beat("KÉO LÊN", "INPUT_PULLUP dùng điện trở trong chip", ["Khoảng 45 kΩ", "Không kéo thì chân thả nổi"], "Nút trong ví dụ dùng INPUT_PULLUP. Tài liệu GPIO ghi ESP32 có điện trở kéo lên và kéo xuống bên trong, khoảng bốn mươi lăm kilo ohm. Nếu không đặt kéo lên hay kéo xuống, chân ở trạng thái trở kháng cao.", "pinMode(23, INPUT_PULLUP);"),
-            _beat("HÀM NGẮT", "Hàm ngắt khai báo ARDUINO_ISR_ATTR", ["Chỉ tăng biến đếm và bật cờ", "Việc in Serial để trong loop"], "Hàm ngắt trong ví dụ được khai báo với ARDUINO_ISR_ATTR. Hàm chỉ tăng biến đếm và bật cờ pressed. Việc in ra Serial được để trong loop, không làm trong hàm ngắt.", "void ARDUINO_ISR_ATTR isr()"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["GPIO API của Arduino ESP32"], "Nguồn của video này là trang GPIO trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 gắn ngắt FALLING cho nút nhấn. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("NGẮT", "ESP32 bắt sự kiện nút bằng ngắt", ["GPIO hỗ trợ ngắt"], "Trên hình, ngắt GPIO bắt sự kiện khi nhấn nút."),
-            _beat("GẮN", "attachInterrupt cần chân, hàm và chế độ", ["Ví dụ dùng FALLING"], "Trên hình là code attachInterrupt, gắn hàm xử lý vào chân kèm chế độ ngắt.", "attachInterrupt(pin, handler, mode);"),
-            _beat("FALLING", "FALLING bắt lúc tín hiệu xuống", ["Ví dụ nút dùng chế độ này"], "Trên hình, FALLING là chế độ ngắt nút trong ví dụ của Espressif."),
-            _beat("GỠ", "detachInterrupt gỡ ngắt", ["Gỡ theo số chân"], "Trên hình, detachInterrupt gỡ ngắt khỏi chân đã chọn."),
-            _beat("NGUỒN", "Espressif GPIO", ["Bài dài: ESP32 bắt sự kiện nút bằng ngắt GPIO"], "Nguồn Espressif. Bài dài: ESP32 bắt sự kiện nút bằng ngắt GPIO."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 bắt sự kiện nút bằng attachInterrupt và chế độ FALLING.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 GPIO:",
-            GPIO,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 gắn ngắt FALLING cho nút nhấn bằng attachInterrupt.",
-            "Nguồn: Espressif Arduino-ESP32 GPIO.",
-            GPIO,
-            "#Shorts #ESP32 #GPIO #IoT",
-        ]),
-    },
-    {
-        "id": "gioi-thieu",
-        "source_label": "Nguồn: Espressif Arduino-ESP32",
-        "sources": (START,),
-        "must_cite": ("Espressif", "ESP32"),
-        "long_must_cite": ("Arduino",),
-        "long_title": "ESP32 là gì và Arduino ESP32 dùng để làm gì",
-        "short_title": "ESP32 có Wi-Fi 2.4 GHz và Bluetooth",
-        "long_beats": [
-            _beat("ESP32", "ESP32 là chip Wi-Fi và Bluetooth", ["Một chip, băng 2.4 GHz"], "Tài liệu bắt đầu của Espressif ghi ESP32 là một SoC Wi-Fi và Bluetooth băng 2.4 GHz, do Espressif Systems thiết kế."),
-            _beat("IOT", "Chip này làm cho thiết bị IoT", ["Di động", "Thiết bị đeo", "IoT"], "Tài liệu nói ESP32 được thiết kế cho điện tử di động, thiết bị đeo và ứng dụng Internet of Things."),
-            _beat("TIẾT KIỆM", "Có nhiều chế độ nguồn", ["Clock gating", "Power scaling"], "Chip có các đặc điểm tiết kiệm năng lượng như clock gating, nhiều chế độ nguồn, và điều chỉnh công suất động."),
-            _beat("THỨC", "Có thể ngủ rồi thức khi có điều kiện", ["Giảm thời gian chạy"], "Trong ví dụ nút cảm biến IoT công suất thấp, ESP32 thức theo chu kỳ và chỉ thức khi phát hiện điều kiện đã đặt. Chu kỳ làm việc thấp giúp giảm năng lượng tiêu thụ."),
-            _beat("CÔNG SUẤT", "Công suất phát điều chỉnh được", ["Đổi giữa tầm phủ và điện năng"], "Công suất bộ khuếch đại phát điều chỉnh được, để cân giữa tầm liên lạc, tốc độ dữ liệu và mức tiêu thụ."),
-            _beat("DẠNG", "Có dạng chip hoặc module", ["Hai cách đóng gói"], "Tài liệu ghi dòng ESP32 có dạng chip hoặc module."),
-            _beat("CORE", "Arduino ESP32 do Espressif hỗ trợ", ["Cài bằng Boards Manager"], "Dự án Arduino ESP32 được Espressif Systems và cộng đồng hỗ trợ. Tài liệu khuyên cài bằng Boards Manager.", "Boards Manager"),
-            _beat("CHIP", "Nhiều dòng chip được hỗ trợ ổn định", ["ESP32 đến ESP32-S31", "C2 và C61 cần ESP-IDF"], "Bảng hỗ trợ ổn định gồm ESP32, ESP32-C3, ESP32-C5, ESP32-C6, ESP32-H2, ESP32-P4, ESP32-S2, ESP32-S3 và ESP32-S31. ESP32-C2 và ESP32-C61 cũng được hỗ trợ, nhưng cần dùng Arduino như một thành phần ESP-IDF hoặc dựng lại thư viện tĩnh."),
-            _beat("MÁY TÍNH", "Chạy trên Windows, Linux và macOS", ["IDE hỗ trợ: Arduino IDE"], "Tài liệu ghi Arduino ESP32 hỗ trợ ba hệ điều hành Windows, Linux và macOS. IDE được liệt kê trong tài liệu là Arduino IDE.", "Windows  Linux  macOS"),
-            _beat("VÍ DỤ", "Cài xong có sẵn ví dụ cho ESP32", ["Menu Examples", "Thư mục từng thư viện"], "Sau khi cài, các ví dụ dành riêng cho ESP32 nằm trong menu Examples, hoặc trong thư mục của từng thư viện.", "Examples"),
-            _beat("LƯU Ý", "Chỉ kiểm thử trên chip ESP32", ["Không bảo đảm chạy với ESP8266"], "Core này và các thư viện chỉ được kiểm thử trên các chip ESP32 trong danh sách. Tài liệu ghi không bảo đảm tương thích với ESP8266 hay các nền tảng không phải ESP32."),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["Getting Started Arduino ESP32"], "Nguồn của video này là trang Getting Started của tài liệu Arduino ESP32 do Espressif công bố. Short cùng bài: ESP32 có Wi-Fi 2.4 GHz và Bluetooth. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("ESP32", "Một chip có Wi-Fi và Bluetooth", ["Băng 2.4 GHz"], "Trên hình, ESP32 có Wi-Fi và Bluetooth băng 2.4 GHz."),
-            _beat("IOT", "Thiết kế cho thiết bị IoT", ["Cả thiết bị đeo"], "Trên hình, ứng dụng IoT gồm thiết bị di động và thiết bị đeo."),
-            _beat("NGỦ", "Thức theo chu kỳ khi có điều kiện", ["Chỉ thức khi cần"], "Trên hình, chip thức theo chu kỳ và chỉ thức khi có điều kiện đã đặt."),
-            _beat("CORE", "Lập trình bằng Arduino ESP32", ["Cài bằng Boards Manager"], "Trên hình, Boards Manager cài Arduino ESP32 để lập trình.", "Boards Manager"),
-            _beat("NGUỒN", "Espressif Getting Started", ["Bài dài: ESP32 là gì và Arduino ESP32 dùng để làm gì"], "Nguồn Espressif. Bài dài: ESP32 là gì và Arduino ESP32 dùng để làm gì."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 là chip Wi-Fi và Bluetooth 2.4 GHz dùng cho IoT. Bài này đi theo tài liệu Arduino ESP32.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 Getting Started:",
-            START,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 có Wi-Fi 2.4 GHz và Bluetooth.",
-            "Nguồn: Espressif Arduino-ESP32 Getting Started.",
-            START,
-            "#Shorts #ESP32 #IoT",
-        ]),
-    },
-    {
-        "id": "i2c",
-        "source_label": "Nguồn: Espressif I2C",
-        "sources": (I2C,),
-        "must_cite": ("Espressif", "endTransmission"),
-        "long_must_cite": ("Wire",),
-        "long_title": "ESP32 đọc thiết bị trên bus I2C",
-        "short_title": "ESP32 nối SDA và SCL cho bus I2C",
-        "long_beats": [
-            _beat("I2C", "I2C nối thiết bị bằng hai dây", ["SDA là dây dữ liệu", "SCL là dây clock"], "Tài liệu I2C của Espressif ghi I2C, còn gọi là TWI, là cách giao tiếp nối tiếp dùng trong khoảng cách ngắn. Hai dây đó là SDA, dây dữ liệu, và SCL, dây clock."),
-            _beat("ĐỊA CHỈ", "Mỗi thiết bị có địa chỉ 7 bit", ["Tối đa 128 thiết bị trên bus"], "Nhiều thiết bị có thể nằm trên cùng hai dây. Mỗi thiết bị có một địa chỉ bảy bit riêng, tối đa một trăm hai mươi tám thiết bị."),
-            _beat("KÉO LÊN", "SDA và SCL cần điện trở kéo lên", ["Giá trị xem datasheet của thiết bị"], "Tài liệu ghi dây SDA và SCL cần điện trở kéo lên. Giá trị điện trở và điện áp làm việc phải xem datasheet của thiết bị."),
-            _beat("MASTER", "Master tạo clock và mở giao tiếp", ["Slave trả lời khi đúng địa chỉ"], "Ở chế độ master, ESP32 tạo tín hiệu clock và mở giao tiếp với thiết bị slave. Slave dùng clock của master và trả lời khi địa chỉ đích trùng địa chỉ của nó."),
-            _beat("CHÂN", "Generic ESP32 mặc định GPIO21 và GPIO22", ["setPins gọi trước begin"], "Trên board Generic ESP32, chân mặc định là GPIO hai mươi mốt cho SDA và GPIO hai mươi hai cho SCL. setPins đổi chân và phải gọi trước begin.", "Wire.setPins(21, 22);"),
-            _beat("GHI", "write chỉ đưa dữ liệu vào bộ đệm", ["endTransmission mới gửi tới slave"], "write không ghi thẳng tới thiết bị. Hàm này đưa dữ liệu vào bộ đệm. endTransmission mới gửi các byte trong bộ đệm tới slave.", "Wire.endTransmission(true);"),
-            _beat("ĐỌC", "requestFrom hỏi số byte cần đọc", ["readBytes lấy dữ liệu đã nhận"], "requestFrom hỏi thiết bị theo địa chỉ và số byte. Hàm trả về số byte đã đọc. readBytes lấy các byte đó.", "Wire.requestFrom(0x55, 16);"),
-            _beat("VÍ DỤ", "Ví dụ master dùng địa chỉ 0x55", ["Chờ 5000 ms", "Đọc 16 byte"], "Ví dụ WireMaster mở Wire bằng begin, chờ năm nghìn mili giây, gửi tới địa chỉ 0x55, rồi gọi requestFrom để đọc mười sáu byte."),
-            _beat("SLAVE", "slaveWrite chỉ bắt buộc trên ESP32", ["Không gọi trong onRequest"], "slaveWrite chỉ bắt buộc trên ESP32. ESP32-S2 và ESP32-C3 không cần hàm này. Không gọi slaveWrite bên trong onRequest. Trong callback đó dùng Wire.write.", "Wire.slaveWrite(message, size);"),
-            _beat("TIMEOUT", "Timeout mặc định là 50 ms", ["setTimeOut đổi thời gian chờ"], "setTimeOut đặt thời gian chờ của bus, đơn vị mili giây. Giá trị mặc định là năm mươi mili giây.", "Wire.setTimeOut(50);"),
-            _beat("NGUỒN", "Làm theo tài liệu Espressif", ["I2C API của Arduino ESP32"], "Nguồn của video này là trang I2C trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 nối SDA và SCL cho bus I2C. Đăng ký kênh để xem bài ESP32 tiếp theo."),
-        ],
-        "short_beats": [
-            _beat("I2C", "I2C dùng hai dây SDA và SCL", ["Khoảng cách ngắn"], "Trên hình, SDA và SCL là hai dây I2C nối thiết bị."),
-            _beat("KÉO LÊN", "SDA và SCL cần điện trở kéo lên", ["Xem datasheet"], "Trên hình, điện trở kéo lên cần cho SDA và SCL. Giá trị xem datasheet."),
-            _beat("CHÂN", "Generic ESP32 dùng chân 21 và 22", ["SDA rồi SCL"], "Trên hình, SDA ở GPIO21 và SCL ở GPIO22, mặc định của Generic ESP32."),
-            _beat("GHI", "endTransmission mới gửi byte", ["write chỉ vào bộ đệm"], "Trên hình, write chỉ đưa byte vào bộ đệm. endTransmission mới gửi tới thiết bị."),
-            _beat("NGUỒN", "Espressif I2C", ["Bài dài: ESP32 đọc thiết bị trên bus I2C"], "Nguồn Espressif. Bài dài: ESP32 đọc thiết bị trên bus I2C."),
-        ],
-        "long_description": "\n".join([
-            "ESP32 đọc thiết bị trên bus I2C bằng Wire. write đưa dữ liệu vào bộ đệm, endTransmission mới gửi tới slave.",
-            "Trên Generic ESP32, SDA mặc định là GPIO21 và SCL mặc định là GPIO22. SDA và SCL cần điện trở kéo lên.",
-            "",
-            "Nguồn:",
-            "Espressif, Arduino-ESP32 I2C:",
-            I2C,
-        ]),
-        "short_description": "\n".join([
-            "ESP32 nối SDA và SCL cho bus I2C. write vào bộ đệm, endTransmission mới gửi.",
-            "Nguồn: Espressif Arduino-ESP32 I2C.",
-            I2C,
-            "#Shorts #ESP32 #I2C #IoT",
-        ]),
-    },
-]
-
-
-# Hook, chữ thumbnail. Hook đã được chấm bằng ky_nang.score_hook.
-# Thumbnail tối đa 3 chữ và không lặp chữ của tiêu đề.
-PACKAGING = {
-    "thingspeak": {
-        "long_hook": "Vì sao ESP32 gửi số đo lên ThingSpeak mà máy chủ vẫn trả về 0?",
-        "short_hook": "Nếu bạn gửi số đo ThingSpeak thất bại, máy chủ trả về 0. Vì sao?",
-        "long_thumb": "MÃ 0",
-        "short_thumb": "TRẢ VỀ 0",
-    },
-    "gpio": {
-        "long_hook": "Bạn đọc nút ESP32 sai khi chưa đặt INPUT_PULLUP. Vì sao?",
-        "short_hook": "Vì sao digitalRead nút ESP32 chưa trả đúng HIGH hoặc LOW?",
-        "long_thumb": "MỨC SAI",
-        "short_thumb": "MỨC 0",
-    },
-    "wifi-sta": {
-        "long_hook": "Bạn gọi WiFi.begin rồi mà ESP32 vẫn chưa in địa chỉ IP. Vì sao?",
-        "short_hook": "Vì sao ESP32 chưa in địa chỉ IP khi WiFi.status chưa là WL_CONNECTED?",
-        "long_thumb": "CHỜ IP",
-        "short_thumb": "ĐÃ NỐI",
-    },
-    "wifi-scan": {
-        "long_hook": "Bạn quét Wi-Fi xong mà ESP32 vẫn chưa in ssid. Bỏ getNetworkInfo thì chưa đọc được tên mạng. Vì sao?",
-        "short_hook": "Bạn quét Wi-Fi trên ESP32 rồi mà chưa lấy được ssid. Bỏ bước đọc thì chưa có tên mạng. Vì sao?",
-        "long_thumb": "CHƯA ĐỌC",
-        "short_thumb": "CÒN THIẾU",
-    },
-    "adc": {
-        "long_hook": "Bạn gọi analogRead trên ESP32 mà chưa đổi sang millivolt. Bỏ analogReadMilliVolts thì chưa có millivolt. Vì sao?",
-        "short_hook": "Bạn đọc ADC ESP32. Vì sao chưa ra millivolt nếu thiếu một hàm?",
-        "long_thumb": "CHƯA ĐỔI",
-        "short_thumb": "CÒN THÔ",
-    },
-    "ledc": {
-        "long_hook": "Bạn chỉnh độ sáng LED trên ESP32. Vì sao chưa mờ dần nếu chưa gọi ledcFade?",
-        "short_hook": "Vì sao LED ESP32 của bạn chưa mờ nếu chưa gọi ledcAttach?",
-        "long_thumb": "ĐỘ SÁNG",
-        "short_thumb": "TẦN SỐ",
-    },
-    "softap": {
-        "long_hook": "Bạn phát Wi-Fi từ ESP32. Vì sao máy khác chưa vào được mạng khi chưa gọi softAP?",
-        "short_hook": "Vì sao Wi-Fi ESP32 của bạn chưa phát nếu chưa gọi softAP?",
-        "long_thumb": "CHƯA VÀO",
-        "short_thumb": "CHƯA NỐI",
-    },
-    "interrupt": {
-        "long_hook": "Bạn gắn nút vào ESP32. Lần nhấn bị mất nếu chưa gọi attachInterrupt. Vì sao?",
-        "short_hook": "Vì sao GPIO ESP32 của bạn dễ mất lần nhấn nếu chưa gắn ngắt?",
-        "long_thumb": "BỎ LỠ",
-        "short_thumb": "BẮT XUỐNG",
-    },
-    "gioi-thieu": {
-        "long_hook": "Bạn cầm board ESP32. Vì sao chưa lập trình được nếu chưa cài Arduino ESP32 bằng Boards Manager?",
-        "short_hook": "Bạn làm IoT. Vì sao ESP32 chưa nối mạng nếu chưa dùng Wi-Fi?",
-        "long_thumb": "CÀI CORE",
-        "short_thumb": "SÓNG SẴN",
-    },
-    "i2c": {
-        "long_hook": "Bạn nối thiết bị I2C vào ESP32. Vì sao byte chưa tới thiết bị nếu chưa gọi endTransmission?",
-        "short_hook": "Bạn nối I2C ESP32. Vì sao chưa chạy nếu thiếu điện trở kéo lên?",
-        "long_thumb": "CÒN ĐỆM",
-        "short_thumb": "CẦN KÉO",
-    },
+SECTIONS = {
+    "mo-dau": "MỞ ĐẦU",
+    "lam-duoc": "LÀM ĐƯỢC GÌ",
+    "code": "CODE THẾ NÀO",
+    "ung-dung": "ỨNG DỤNG THỰC TẾ",
+    "do-an": "GỢI Ý ĐỒ ÁN",
+    "ket": "TÓM TẮT",
 }
+CORE_SECTIONS = ("lam-duoc", "code", "ung-dung", "do-an")
+
+
+def beat(section, title, spoken, scene, short="", keep=None):
+    """`keep` chọn bớt các bước của cảnh khi đưa sang Short."""
+    return {"section": section, "kicker": SECTIONS[section], "title": title, "spoken": spoken,
+            "scene": scene, "short": short, "keep": keep}
+
+
+def it(icon, label, note="", at="", color=""):
+    return {"icon": icon, "label": label, "note": note, "at": at, "color": color}
+
+
+def scene(kind, *items, **extra):
+    return {"kind": kind, "items": list(items), **extra}
+
+
+def st(demo, mode="", at="", hl=(), say="", **extra):
+    return {"demo": demo, "mode": mode, "at": at, "hl": list(hl), "say": say, **extra}
+
+
+def code(src, *steps, file="sketch.ino"):
+    return {"kind": "code", "code": src.strip("\n").split("\n"), "steps": list(steps), "file": file}
+
+
+def demo(*steps):
+    return {"kind": "demo", "steps": list(steps)}
+
+
+def outro(*items):
+    return {"kind": "outro", "items": list(items)}
+
+
+def lesson(id, label, sources, cite, long_title, short_title, summary, tags, pack, icon, beats):
+    links = "\n".join(f"Espressif, {name}:\n{url}" for name, url in sources)
+    note = "Hình trong video là mô phỏng minh họa. Các đồ án là gợi ý để bạn tự triển khai."
+    return {
+        "id": id,
+        "source_label": label,
+        "sources": tuple(url for _, url in sources),
+        "must_cite": ("Espressif", cite),
+        "long_title": long_title,
+        "short_title": short_title,
+        "long_beats": beats,
+        "pack": pack,
+        "icon": icon,
+        "long_description": f"{summary}\n\nTrong video: làm được gì, cách viết code, ứng dụng thực tế và gợi ý đồ án.\n{note}\n\nNguồn:\n{links}",
+        "short_description": f"Tóm tắt bài: {long_title}\n{summary}\n\nNguồn:\n{links}\n\n#Shorts {tags}",
+    }
+
+
+GIOI_THIEU = lesson(
+    "gioi-thieu", "Nguồn: Espressif",
+    [("Arduino-ESP32 Getting Started", doc("getting_started")), ("Arduino-ESP32 Installing", doc("installing")),
+     ("Arduino-ESP32 Libraries", doc("libraries/index")), ("GPIO", doc("libraries/gpio")), ("ADC", doc("libraries/adc")),
+     ("LEDC", doc("libraries/ledc")), ("Wi-Fi", doc("libraries/wifi")), ("ESP-NOW", doc("libraries/espnow")),
+     ("ESP RainMaker", doc("libraries/rainmaker")), ("RMT", doc("libraries/rmt")), ("I2S", doc("libraries/i2s")),
+     ("Deep Sleep", doc("libraries/deepsleep")), ("ESP32", "https://www.espressif.com/en/products/socs/esp32")],
+    "Arduino",
+    "ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay",
+    "Tóm tắt nhanh: ESP32 làm được gì và code ra sao",
+    "ESP32 là vi điều khiển có sẵn Wi-Fi và Bluetooth. Tìm hiểu ESP32 làm được gì, cách lập trình bằng Arduino, ứng dụng trong đời sống và các đồ án nên thử.",
+    "#ESP32 #Arduino #IoT",
+    {"long_hook": "Bạn có biết bo mạch ESP32 nhỏ xíu này làm được những gì không?",
+     "short_hook": "Bạn mới cầm ESP32 và chưa biết nó làm được gì?",
+     "long_thumb": "NHỎ MÀ MẠNH", "short_thumb": "BẮT ĐẦU NGAY"},
+    "wifi",
+    [
+        beat("mo-dau", "Bo mạch nhỏ, làm được nhiều việc",
+             "Bật đèn bằng điện thoại, đo nhiệt độ phòng, gửi dữ liệu lên mạng, hay điều khiển cả một chiếc xe. Xem hết video, bạn sẽ biết cách bắt đầu.",
+             scene("hub", it("bulb", "Bật đèn", "Qua điện thoại"), it("thermo", "Đo nhiệt độ", "Đọc cảm biến", "đo"),
+                   it("cloud", "Gửi dữ liệu", "Lên Internet", "gửi"), it("car", "Điều khiển xe", "Không dây", "hay"))),
+        beat("lam-duoc", "ESP32 là gì?",
+             "ESP32 là một vi điều khiển do hãng Espressif thiết kế. Điểm ăn tiền là Wi-Fi và Bluetooth đã nằm sẵn trong chip. Nhờ vậy, mạch của bạn nối được với mạng và điện thoại mà không cần gắn thêm mô đun thu phát.",
+             scene("hub", it("chip", "Vi điều khiển", "Chạy chương trình của bạn"), it("wifi", "Wi-Fi", "Băng tần 2.4 GHz", "Wi-Fi"),
+                   it("bt", "Bluetooth", "Kết nối điện thoại", "Bluetooth", "blue"), it("phone", "Không cần thêm", "mô đun thu phát rời", "Nhờ")),
+             short="ESP32 là vi điều khiển có sẵn Wi-Fi và Bluetooth, nên nối mạng được ngay.", keep=[0, 1, 2]),
+        beat("lam-duoc", "Đọc cảm biến và điều khiển thiết bị",
+             "Ngoài kết nối, ESP32 còn làm việc với thế giới bên ngoài. Chân GPIO đọc nút nhấn và bật tắt đèn. Bộ chuyển đổi tương tự sang số đọc điện áp từ cảm biến. Xung điều rộng giúp chỉnh độ sáng đèn. Còn cảm ứng điện dung thì nhận ra ngón tay chạm vào.",
+             scene("cards", it("button", "Nút nhấn và đèn", "GPIO"), it("gauge", "Đọc cảm biến", "ADC", "Bộ"),
+                   it("pulse", "Chỉnh độ sáng", "PWM", "Xung"), it("touch", "Cảm ứng chạm", "Touch", "Còn")),
+             short="Nó còn đọc được nút nhấn, cảm biến và chỉnh độ sáng đèn.", keep=[0, 1, 2]),
+        beat("lam-duoc", "Biết ngủ để tiết kiệm pin",
+             "ESP32 còn biết ngủ. Với thiết bị chạy pin, chip có thể ngủ phần lớn thời gian, chỉ thức dậy theo chu kỳ hoặc khi có sự kiện, làm xong việc rồi ngủ tiếp. Cách này giúp giảm năng lượng tiêu thụ.",
+             demo(st("sleep", say="Ngủ nhiều, thức ít để tiết kiệm pin", color="purple"))),
+        beat("code", "Cài ESP32 vào Arduino",
+             "Cách dễ nhất để lập trình là dùng phần mềm Arduino. Đầu tiên, mở phần cài đặt và dán đường dẫn gói ESP32. Tiếp theo, vào trình quản lý bo mạch và cài gói ESP32. Cuối cùng, chọn đúng loại bo mạch bạn đang dùng. Đường dẫn nằm trong trang hướng dẫn cài đặt ở phần mô tả.",
+             scene("steps", it("download", "Cài Arduino IDE", "Windows, Linux, macOS"),
+                   it("link", "Dán đường dẫn gói", "Preferences > Additional Board Manager URLs", "Đầu"),
+                   it("chip", "Cài gói esp32", "Tools > Board > Boards Manager", "Tiếp"),
+                   it("check", "Chọn bo mạch", "Tools > Board", "Cuối"))),
+        beat("code", "Chương trình đầu tiên: nháy đèn LED",
+             "Một chương trình Arduino có hai phần. Phần cài đặt chỉ chạy một lần, ở đây ta đặt chân số 2 làm ngõ ra. Phần lặp chạy mãi. Ghi mức cao thì đèn sáng. Chờ nửa giây rồi ghi mức thấp thì đèn tắt. Cứ thế, đèn nhấp nháy liên tục.",
+             code("""
+void setup() {
+  pinMode(2, OUTPUT);
+}
+void loop() {
+  digitalWrite(2, HIGH);
+  delay(500);
+  digitalWrite(2, LOW);
+  delay(500);
+}""",
+                  st("led", "setup", hl=[0, 1], say="setup() chạy một lần", color="blue"),
+                  st("led", "on", "Ghi", [4, 5], "HIGH: đèn sáng"),
+                  st("led", "off", "ghi mức thấp", [6, 7], "LOW: đèn tắt", color="blue"),
+                  st("led", "blink", "Cứ", [3, 4, 5, 6, 7], "loop() lặp mãi", color="green")),
+             short="Lập trình bằng Arduino rất gọn: cài đặt một lần, rồi cho đèn nháy liên tục.", keep=[0, 3]),
+        beat("code", "Thêm vài dòng là nối được Wi-Fi",
+             "Muốn đưa mạch lên mạng, bạn nạp thư viện Wi-Fi. Sau đó gọi lệnh kết nối kèm tên mạng và mật khẩu. Chương trình chờ tới khi kết nối thành công, rồi in ra địa chỉ mà mạng cấp cho mạch.",
+             code("""
+#include <WiFi.h>
+
+WiFi.begin(ssid, password);
+
+while (WiFi.status()
+       != WL_CONNECTED) {
+  delay(500);
+}
+Serial.println(WiFi.localIP());""",
+                  st("link", "wait", hl=[0], say="Nạp thư viện Wi-Fi", icon="router", label="Bộ phát Wi-Fi"),
+                  st("link", "wait", "Sau", [2], "Gửi tên mạng và mật khẩu", icon="router", label="Bộ phát Wi-Fi"),
+                  st("link", "both", "Chương", [4, 5, 6], "Chờ kết nối thành công", icon="router", label="Bộ phát Wi-Fi"),
+                  st("link", "in", "rồi", [8], "Nhận địa chỉ IP từ mạng", icon="router", label="Bộ phát Wi-Fi", tone="green", color="green"))),
+        beat("ung-dung", "ESP32 trong đời sống",
+             "Trong đời sống, ESP32 hợp với nhiều thiết bị. Đó là công tắc và bóng đèn thông minh điều khiển qua điện thoại. Đó là cảm biến theo dõi nhiệt độ từ xa. Đó là thiết bị đeo và đồ điện tử di động. Hãng sản xuất cũng cho biết chip hoạt động ổn định trong môi trường công nghiệp.",
+             scene("cards", it("home", "Nhà thông minh", "Công tắc, đèn"), it("thermo", "Giám sát từ xa", "Cảm biến nhiệt độ", "cảm"),
+                   it("watch", "Thiết bị đeo", "Đồ điện tử di động", "thiết bị đeo"), it("factory", "Công nghiệp", "Từ -40°C đến 125°C", "Hãng")),
+             short="Bạn gặp nó trong nhà thông minh, cảm biến từ xa và thiết bị đeo.", keep=[0, 1, 2]),
+        beat("do-an", "4 đồ án ESP32 đáng thử",
+             "Nếu đang tìm đề tài, bạn thử bốn hướng này. Một là nhà thông minh, bật tắt đèn và quạt qua điện thoại. Hai là trạm đo nhiệt độ gửi số liệu lên mạng. Ba là xe điều khiển từ xa bằng hai bo mạch nói chuyện trực tiếp với nhau. Bốn là bộ điều khiển hồng ngoại cho tivi.",
+             scene("cards", it("fan", "Nhà thông minh", "ESP RainMaker"), it("chart", "Trạm đo nhiệt độ", "ADC + Wi-Fi", "Hai"),
+                   it("car", "Xe điều khiển", "ESP-NOW", "Ba"), it("remote", "Điều khiển tivi", "Hồng ngoại, RMT", "Bốn")),
+             short="Để làm đồ án, hãy thử nhà thông minh, trạm đo nhiệt độ hoặc xe điều khiển.", keep=[0, 1, 2]),
+        beat("do-an", "Ví dụ: trạm đo nhiệt độ",
+             "Lấy trạm đo nhiệt độ làm ví dụ. Cảm biến đưa ra điện áp thay đổi theo nhiệt độ. ESP32 đổi điện áp đó thành con số. Rồi qua Wi-Fi, con số được gửi lên mạng để bạn xem biểu đồ ở bất cứ đâu.",
+             scene("flow", it("thermo", "Cảm biến", "Điện áp theo nhiệt độ"), it("chip", "ESP32", "Đổi thành số", "ESP32"),
+                   it("cloud", "Internet", "Gửi qua Wi-Fi", "Rồi"), it("chart", "Biểu đồ", "Xem từ xa", "xem"),
+                   note="Ý tưởng đồ án để bạn tự triển khai")),
+        beat("do-an", "Lưu ý khi chọn mua",
+             "Một lưu ý nhỏ trước khi mua. Họ ESP32 có nhiều dòng chip, và không phải dòng nào cũng có đủ mọi tính năng. Chẳng hạn, cảm ứng chạm không có trên một số dòng. Hãy xem bảng tính năng của đúng con chip bạn định dùng.",
+             scene("compare", it("chip", "ESP32", "Có Wi-Fi, Bluetooth và cảm ứng chạm", color="green"),
+                   it("warn", "ESP32-C3", "Có Wi-Fi và Bluetooth năng lượng thấp, không có cảm ứng chạm", "Chẳng", "amber"))),
+        beat("ket", "Bắt đầu với ESP32 ngay",
+             "Tóm lại, ESP32 gom vi điều khiển, Wi-Fi và Bluetooth vào một chip, và bạn lập trình được ngay bằng Arduino. Hãy bắt đầu từ bài nháy đèn. Đăng ký kênh để cùng làm những bài tiếp theo.",
+             outro("Có sẵn Wi-Fi và Bluetooth", "Đọc cảm biến, điều khiển thiết bị", "Lập trình bằng Arduino", "Nhiều đồ án để thử")),
+    ],
+)
+
+SOFTAP = lesson(
+    "softap", "Nguồn: Espressif Wi-Fi",
+    [("Arduino-ESP32 Wi-Fi API", doc("libraries/wifi"))],
+    "softAP",
+    "ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet",
+    "ESP32 tự phát Wi-Fi để điều khiển bằng điện thoại",
+    "Dùng WiFi.softAP để ESP32 tự phát mạng Wi-Fi và mở trang web bật tắt đèn ngay trên điện thoại, không cần bộ phát mạng.",
+    "#ESP32 #WiFi #IoT",
+    {"long_hook": "Nếu chỗ bạn không có Wi-Fi, làm sao điều khiển ESP32 bằng điện thoại?",
+     "short_hook": "Bạn không có mạng, làm sao điều khiển ESP32 bằng điện thoại?",
+     "long_thumb": "MẠNG RIÊNG ĐÂY", "short_thumb": "KHỎI INTERNET"},
+    "phone",
+    [
+        beat("mo-dau", "Không có mạng vẫn điều khiển được",
+             "Câu trả lời là để chính ESP32 phát ra một mạng Wi-Fi riêng. Điện thoại nối thẳng vào đó và bật tắt đèn.",
+             demo(st("ap", "web", say="Điện thoại nối thẳng vào ESP32"))),
+        beat("lam-duoc", "Hai cách dùng Wi-Fi trên ESP32",
+             "Bình thường, ESP32 vào mạng của nhà bạn như một chiếc điện thoại. Đó là cách dùng khi cần ra Internet. Ngược lại, ở chế độ điểm phát, ESP32 tự tạo mạng và các thiết bị khác nối vào nó. Mạch còn chạy được một trang web ngay bên trong.",
+             scene("compare", it("router", "Chế độ STA", "ESP32 vào mạng có sẵn để ra Internet", color="blue"),
+                   it("wifi", "Chế độ Soft AP", "ESP32 tự phát mạng, thiết bị khác nối vào", "Ngược", "teal")),
+             short="Ở chế độ điểm phát, ESP32 tự tạo mạng Wi-Fi cho điện thoại nối vào."),
+        beat("lam-duoc", "Cách hoạt động",
+             "Mọi thứ diễn ra qua ba chặng. ESP32 phát mạng. Điện thoại kết nối vào mạng đó rồi mở trình duyệt. Mỗi lần bạn bấm nút trên trang web, lệnh đi thẳng tới mạch và đèn đổi trạng thái.",
+             scene("flow", it("wifi", "ESP32 phát mạng", "Tên mạng và mật khẩu riêng"), it("phone", "Điện thoại nối vào", "Mở trang web của mạch", "Điện"),
+                   it("bulb", "Đèn phản hồi", "Lệnh đi thẳng tới mạch", "Mỗi"))),
+        beat("code", "Bật điểm phát Wi-Fi",
+             "Ta đi theo ví dụ mẫu của hãng. Sau khi nạp thư viện, gọi hàm tạo điểm phát với tên mạng và mật khẩu. Hàm trả về đúng nghĩa là mạng đã phát. Mặc định, mạng dùng kênh số 1 và nhận tối đa 4 thiết bị cùng lúc.",
+             code("""
+#include <WiFi.h>
+
+const char* ssid = "yourAP";
+const char* pass = "yourPassword";
+
+void setup() {
+  bool ok = WiFi.softAP(ssid, pass);
+}""",
+                  st("ap", "start", hl=[6], say="true: đã phát mạng yourAP", color="green"),
+                  st("link", "both", "Mặc", [6], "Mặc định: kênh 1, tối đa 4 máy", icon="phone", label="Tối đa 4 máy"), file="WiFiAccessPoint.ino"),
+             short="Chỉ cần một lệnh kèm tên mạng và mật khẩu là mạng đã phát.", keep=[0]),
+        beat("code", "Lỗi mật khẩu quá ngắn",
+             "Nếu mạng không hiện ra, hãy kiểm tra mật khẩu trước. Mật khẩu hợp lệ phải dài hơn 7 ký tự. Sai điều kiện này thì hàm trả về sai và mạng không được tạo. Muốn mạng mở thì bạn bỏ hẳn tham số mật khẩu.",
+             code("""
+// Mật khẩu phải hơn 7 ký tự
+if (!WiFi.softAP(ssid, "1234")) {
+  log_e("Soft AP failed");
+}
+
+// Mạng mở, không mật khẩu
+WiFi.softAP(ssid);""",
+                  st("ap", "fail", hl=[1, 2], say="Mật khẩu cần ít nhất 8 ký tự", color="red"),
+                  st("ap", "start", "Muốn", [6], "Bỏ mật khẩu để tạo mạng mở", color="green", ssid="Mạng mở"))),
+        beat("code", "Lấy địa chỉ của mạch",
+             "Mạng phát rồi thì cần biết địa chỉ để truy cập. Hàm lấy địa chỉ điểm phát cho bạn con số đó. Trong ví dụ mẫu, địa chỉ là 192.168.4.1. Bạn gõ địa chỉ này vào trình duyệt của điện thoại.",
+             code("""
+IPAddress myIP = WiFi.softAPIP();
+
+Serial.print("AP IP address: ");
+Serial.println(myIP);""",
+                  st("serial", hl=[0, 2, 3], say="In địa chỉ ra máy tính", out=["AP IP address: 192.168.4.1"]),
+                  st("ap", "ip", "Bạn", [0], "Gõ địa chỉ vào trình duyệt"))),
+        beat("code", "Bật tắt đèn từ trang web",
+             "Tiếp theo, mở một máy chủ web ở cổng 80. Khi điện thoại gửi yêu cầu bật, mạch đưa chân đèn lên mức cao. Khi nhận yêu cầu tắt, mạch kéo chân đèn xuống mức thấp. Vậy là bạn đã có một công tắc không dây.",
+             code("""
+NetworkServer server(80);
+server.begin();
+
+if (line.endsWith("GET /H"))
+  digitalWrite(LED_BUILTIN, HIGH);
+if (line.endsWith("GET /L"))
+  digitalWrite(LED_BUILTIN, LOW);""",
+                  st("link", "out", hl=[0, 1], say="Máy chủ web ở cổng 80", color="blue", icon="globe", label="Cổng 80", tone="blue"),
+                  st("ap", "web", "Khi", [3, 4, 5, 6], "/H bật đèn, /L tắt đèn", color="green")),
+             short="Thêm một trang web nhỏ trên mạch, bạn bấm là đèn bật hoặc tắt.", keep=[1]),
+        beat("code", "Đếm thiết bị và tắt điểm phát",
+             "Còn hai hàm hữu ích nữa. Hàm thứ nhất cho biết đang có bao nhiêu thiết bị nối vào. Hàm thứ hai ngắt điểm phát khi bạn không cần nữa, chẳng hạn sau khi người dùng cài đặt xong.",
+             code("""
+int n = WiFi.softAPgetStationNum();
+Serial.println(n);
+
+WiFi.softAPdisconnect();""",
+                  st("ap", "count", hl=[0, 1], say="Đếm số thiết bị đang nối", color="teal"),
+                  st("ap", "stop", "Hàm thứ hai", [3], "Ngắt điểm phát", color="red"))),
+        beat("ung-dung", "Dùng ở đâu trong thực tế?",
+             "Cách này rất hợp ở những nơi thiếu mạng. Bạn có thể dùng nó để cài đặt thiết bị mới bằng điện thoại, điều khiển máy móc ngoài vườn hay công trường, hoặc xem thông số của một thiết bị đặt gần mà không phụ thuộc Internet.",
+             scene("cards", it("gear", "Cài đặt thiết bị", "Qua trình duyệt"), it("plant", "Ngoài vườn", "Nơi thiếu sóng mạng", "điều"),
+                   it("gauge", "Xem thông số", "Tại chỗ, không cần Internet", "hoặc")),
+             short="Rất tiện để cài đặt thiết bị hoặc điều khiển ở nơi không có mạng.", keep=[0, 1]),
+        beat("do-an", "Gợi ý đồ án",
+             "Với đồ án, hãy thử xe điều khiển bằng điện thoại, bảng điều khiển đèn cho mô hình nhà, bộ hẹn giờ tưới cây chỉnh qua trình duyệt, hoặc màn hình xem nhiệt độ tại chỗ.",
+             scene("cards", it("car", "Xe điều khiển", "Lái bằng điện thoại"), it("home", "Mô hình nhà", "Bật tắt từng phòng", "bảng"),
+                   it("drop", "Hẹn giờ tưới cây", "Chỉnh trên web", "bộ"), it("thermo", "Xem nhiệt độ", "Ngay tại chỗ", "hoặc")),
+             short="Đồ án gợi ý là xe điều khiển, mô hình nhà và hẹn giờ tưới cây.", keep=[0, 1, 2]),
+        beat("do-an", "Ví dụ: xe điều khiển bằng điện thoại",
+             "Riêng chiếc xe, bạn chỉ cần mở rộng ví dụ bật đèn. Thay hai lệnh bật tắt bằng bốn lệnh tiến, lùi, trái, phải. ESP32 nhận lệnh rồi điều khiển mạch công suất để quay động cơ.",
+             scene("flow", it("phone", "Điện thoại", "Tiến, lùi, trái, phải"), it("chip", "ESP32", "Nhận lệnh qua Wi-Fi", "ESP32"),
+                   it("bolt", "Mạch công suất", "Cấp dòng cho động cơ", "mạch"), it("car", "Xe chạy", "", "quay"),
+                   note="Không nối động cơ thẳng vào chân ESP32")),
+        beat("ket", "Tự phát Wi-Fi với ESP32",
+             "Vậy là bạn đã biết biến ESP32 thành điểm phát Wi-Fi và điều khiển nó qua trình duyệt. Nhớ rằng khi cần ra Internet thì hãy dùng chế độ kết nối vào mạng có sẵn. Đăng ký kênh để xem bài tiếp theo.",
+             outro("softAP tạo mạng Wi-Fi riêng", "Mật khẩu dài hơn 7 ký tự", "softAPIP cho địa chỉ truy cập", "Trang web điều khiển ngay trên mạch")),
+    ],
+)
+
+INTERRUPT = lesson(
+    "interrupt", "Nguồn: Espressif GPIO",
+    [("Arduino-ESP32 GPIO", doc("libraries/gpio"))],
+    "attachInterrupt",
+    "Ngắt GPIO trên ESP32: phản ứng ngay khi nhấn nút",
+    "Ngắt GPIO giúp ESP32 phản ứng ngay khi nhấn nút",
+    "Dùng attachInterrupt và chế độ FALLING để ESP32 phản ứng ngay khi nút được nhấn, kể cả lúc chương trình đang bận.",
+    "#ESP32 #GPIO #Arduino",
+    {"long_hook": "Vì sao bạn nhấn nút mà ESP32 có lúc lại không nhận?",
+     "short_hook": "Vì sao bạn nhấn nút mà ESP32 không nhận?",
+     "long_thumb": "NHƯ CHUÔNG CỬA", "short_thumb": "NHƯ CHUÔNG CỬA"},
+    "bolt",
+    [
+        beat("mo-dau", "Vì sao mạch bỏ lỡ lần nhấn?",
+             "Nếu chương trình chỉ thỉnh thoảng mới đọc nút, một lần nhấn nhanh rơi vào giữa hai lần đọc sẽ bị bỏ qua. Ngắt sinh ra để xử lý chuyện này.",
+             demo(st("irq", "poll", say="Đọc nút theo lượt dễ bỏ sót", color="red"))),
+        beat("lam-duoc", "Ngắt hoạt động như chuông cửa",
+             "Hãy hình dung bạn đang nấu ăn. Thay vì cứ vài phút lại ra cửa xem có ai không, bạn lắp chuông. Khi chuông reo, bạn tạm dừng, ra mở cửa rồi quay lại nấu tiếp. Trên ESP32, tín hiệu ở chân đổi mức thì một hàm riêng được gọi ngay.",
+             scene("flow", it("gear", "Đang chạy", "Chương trình chính"), it("bell", "Có sự kiện", "Chân GPIO đổi mức", "Khi"),
+                   it("bolt", "Gọi hàm ngắt", "Ghi nhận ngay", "tạm"), it("check", "Chạy tiếp", "Quay lại việc cũ", "quay")),
+             short="Ngắt giống chuông cửa. Có sự kiện là ESP32 gọi ngay một hàm riêng."),
+        beat("code", "Chuẩn bị chân cho nút nhấn",
+             "Trước hết, đặt chân số 18 làm ngõ vào có kéo lên. Bên trong chip có sẵn điện trở khoảng 45 ki lô ôm giữ chân ở mức cao. Khi bạn nhấn nút nối xuống đất, chân rơi xuống mức thấp.",
+             code("""
+#define BUTTON 18
+
+void setup() {
+  pinMode(BUTTON, INPUT_PULLUP);
+}""",
+                  st("irq", "pullup", hl=[3], say="Thả: HIGH. Nhấn: LOW"))),
+        beat("code", "Gắn ngắt vào chân",
+             "Giờ ta gắn ngắt. Lệnh này cần ba thứ: số chân, tên hàm sẽ chạy, và thời điểm kích hoạt. Ở đây ta chọn lúc tín hiệu đi xuống, tức là đúng khoảnh khắc nhấn nút. Từ giờ, mỗi lần nhấn đều được ghi nhận dù chương trình chính đang bận.",
+             code("""
+attachInterrupt(
+    BUTTON,    // chân
+    isr,       // hàm xử lý
+    FALLING);  // thời điểm""",
+                  st("irq", "attach", hl=[0, 1, 2, 3], say="Chân, hàm xử lý, thời điểm", color="teal"),
+                  st("irq", "falling", "Ở", [3], "Bắt lúc tín hiệu đi xuống"),
+                  st("irq", "attach", "Từ", [0, 1, 2, 3], "Ghi nhận cả khi đang bận", color="green")),
+             short="Một lệnh gắn ngắt cho biết chân nào, hàm nào và bắt lúc nào.", keep=[0]),
+        beat("code", "Chọn thời điểm kích hoạt",
+             "Có ba lựa chọn hay dùng. Cạnh xuống bắt lúc tín hiệu từ cao xuống thấp. Cạnh lên bắt lúc từ thấp lên cao. Còn chế độ thay đổi thì bắt cả hai, nên mỗi lần nhấn và thả được đếm thành hai.",
+             demo(st("irq", "falling", say="FALLING: từ cao xuống thấp"),
+                  st("irq", "rising", "Cạnh lên", say="RISING: từ thấp lên cao", color="green"),
+                  st("irq", "change", "Còn", say="CHANGE: cả hai chiều", color="pink"))),
+        beat("code", "Hàm ngắt chỉ ghi nhận thật nhanh",
+             "Hàm ngắt nên thật ngắn. Trong ví dụ của hãng, nó chỉ tăng biến đếm và bật một cờ báo. Việc in ra màn hình được để lại cho vòng lặp chính. Khi thấy cờ bật, vòng lặp in số lần nhấn rồi xóa cờ.",
+             code("""
+void ARDUINO_ISR_ATTR isr() {
+  count++;
+  pressed = true;
+}
+void loop() {
+  if (pressed) {
+    Serial.println(count);
+    pressed = false;
+  }
+}""",
+                  st("irq", "isr", hl=[0, 1, 2], say="Trong ngắt: đếm và bật cờ"),
+                  st("irq", "handle", "Việc", [5, 6, 7], "Trong loop: in và xóa cờ", color="teal")),
+             short="Hàm ngắt chỉ ghi nhận nhanh, phần việc còn lại để vòng lặp chính lo."),
+        beat("code", "Nhiều nút dùng chung một hàm",
+             "Nếu có nhiều nút, bạn không cần viết mỗi nút một hàm. Phiên bản có tham số cho phép gửi kèm thông tin của từng nút vào chung một hàm xử lý. Nhìn tham số là biết nút nào vừa được nhấn.",
+             code("""
+void isr(void* arg);
+
+attachInterruptArg(23, isr,
+                   &nut1, FALLING);
+attachInterruptArg(18, isr,
+                   &nut2, FALLING);""",
+                  st("irq", "arg", hl=[0, 2, 3, 4, 5], say="Tham số cho biết nút nào"))),
+        beat("code", "Gỡ ngắt khi không cần",
+             "Khi không muốn nhận sự kiện nữa, gọi lệnh gỡ ngắt kèm số chân. Ví dụ mẫu gỡ ngắt sau 10 giây. Từ lúc đó, nhấn nút cũng không gọi hàm ngắt nữa.",
+             code("""
+if (millis() > 10000) {
+  detachInterrupt(BUTTON);
+}""",
+                  st("irq", "detach", hl=[1], say="Nhấn nút không còn gọi hàm ngắt", color="red"))),
+        beat("ung-dung", "Ngắt trong thực tế",
+             "Ngắt hợp với mọi việc cần phản ứng kịp thời: nút dừng trên máy, cảm biến báo mở cửa, đếm sản phẩm chạy qua băng chuyền, hay đếm xung từ cảm biến lưu lượng nước.",
+             scene("cards", it("button", "Nút dừng máy", "Phản ứng kịp thời", color="red"), it("door", "Báo mở cửa", "Cảm biến cửa", "cảm"),
+                   it("conveyor", "Đếm sản phẩm", "Trên băng chuyền", "đếm"), it("drop", "Đo lưu lượng", "Đếm xung nước", "hay")),
+             short="Ngắt rất hợp cho nút dừng, báo mở cửa và đếm sản phẩm.", keep=[0, 1, 2]),
+        beat("do-an", "Gợi ý đồ án dùng ngắt",
+             "Bốn đồ án bạn có thể làm là máy đếm người ra vào, đồng hồ đo tốc độ vòng quay, hệ thống báo động cửa, và đồng hồ bấm giờ thi đấu.",
+             scene("cards", it("counter", "Đếm người", "Cảm biến ở lối vào"), it("gauge", "Đo vòng quay", "Đếm xung mỗi vòng", "đồng"),
+                   it("lock", "Báo động cửa", "Hú còi khi cửa mở", "hệ"), it("clock", "Bấm giờ thi đấu", "Nút bấm giành quyền", "và")),
+             short="Bạn có thể làm máy đếm người, đo vòng quay hoặc báo động cửa.", keep=[0, 1, 2]),
+        beat("do-an", "Lưu ý: nút cơ bị dội",
+             "Khi làm với nút cơ, một lần nhấn có thể tạo ra vài xung nhỏ do tiếp điểm rung. Cách xử lý quen thuộc là bỏ qua những lần kích hoạt đến quá sát nhau.",
+             scene("flow", it("button", "Một lần nhấn", ""), it("pulse", "Nhiều xung nhỏ", "Do tiếp điểm rung", "vài", "red"),
+                   it("clock", "Chống dội", "Bỏ qua xung quá sát", "Cách", "green"))),
+        beat("ket", "Dùng ngắt đúng cách",
+             "Ghi nhớ ba điều: gắn ngắt đúng chân và đúng cạnh, giữ hàm ngắt thật ngắn, và để việc nặng cho vòng lặp chính. Đăng ký kênh để xem bài tiếp theo.",
+             outro("attachInterrupt gắn ngắt vào chân", "Chọn đúng cạnh kích hoạt", "Hàm ngắt thật ngắn", "Việc nặng để trong loop()")),
+    ],
+)
+
+I2C = lesson(
+    "i2c", "Nguồn: Espressif I2C",
+    [("Arduino-ESP32 I2C", doc("libraries/i2c"))],
+    "Wire",
+    "I2C trên ESP32: 2 dây nối nhiều cảm biến và màn hình",
+    "I2C: chỉ 2 dây để ESP32 nối nhiều thiết bị",
+    "Tìm hiểu giao tiếp I2C trên ESP32 và cách gửi, đọc dữ liệu bằng thư viện Wire.",
+    "#ESP32 #I2C #Arduino",
+    {"long_hook": "Làm sao bạn nối nhiều cảm biến vào ESP32 mà không hết chân?",
+     "short_hook": "Làm sao bạn nối nhiều thiết bị vào ESP32 chỉ với 2 dây?",
+     "long_thumb": "GỌN GÀNG HƠN", "short_thumb": "ĐỠ RỐI MẠCH"},
+    "link",
+    [
+        beat("mo-dau", "Hai dây cho cả loạt thiết bị",
+             "Bí quyết là giao tiếp I2C. Màn hình, cảm biến và đồng hồ cùng dùng chung hai sợi dây.",
+             scene("hub", it("screen", "Màn hình", "OLED"), it("thermo", "Cảm biến", "Nhiệt độ, độ ẩm", "cảm"),
+                   it("clock", "Đồng hồ", "RTC", "đồng"), it("link", "Chỉ 2 dây", "Dùng chung", "hai"))),
+        beat("lam-duoc", "I2C là gì?",
+             "I2C là kiểu giao tiếp nối tiếp cho khoảng cách ngắn. Một dây mang dữ liệu, dây còn lại mang xung nhịp. Nó thường dùng để nối cảm biến, bộ nhớ, đồng hồ thời gian thực và màn hình nhỏ.",
+             demo(st("i2c", "bus", say="SDA: dữ liệu. SCL: xung nhịp", color="teal")),
+             short="I2C dùng một dây dữ liệu và một dây xung nhịp cho nhiều thiết bị."),
+        beat("lam-duoc", "Mỗi thiết bị một địa chỉ",
+             "Dùng chung dây thì làm sao gọi đúng người? Mỗi thiết bị có một địa chỉ 7 bit riêng. ESP32 đóng vai chủ, tạo xung nhịp và mở lời. Chỉ thiết bị trùng địa chỉ mới trả lời.",
+             demo(st("i2c", "addr", say="Địa chỉ 7 bit, mỗi thiết bị một địa chỉ riêng")),
+             short="Mỗi thiết bị có địa chỉ riêng, nên gọi ai thì người đó trả lời."),
+        beat("lam-duoc", "Đừng quên điện trở kéo lên",
+             "Cả hai dây đều cần điện trở kéo lên nguồn. Giá trị điện trở và điện áp hoạt động thì bạn tra trong tài liệu của thiết bị đang dùng.",
+             demo(st("i2c", "pullup", say="Tra giá trị trong tài liệu thiết bị"))),
+        beat("code", "Mở kết nối I2C",
+             "Trong code, bạn nạp thư viện Wire rồi gọi lệnh khởi động. Trên bo ESP32 thông dụng, dây dữ liệu mặc định ở chân 21 và dây xung nhịp ở chân 22. Muốn đổi chân, hãy khai báo chân mới trước khi khởi động.",
+             code("""
+#include "Wire.h"
+
+void setup() {
+  // Wire.setPins(sda, scl);
+  Wire.begin();
+}""",
+                  st("i2c", "begin", hl=[0, 4], say="Mặc định trên Generic ESP32", color="green"),
+                  st("i2c", "begin", "Muốn", [3], "setPins phải gọi trước begin", pins="Đổi chân trước begin()"))),
+        beat("code", "Gửi dữ liệu qua ba bước",
+             "Gửi dữ liệu gồm ba bước. Bước một, chọn địa chỉ thiết bị nhận. Bước hai, ghi dữ liệu. Lúc này dữ liệu mới nằm trong bộ đệm. Bước ba, kết thúc lượt truyền thì dữ liệu mới thật sự được gửi đi.",
+             code("""
+Wire.beginTransmission(0x55);
+
+Wire.write(x);
+
+Wire.endTransmission();""",
+                  st("i2c", "select", hl=[0], say="1. Chọn thiết bị"),
+                  st("i2c", "write", "Bước hai", [2], "2. Ghi vào bộ đệm", color="blue"),
+                  st("i2c", "send", "Bước ba", [4], "3. Gửi đi thật sự", color="green")),
+             short="Để gửi, bạn chọn địa chỉ, ghi vào bộ đệm, rồi mới truyền đi."),
+        beat("code", "Đọc dữ liệu về",
+             "Để đọc, bạn yêu cầu thiết bị gửi về một số byte, ở đây là 16. Hàm trả về số byte nhận được. Nếu có dữ liệu, ta chép chúng vào mảng để xử lý.",
+             code("""
+uint8_t n =
+    Wire.requestFrom(0x55, 16);
+
+if (n) {
+  uint8_t buf[n];
+  Wire.readBytes(buf, n);
+}""",
+                  st("i2c", "read", hl=[0, 1], say="Yêu cầu 16 byte", color="green"),
+                  st("i2c", "read", "Nếu", [3, 4, 5], "Chép dữ liệu vào mảng", color="teal"))),
+        beat("code", "Chỉnh tốc độ và đóng kết nối",
+             "Bạn cũng chỉnh được tần số xung nhịp của đường truyền, và đổi thời gian chờ, mặc định là 50 mi li giây. Khi dùng xong, lệnh kết thúc sẽ đóng đường truyền và giải phóng tài nguyên.",
+             code("""
+Wire.setClock(freq);
+
+Wire.setTimeOut(50);
+
+Wire.end();""",
+                  st("i2c", "begin", hl=[0], say="Đặt tần số xung nhịp", pins="Tần số bus: freq", color="blue"),
+                  st("i2c", "begin", "và đổi", [2], "Thời gian chờ mặc định 50 ms", pins="Timeout = 50 ms"),
+                  st("i2c", "end", "Khi", [4], "Muốn dùng lại phải gọi begin()", color="red"))),
+        beat("ung-dung", "I2C có mặt ở đâu?",
+             "Nhờ gọn dây, I2C xuất hiện trong rất nhiều mạch điện tử: cảm biến đo môi trường, đồng hồ giữ giờ, bộ nhớ lưu cấu hình và màn hình hiển thị nhỏ.",
+             scene("cards", it("thermo", "Cảm biến", "Đo môi trường"), it("clock", "Đồng hồ RTC", "Giữ giờ", "đồng"),
+                   it("memory", "Bộ nhớ EEPROM", "Lưu cấu hình", "bộ"), it("screen", "Màn hình OLED", "Hiển thị thông số", "và")),
+             short="Nó có trong cảm biến, đồng hồ và màn hình nhỏ.", keep=[0, 1, 3]),
+        beat("do-an", "Gợi ý đồ án với I2C",
+             "Bạn thử làm trạm thời tiết mini có màn hình, đồng hồ báo thức để bàn, máy ghi dữ liệu nhiệt độ, hoặc xe tự cân bằng dùng cảm biến góc nghiêng.",
+             scene("cards", it("cloud", "Trạm thời tiết", "Cảm biến + OLED"), it("bell", "Đồng hồ báo thức", "RTC + OLED", "đồng"),
+                   it("chart", "Máy ghi dữ liệu", "Cảm biến + bộ nhớ", "máy"), it("car", "Xe tự cân bằng", "Cảm biến góc nghiêng", "hoặc")),
+             short="Hãy thử làm trạm thời tiết, đồng hồ báo thức hoặc máy ghi dữ liệu.", keep=[0, 1, 2]),
+        beat("do-an", "Ví dụ: đồng hồ để bàn",
+             "Với chiếc đồng hồ để bàn, ESP32 hỏi giờ từ mô đun đồng hồ, rồi gửi giờ đó sang màn hình. Cả hai cùng nằm trên một cặp dây, chừa lại nhiều chân cho nút bấm và còi.",
+             scene("flow", it("clock", "Mô đun RTC", "Cung cấp giờ"), it("chip", "ESP32", "Đọc rồi định dạng", "ESP32"),
+                   it("screen", "Màn hình OLED", "Hiển thị giờ", "rồi"), note="Thường dùng thư viện có sẵn cho từng mô đun")),
+        beat("ket", "Nắm chắc I2C",
+             "Tóm lại, I2C cho nhiều thiết bị dùng chung hai dây nhờ địa chỉ riêng. Nhớ rằng lệnh ghi chỉ nạp bộ đệm, phải kết thúc lượt truyền thì dữ liệu mới đi. Đăng ký kênh để xem bài tiếp theo.",
+             outro("Hai dây SDA và SCL", "Mỗi thiết bị một địa chỉ", "Cần điện trở kéo lên", "endTransmission mới gửi đi")),
+    ],
+)
+
+TOUCH = lesson(
+    "touch", "Nguồn: Espressif Touch",
+    [("Arduino-ESP32 Touch", doc("libraries/touch")), ("Arduino-ESP32 Libraries", doc("libraries/index"))],
+    "touchRead",
+    "Cảm ứng chạm trên ESP32: làm nút bấm không cần nút",
+    "Biến chân ESP32 thành nút cảm ứng chạm",
+    "Dùng touchRead và ngắt cảm ứng có sẵn trên ESP32 để thay nút bấm cơ bằng miếng cảm ứng.",
+    "#ESP32 #Arduino #IoT",
+    {"long_hook": "Bạn có biết ESP32 nhận ra ngón tay chạm mà không cần mua nút bấm?",
+     "short_hook": "Bạn có biết ESP32 cảm nhận được ngón tay mà không cần nút?",
+     "long_thumb": "KHỎI MUA PHÍM", "short_thumb": "KHỎI MUA PHÍM"},
+    "touch",
+    [
+        beat("mo-dau", "Chạm nhẹ là đèn sáng",
+             "Chỉ cần một miếng dẫn điện nối vào chân cảm ứng, bạn đã có đầu vào cho công tắc chạm.",
+             demo(st("touch", "lamp", say="Công tắc cảm ứng"))),
+        beat("lam-duoc", "Cảm ứng điện dung hoạt động ra sao?",
+             "Bên trong ESP32 có mạch liên tục nạp và xả điện trên chân cảm ứng, rồi đếm số chu kỳ trong một khoảng thời gian. Khi ngón tay chạm vào, điện dung tăng lên và con số đếm được thay đổi. Nhìn vào thay đổi đó là biết có người chạm.",
+             scene("flow", it("wave", "Nạp và xả", "Liên tục trên chân"), it("counter", "Đếm chu kỳ", "Trong thời gian cố định", "rồi"),
+                   it("touch", "Ngón tay chạm", "Điện dung tăng", "Khi"), it("check", "Nhận ra chạm", "Số đếm thay đổi", "Nhìn")),
+             short="ESP32 đếm chu kỳ nạp xả trên chân. Ngón tay chạm vào làm con số đó đổi."),
+        beat("code", "Đọc giá trị cảm ứng",
+             "Để đọc, gọi hàm đọc cảm ứng với tên chân. Ví dụ mẫu dùng chân T2, tức chân số 2 trên ESP32. Hãy in giá trị ra mỗi giây và quan sát. Trên ESP32 đời đầu, giá trị sẽ giảm khi bạn chạm.",
+             code("""
+void setup() {
+  Serial.begin(115200);
+}
+void loop() {
+  Serial.println(touchRead(T2));
+  delay(1000);
+}""",
+                  st("touch", "read", hl=[4], say="T2 là GPIO 2 trên ESP32", color="teal")),
+             short="Một lệnh đọc cho bạn giá trị cảm ứng. Trên ESP32, chạm vào thì số giảm."),
+        beat("code", "Tự báo khi có người chạm",
+             "Thay vì đọc liên tục, bạn gắn một hàm ngắt cho chân cảm ứng. Khi giá trị vượt ngưỡng, hàm này tự chạy và bật cờ báo. Đặt ngưỡng bằng 0 thì thư viện dùng mức mặc định. Vòng lặp chính thấy cờ là xử lý.",
+             code("""
+void gotTouch1() {
+  touched = true;
+}
+// trong setup()
+touchAttachInterrupt(T2,
+                     gotTouch1, 0);
+// trong loop()
+if (touched) {
+  touched = false;
+  Serial.println("Touched");
+}""",
+                  st("link", "in", hl=[4, 5], say="Gắn hàm xử lý cho T2", icon="touch", label="Chân T2"),
+                  st("touch", "flag", "Khi", [0, 1], "Vượt ngưỡng thì hàm tự chạy"),
+                  st("touch", "irq", "Đặt", [5], "Ngưỡng 0: dùng mức mặc định", color="blue"),
+                  st("serial", at="Vòng", hl=[7, 8, 9], say="loop() xử lý khi thấy cờ", out=["Touched"], color="green")),
+             short="Gắn thêm ngắt, mạch sẽ tự báo mỗi khi có người chạm.", keep=[2]),
+        beat("code", "Chạm để đánh thức và gỡ ngắt",
+             "Chân cảm ứng còn đánh thức được ESP32 khỏi giấc ngủ sâu, rất hợp cho đồ chạy pin. Còn khi muốn tắt tính năng tự báo, bạn chỉ cần gỡ ngắt khỏi chân đó.",
+             code("""
+touchSleepWakeUpEnable(T2, nguong);
+esp_deep_sleep_start();
+
+touchDetachInterrupt(T2);""",
+                  st("touch", "wake", hl=[0, 1], say="Chạm để đánh thức ESP32", color="purple"),
+                  st("touch", "off", "Còn khi", [3], "Gỡ ngắt cảm ứng", color="red"))),
+        beat("code", "Chú ý dòng chip",
+             "Không phải chip nào trong họ ESP32 cũng có cảm ứng. Chiều thay đổi cũng khác nhau. ESP32 đời đầu báo chạm khi giá trị tụt dưới ngưỡng, còn hai dòng S2 và S3 báo khi giá trị vượt lên trên ngưỡng.",
+             scene("compare", it("chip", "ESP32", "Báo chạm khi giá trị giảm dưới ngưỡng", color="teal"),
+                   it("chip", "ESP32-S2 / S3", "Báo chạm khi giá trị tăng trên ngưỡng", "còn", "purple"))),
+        beat("ung-dung", "Ứng dụng của nút cảm ứng",
+             "Miếng cảm ứng thay được nút bấm cơ. Bạn có thể dùng nó cho công tắc đèn, bảng điều khiển đồ gia dụng, hoặc để đánh thức thiết bị chạy pin đang ngủ.",
+             scene("cards", it("bulb", "Công tắc đèn", "Thay nút cơ"), it("home", "Đồ gia dụng", "Bảng điều khiển chạm", "bảng"),
+                   it("battery", "Thiết bị chạy pin", "Chạm để đánh thức", "hoặc")),
+             short="Nó thay được nút cơ trên công tắc đèn và đồ gia dụng.", keep=[0, 1]),
+        beat("do-an", "Gợi ý đồ án cảm ứng",
+             "Bốn ý tưởng đồ án: đèn ngủ chạm để bật, đàn điện tử mini với mỗi phím là một chân cảm ứng, khóa cửa nhập mã bằng phím chạm, và chuông cửa cảm ứng.",
+             scene("cards", it("moon", "Đèn ngủ", "Chạm để bật tắt"), it("music", "Đàn điện tử", "Mỗi phím một nốt", "đàn"),
+                   it("lock", "Khóa mã số", "Nhập mã bằng chạm", "khóa"), it("bell", "Chuông cửa", "Không cần nút cơ", "và")),
+             short="Thử làm đèn ngủ cảm ứng, đàn điện tử hoặc khóa mã số.", keep=[0, 1, 2]),
+        beat("do-an", "Ví dụ: đàn điện tử mini",
+             "Với cây đàn mini, mỗi phím chạm ứng với một nốt. ESP32 nhận ra phím nào được chạm rồi phát đúng tần số của nốt đó ra loa.",
+             scene("flow", it("touch", "Phím chạm", "Mỗi phím một chân"), it("chip", "ESP32", "Chọn tần số nốt nhạc", "ESP32"),
+                   it("speaker", "Loa", "Phát nốt nhạc", "phát"))),
+        beat("ket", "Làm nút chạm với ESP32",
+             "Vậy là bạn đã có nút cảm ứng mà chẳng cần thêm linh kiện phức tạp. Hãy đo thử giá trị thực tế trên mạch của mình trước khi chọn ngưỡng. Đăng ký kênh để xem bài tiếp theo.",
+             outro("touchRead đọc giá trị", "Gắn ngắt để tự báo", "Chạm để đánh thức chip", "Kiểm tra dòng chip hỗ trợ")),
+    ],
+)
+
+LESSONS = [GIOI_THIEU, SOFTAP, INTERRUPT, I2C, TOUCH]
+PACKAGING = {item["id"]: item["pack"] for item in LESSONS}
+
+
+def short_from_long(item: dict) -> list[dict]:
+    """Rút Short từ bài dài: cùng thứ tự, cùng cảnh, lời gọn hơn."""
+    beats = item["long_beats"]
+    out = [dict(beats[0], spoken="", origin=0)]
+    for index, row in enumerate(beats):
+        if not row.get("short"):
+            continue
+        sc = copy.deepcopy(row["scene"])
+        if row.get("keep"):
+            key = "steps" if "steps" in sc else "items"
+            sc[key] = [sc[key][i] for i in row["keep"]]
+        if sc["kind"] == "code":
+            # Short chỉ giữ những dòng code được nhắc tới để chữ đủ lớn.
+            used = sorted({i for step in sc["steps"] for i in step["hl"]})
+            if used:
+                sc["code"] = [sc["code"][i] for i in used]
+                pad = min(len(line) - len(line.lstrip()) for line in sc["code"])
+                sc["code"] = [line[pad:] for line in sc["code"]]
+                for step in sc["steps"]:
+                    step["hl"] = [used.index(i) for i in step["hl"]]
+        out.append(dict(row, spoken=row["short"], scene=sc, origin=index))
+    out.append(beat("ket", "Xem trọn bài trên kênh", "Xem bản đầy đủ có code chi tiết trên kênh Hiếu IoT nhé.",
+                    {"kind": "outro", "next": item["long_title"]}))
+    out[-1]["kicker"] = "XEM TIẾP"
+    out[-1]["origin"] = None
+    return out
 
 
 def packaging(lesson_id: str) -> dict:
@@ -558,14 +616,14 @@ def mark_published(titles: list[str]) -> None:
 
 def next_lesson(lesson_id: str = "") -> dict:
     if lesson_id:
-        for lesson in LESSONS:
-            if lesson["id"] == lesson_id:
-                return lesson
+        for item in LESSONS:
+            if item["id"] == lesson_id:
+                return item
         raise RuntimeError(f"Không có bài {lesson_id}.")
     done = published_titles()
-    for lesson in LESSONS:
-        if lesson["long_title"] not in done and lesson["short_title"] not in done:
-            return lesson
+    for item in LESSONS:
+        if item["long_title"] not in done and item["short_title"] not in done:
+            return item
     raise RuntimeError("Hết bài chưa đăng trong kho.")
 
 
