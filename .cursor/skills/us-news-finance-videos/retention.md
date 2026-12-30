@@ -23,13 +23,13 @@ Adapted for this channel from public short-form craft:
 
 1. **Rank stories first.** Score by: two outlets, proven channel winners (Trump, China, chips, Iran, war, Congress), digits in title, clarity. Make two separate Shorts from the top two different stories when the second is still hot. Never pick the first RSS item by luck. Penalize evergreen "What is / Why is" explainers and generic labor stories when a power story is available.
 2. **Hook (spoken + on screen).** Speak "According to {outlet}: {headline}." On screen, show the headline in ≤12 words.
-3. **Re-hook.** Speak the outlet RSS summary, attributed. Do not add a channel "why it matters" line.
-4. **One story only.** Headline + summary + outlet. No second or third story in the same Short.
+3. **Re-hook.** Speak the first sentence of the outlet RSS summary, attributed. Then speak the later summary sentences, each as its own beat. Do not add a channel "why it matters" line.
+4. **One story only.** Headline + summary sentences + outlet. No second or third story in the same Short. Each spoken beat changes the picture: map when the line names the country or place, the reported action when the line describes it.
 5. **Cite.** Keep "That is {outlet}, {author}." Description lists the original link, and the second outlet if present. Do not use newsroom photos.
 6. **Close.** "That's today's top U.S. story. Follow for tomorrow." + not-advice line.
 7. **Source lock.** Spoken facts and the YouTube title stay on the outlet headline and RSS summary. Do not rewrite the headline.
 
-Trim order when over 58s: shorten the brief → never drop hook/re-hook.
+Trim order when over 58s: drop the last summary sentence, then shorten the remaining brief → never drop hook/re-hook.
 
 ## Money Short structure
 
