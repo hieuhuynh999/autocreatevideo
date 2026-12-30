@@ -25,6 +25,9 @@ FAN_SUBS = 500
 FAN_HOURS = 3000
 FAN_SHORTS = 3_000_000
 ADS_SHORTS = 10_000_000
+# Từ 01/02/2027 YouTube nâng ngưỡng cho kênh mới xin vào YPP.
+if datetime.now(VN).strftime("%Y-%m-%d") >= "2027-02-01":
+    YPP_HOURS, ADS_SHORTS = 8000, 20_000_000
 
 
 def build() -> str:

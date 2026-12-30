@@ -24,4 +24,4 @@ Ghi rõ đồ án là gợi ý. Không bịa số đo, không đọc Write API K
 
 ## Định dạng
 
-Mỗi ngày một video dài và một Short. Video dài đi qua bốn phần: làm được gì, code thế nào, ứng dụng thực tế, gợi ý đồ án. Short tóm tắt chính video dài đó, giữ đúng thứ tự và cảnh. Hình là mô phỏng chạy theo dòng code đang được giải thích. Chữ chạy nằm ngoài vùng hình. Một lời kêu gọi ở cuối: đăng ký để xem bài tiếp.
+Mỗi ngày một video dài khoảng 9 phút (8 phút 30 đến 10 phút) và một Short. Video dài đi qua bốn phần: làm được gì, code thế nào, ứng dụng thực tế, gợi ý đồ án. Short tóm tắt chính video dài đó, giữ đúng thứ tự và cảnh. Hình là mô phỏng chạy theo dòng code đang được giải thích. Chữ chạy nằm ngoài vùng hình. Một lời kêu gọi ở cuối: đăng ký để xem bài tiếp.

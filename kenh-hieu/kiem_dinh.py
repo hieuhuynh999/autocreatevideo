@@ -18,7 +18,7 @@ import ky_nang
 import lo_trinh
 import noi_dung
 RULES = {
-    "dai-iot": {"shape": (1280, 720), "min": 90, "max": 720, "fps": 29},
+    "dai-iot": {"shape": (1280, 720), "min": 510, "max": 600, "fps": 29},
     "short-iot": {"shape": (1080, 1920), "min": 15, "max": 59, "fps": 29},
 }
 REQUIRED = {"dai-iot", "short-iot"}

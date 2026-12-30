@@ -45,6 +45,12 @@ Theo góp ý của chủ kênh, từ bài kế tiếp:
 - Số chấm vào Chủ nhật: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short, cùng lượt xem của video dài.
 - Chủ kênh đã duyệt cách dựng này. Cặp video mẫu tổng quan ESP32 được đăng ngay ngày 30/12/2026 theo yêu cầu của chủ kênh. Lịch 07:00 hằng ngày tiếp tục theo cách này.
 
+### Nâng video dài lên khoảng 9 phút từ 31/12/2026
+
+- Lý do: video từ 8 phút được bật quảng cáo giữa video sau khi kênh vào YPP. Từ 01/02/2027 kênh mới cần 8.000 giờ xem. 12 video gần nhất của kênh đối thủ E-smart có trung vị khoảng 10,8 phút.
+- Khoảng cho phép: 8 phút 30 đến 10 phút. Phần thêm là nguyên lý, ví dụ code, lỗi thường gặp và cách triển khai đồ án.
+- Số chấm mỗi Chủ nhật: thời lượng xem trung bình, tỷ lệ đã xem trung bình và tổng giờ xem của video dài. Nếu người xem rời đi sớm hàng loạt thì sửa phần nội dung đó trước, rồi mới đề xuất đổi thời lượng với chủ kênh.
+
 ### Lịch đăng dự kiến (cập nhật 30/12/2026)
 
 Theo yêu cầu của chủ kênh, mỗi ngày là một chủ đề mới và các nền tảng được xoay vòng. Bài tổng quan ESP32 đã đăng ngày 30/12. Các bài ESP32 chuyên sâu được rải ra những tuần sau. Lộ trình đầy đủ nằm trong `lo-trinh.json`.

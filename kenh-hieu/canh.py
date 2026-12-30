@@ -1396,11 +1396,11 @@ def demo_irq(c, b, mode, lt, dur, t, u, st):
     elif mode == "pullup":
         down = (lt % 3.0) > 1.5
         cx = x0 + W * 0.2
-        c.text((cx, y0 + 14 * u), "3.3V", 22 * u, RED, "monob")
+        c.text((cx, y0 + 14 * u), st.get("v", "3.3V"), 22 * u, RED, "monob")
         c.line(((cx, y0 + 30 * u), (cx, y0 + H * 0.16)), RED, 5)
         zig = [(cx, y0 + H * 0.16)] + [(cx + (14 if i % 2 else -14) * u, y0 + H * (0.18 + i * 0.035)) for i in range(6)] + [(cx, y0 + H * 0.4)]
         c.line(zig, AMBER, 5)
-        c.text((cx + 34 * u, y0 + H * 0.28), "Điện trở kéo lên ~45 kΩ", 24 * u, AMBER, anchor="lm", width=W * 0.7)
+        c.text((cx + 34 * u, y0 + H * 0.28), st.get("r", "Điện trở kéo lên ~45 kΩ"), 24 * u, AMBER, anchor="lm", width=W * 0.7)
         ny = y0 + H * 0.54
         col = TEAL if down else RED
         c.flow((cx, y0 + H * 0.4), (cx, ny), t, col, 1, 1.2, 5)
@@ -1441,13 +1441,13 @@ def demo_irq(c, b, mode, lt, dur, t, u, st):
         c.box(isr, 16, mix(PANEL, AMBER, 0.25) if fired else DARK, LINE if cut else AMBER, 3)
         mx, my = _mid(isr)
         iw, ih = isr[2] - isr[0] - 20, isr[3] - isr[1]
-        c.text((mx, isr[1] + ih * 0.22), "Hàm ngắt isr()", min(22 * u, ih * 0.2), MUTED if cut else AMBER, width=iw)
+        c.text((mx, isr[1] + ih * 0.22), st.get("isr", "Hàm ngắt isr()"), min(22 * u, ih * 0.2), MUTED if cut else AMBER, width=iw)
         c.text((mx, my + 2), "Đã gỡ ngắt" if cut else f"count = {count}", min(26 * u, ih * 0.22), WHITE, "monob", width=iw)
         if not cut:
             c.text((mx, isr[3] - ih * 0.2), f"pressed = {'true' if flag else 'false'}", min(19 * u, ih * 0.17), GREEN if flag else MUTED, "mono", width=iw)
         c.box(loop, 16, mix(PANEL, TEAL, 0.2) if busy else DARK, TEAL, 3)
         lx, lh = _mid(loop)[0], loop[3] - loop[1]
-        c.text((lx, loop[1] + lh * 0.28), "loop()", min(22 * u, lh * 0.24), TEAL, "monob")
+        c.text((lx, loop[1] + lh * 0.28), st.get("main", "loop()"), min(22 * u, lh * 0.24), TEAL, "monob")
         if mode == "handle":
             msg = "Thấy pressed = true" if flag else "In số lần nhấn rồi xóa cờ"
         elif cut:
@@ -1677,7 +1677,97 @@ def demo_beacon(c, b, mode, lt, dur, t, u, st):
         c.text((px, scr[1] + sh * 0.6), "Đang quét" if live else "Chưa phát", fs * 0.9, MUTED, width=sw)
 
 
-DEMOS = {"motor": demo_motor, "tasks": demo_tasks, "beacon": demo_beacon, "led": demo_led, "button": demo_button, "adc": demo_adc, "sleep": demo_sleep, "link": demo_link,
+def demo_servo(c, b, mode, lt, dur, t, u, st):
+    """Servo quay theo độ rộng xung. `angle` giữ một góc cố định."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    fixed = st.get("angle")
+    deg = float(fixed) if fixed is not None else 90 + 80 * math.sin(lt * 1.4)
+    if fixed is not None:
+        deg = 90 + (deg - 90) * ease(lt / 0.8)
+    r = min(H * 0.46, W * 0.3)
+    cx, cy = x0 + W * 0.64, y0 + H * 0.56
+    bb = board(c, x0 + W * 0.16, y0 + H * 0.38, min(H * 0.7, W * 0.5), t)
+    c.flow((bb[2] + 8, cy), (cx - r, cy), t, ORANGE, 2, 1.2, 5)
+    c.arc(cx, cy, r, 180, 360, LINE, 6)
+    for q in (0, 90, 180):
+        a = math.radians(180 + (180 - q))
+        c.text((cx + (r + 22 * u) * math.cos(a), cy + (r + 22 * u) * math.sin(a) - (10 if q != 90 else 0)), f"{q}°", 18 * u, MUTED)
+    a = math.radians(360 - deg)
+    c.line(((cx, cy), (cx + r * 0.92 * math.cos(a), cy + r * 0.92 * math.sin(a))), ORANGE, max(10, r / 7))
+    c.circle(cx, cy, r * 0.16, WHITE)
+    c.text((cx, cy + r * 0.16 + 24 * u), f"{int(round(deg))}°", 26 * u, AMBER, "monob")
+    duty = 0.08 + 0.16 * deg / 180
+    _trace(c, (x0, y0 + H * 0.84, x1, y1), lambda k: 1.0 if ((k * 3 + lt) % 1) < duty else 0.0, 1, TEAL, None, u * 0.5)
+
+
+def demo_level(c, b, mode, lt, dur, t, u, st):
+    """Giá trị đo vượt ngưỡng thì bật một thiết bị."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    limit = st.get("limit", 0.6)
+    below = mode == "below"
+
+    def f(k):
+        return 0.5 + 0.4 * math.sin(k * 2 * math.pi - 1.2)
+
+    head = (lt * 0.2 + 0.05) % 1.0
+    v = f(head)
+    on = v < limit if below else v > limit
+    at = _trace(c, (x0, y0, x1, y0 + H * 0.55), f, head, RED if on else TEAL, st.get("trace", "Giá trị đo (minh họa)"), u)
+    c.dashed(at(0, limit), at(1, limit), AMBER, 3, 10)
+    cy, h = y0 + H * 0.79, min(96 * u, H * 0.36)
+    lo, hi = st.get("range", (0, 100))
+    val = lo + (hi - lo) * v
+    _readout(c, x0 + W * 0.22, cy, W * 0.42, h, st.get("fn", "Giá trị"), f"{val:.0f}{st.get('unit', '')}", RED if on else TEAL, u)
+    c.flow((x0 + W * 0.45, cy), (x0 + W * 0.6, cy), t, RED if on else LINE, 1, 1.4, 4)
+    col = RED if on else MUTED
+    ix = x0 + W * 0.69
+    if on:
+        c.glow(ix, cy, h * 0.9, RED, 0.6 + 0.3 * math.sin(t * 8))
+    c.icon(st.get("icon", "bell"), ix, cy, h, col)
+    c.text((x0 + W * 0.89, cy), st.get("names", ("BẬT", "TẮT"))[0 if on else 1], 26 * u, col, width=W * 0.22)
+
+
+def demo_count(c, b, mode, lt, dur, t, u, st):
+    """Bộ đếm tăng dần theo từng sự kiện."""
+    x0, y0, x1, y1, W, H = _geom(b)
+    every = st.get("every", 1.0)
+    n = int(lt / every)
+    top = st.get("wrap")
+    shown = st.get("start", 0) + (n % top if top else n)
+    hit = (lt % every) < 0.35
+    cy = y0 + H * 0.32
+    col = AMBER if hit else TEAL
+    c.circle(x0 + W * 0.2, cy, H * 0.22, mix(PANEL, col, 0.2), col, 4)
+    c.icon(st.get("icon", "clock"), x0 + W * 0.2, cy, H * 0.28, col)
+    c.flow((x0 + W * 0.2 + H * 0.24, cy), (x0 + W * 0.5, cy), t, col, 2, 1.2, 4)
+    _readout(c, x0 + W * 0.75, cy, W * 0.48, H * 0.4, st.get("fn", "count"), str(shown), col, u)
+    _trace(c, (x0, y0 + H * 0.68, x1, y1), lambda k: 1.0 if ((k * 5 + lt / every) % 1) < 0.35 else 0.0, 1, TEAL, None, u * 0.7)
+
+
+def demo_strip(c, b, mode, lt, dur, t, u, st):
+    """Dải LED nhiều màu hoặc hàng đèn chạy đuổi."""
+    import colorsys
+    x0, y0, x1, y1, W, H = _geom(b)
+    bb = board(c, x0 + W / 2, y0 + H * 0.3, min(H * 0.56, W * 0.6), t)
+    n = st.get("n", 8)
+    y = y0 + H * 0.82
+    c.flow((x0 + W / 2, bb[3]), (x0 + W / 2, y - 30 * u), t, TEAL, 1, 1.5, 4)
+    c.box((x0, y - 34 * u, x1, y + 34 * u), 14, DARK, LINE, 2)
+    for i in range(n):
+        x = x0 + W * (i + 0.5) / n
+        r = min(W / n * 0.32, 20 * u)
+        if mode == "chase":
+            on = int(lt * 6) % n == i
+            col = AMBER if on else LINE
+        else:
+            col = tuple(int(v * 255) for v in colorsys.hsv_to_rgb((i / n + lt * 0.3) % 1, 0.8, 1))
+            on = True
+        if on:
+            c.glow(x, y, r * 2.2, col, 0.8)
+        c.circle(x, y, r, col)
+
+
+DEMOS = {"servo": demo_servo, "level": demo_level, "count": demo_count, "strip": demo_strip, "motor": demo_motor, "tasks": demo_tasks, "beacon": demo_beacon, "led": demo_led, "button": demo_button, "adc": demo_adc, "sleep": demo_sleep, "link": demo_link,
          "serial": demo_serial, "ap": demo_ap, "irq": demo_irq, "i2c": demo_i2c, "touch": demo_touch}
 SCENES = {"hub": scene_hub, "cards": scene_cards, "flow": scene_flow, "steps": scene_steps,
           "compare": scene_compare, "outro": scene_outro, "code": scene_code, "demo": scene_demo}

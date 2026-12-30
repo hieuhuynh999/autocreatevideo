@@ -19,6 +19,16 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 
 Ngày 30/12/2026 chủ kênh duyệt cách dựng video trên nhánh `cursor/video-ung-dung-31e7`: một giọng tiếng Việt, bốn phần nội dung, mô phỏng riêng cho từng chức năng, và Short tóm tắt bài dài. Mọi lượt dựng hằng ngày và mọi bài mới giữ cách này. Các cải tiến hằng ngày và hướng tuần mới làm bên trong khung đó. Chỉ đổi khung khi chủ kênh yêu cầu.
 
+## Thời lượng video dài
+
+Ngày 30/12/2026 chủ kênh giao chọn thời lượng hợp lý để tiến tới doanh thu. Video dài phải nằm trong khoảng 8 phút 30 đến 10 phút, nhắm khoảng 9 phút (khoảng 1850 đến 1950 từ).
+
+- Mốc này vượt ngưỡng 8 phút để bật quảng cáo giữa video khi kênh được kiếm tiền, và tăng số phút xem trên mỗi lượt xem.
+- Kéo dài bằng nội dung thật: nguyên lý bên trong, chuẩn bị và nối dây, thêm 4 đến 6 ví dụ code có mô phỏng riêng, lỗi thường gặp, tình huống thực tế và hướng dẫn triển khai 2 đến 3 đồ án. Không lặp ý, không chèn khoảng lặng, không giảm tốc độ đọc.
+- Mỗi cảnh khoảng 60 đến 95 từ. Chia phần code thành 2 đến 3 chương con bằng `part`.
+- Bài cũ được mở rộng bằng một tệp trong `kenh-hieu/mo_rong/`. Soát bằng `python3 kenh-hieu/soat_bai.py <mã bài> --giong` trước khi dựng.
+- Short giữ nguyên cách tóm tắt dưới 60 giây.
+
 ## Lộ trình và chống trùng
 
 Ngày 30/12/2026 chủ kênh yêu cầu lên kế hoạch trước, mỗi ngày một chủ đề mới và xoay vòng nhiều loại chip.
@@ -27,7 +37,7 @@ Ngày 30/12/2026 chủ kênh yêu cầu lên kế hoạch trước, mỗi ngày 
 - Không làm lại cùng một chủ đề trên cùng một nền tảng, kể cả khi đổi tiêu đề. Dùng lại đúng tên `nen_tang` và `chu_de` đã có cho cùng khái niệm (ví dụ `pwm`, `adc`, `i2c`, `tong-quan`).
 - Hai bài cùng nền tảng phải cách nhau ít nhất 3 bài về nền tảng khác. Không thêm `ngoai_le` mới. Ưu tiên giới thiệu nền tảng kênh chưa làm.
 - Đăng đúng mục đầu của `sap_toi` qua `noi_dung.next_lesson()`. Không bỏ qua mục chưa soạn để lấy bài có sẵn.
-- Luôn giữ ít nhất 3 mục đầu đã soạn và ít nhất 14 mục trong `sap_toi`. Sau mỗi lần sửa chạy `python3 kenh-hieu/lo_trinh.py --kiem`.
+- Luôn giữ ít nhất 3 mục đầu đã soạn đủ thời lượng và ít nhất 14 mục trong `sap_toi`. Sau mỗi lần sửa chạy `python3 kenh-hieu/lo_trinh.py --kiem`.
 - Soạn bài mới trong `kenh-hieu/bai_nen_tang.py` với `vendor`, `board` và `video_tags`. Nền tảng mới cần kiểu bo riêng trong `canh.py` và tên bo trong `ky_nang.py`.
 - `noi_dung.mark_published` tự chuyển mục sang `da_lam`. Commit cả `da-dang.json` và `lo-trinh.json`.
 
@@ -58,7 +68,7 @@ Ngày 30/12/2026 chủ kênh yêu cầu lên kế hoạch trước, mỗi ngày 
 
 - 07:00 mỗi ngày: dựng video của ngày đó, chạy `python3 kenh-hieu/kiem_dinh.py`, và chỉ đăng ngay sau khi cổng in `ĐẠT`. Nếu chưa đạt thì dựng lại, không đăng.
 - 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
-- Khi một trong 3 mục đầu của lộ trình chưa được soạn, soạn thêm bài theo cách dựng đã duyệt để lịch không bị ngắt.
+- Khi một trong 3 mục đầu của lộ trình chưa được soạn hoặc chưa đủ thời lượng, soạn thêm bài theo cách dựng đã duyệt để lịch không bị ngắt.
 - Không đăng bài trước ngày đã xếp. Không merge vào `main`.
 - Chỉ tự chạy theo hai lịch trên. Làm xong một lượt thì dừng và chờ lịch kế tiếp. Không tạo mục tiêu chạy liên tục.
 
@@ -89,6 +99,7 @@ Mục tiêu cố định: làm video hay hơn và tiến tới kiếm tiền. Kh
 Mốc trên trang Kiếm tiền, khi Studio còn hiện các ngưỡng này:
 - Tài trợ sớm: 500 người đăng ký, 3 video công khai trong 90 ngày, và 3.000 giờ xem đủ điều kiện trong 12 tháng hoặc 3 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
 - Quảng cáo: 1.000 người đăng ký, và 4.000 giờ xem đủ điều kiện trong 12 tháng hoặc 10 triệu lượt xem Shorts đủ điều kiện trong 90 ngày.
+- Từ 01/02/2027, kênh mới xin vào YPP cần 1.000 người đăng ký cùng 8.000 giờ xem đủ điều kiện trong 365 ngày hoặc 20 triệu lượt xem Shorts đủ điều kiện trong 90 ngày. Ngưỡng tài trợ sớm giữ nguyên. Nguồn: https://support.google.com/youtube/answer/12843009
 Giờ xem Shorts trên Trang Shorts không tính vào ngưỡng giờ xem video dài.
 
 ## What the original pack does not do here

@@ -292,7 +292,7 @@ while True:
                  scene("flow", it("chip", "Nhân chính", "Tính màu"), it("pulse", "PIO", "Phát xung đúng nhịp", "bạn"),
                        it("bulb", "Dải LED", "WS2812", "Nhân"), note="Có sẵn ví dụ pio_ws2812.py của hãng")),
             beat("do-an", "Pico thường hay Pico có Wi-Fi?",
-                 "Bản thường không có kết nối không dây. Nếu cần Wi-Fi và Bluetooth, hãy chọn bản có thêm chữ cái ở cuối tên như trên hình. Nhớ tải đúng tệp cài đặt cho từng bản.",
+                 "Bản thường không có kết nối không dây. Nếu cần Wi-Fi và Bluetooth, hãy chọn bản có thêm chữ cái ở cuối tên như đang hiển thị. Nhớ tải đúng tệp cài đặt cho từng bản.",
                  scene("compare", it("chip", "Pico", "Không có kết nối không dây", color="green"),
                        it("wifi", "Pico W", "Wi-Fi 2.4 GHz và Bluetooth 5.2", "Nếu", "blue"))),
             beat("ket", "Thử Pico ngay",

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import bai_nen_tang
 import lo_trinh
+import mo_rong
 
 PUBLISHED = Path(__file__).resolve().parent / "da-dang.json"
 
@@ -587,6 +588,7 @@ GIOI_THIEU["long_description"] += (
 
 LESSONS = [GIOI_THIEU, SOFTAP, INTERRUPT, I2C, TOUCH,
            *bai_nen_tang.build(beat, it, scene, st, code, demo, outro, lesson)]
+mo_rong.apply(LESSONS, {"beat": beat, "it": it, "scene": scene, "st": st, "code": code, "demo": demo})
 PACKAGING = {item["id"]: item["pack"] for item in LESSONS}
 
 
