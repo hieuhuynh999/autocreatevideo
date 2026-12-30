@@ -39,16 +39,17 @@
       "chu_de": "pwm",
       "ten": "ESP32 làm mờ LED bằng PWM",
       "ngay": "2026-12-30"
-    }
-  ],
-  "sap_toi": [
+    },
     {
       "id": "gioi-thieu",
       "nen_tang": "ESP32",
       "chu_de": "tong-quan",
       "ten": "ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay",
-      "ngoai_le": "Bài tổng quan đã được chủ kênh duyệt trước khi áp dụng xoay vòng"
-    },
+      "ngoai_le": "Bài tổng quan đã được chủ kênh duyệt trước khi áp dụng xoay vòng",
+      "ngay": "2026-12-30"
+    }
+  ],
+  "sap_toi": [
     {
       "id": "stm32",
       "nen_tang": "STM32",

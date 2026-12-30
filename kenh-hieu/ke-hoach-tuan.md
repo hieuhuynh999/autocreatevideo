@@ -43,21 +43,21 @@ Theo góp ý của chủ kênh, từ bài kế tiếp:
 - Mỗi bài dài có bốn phần: làm được gì, code thế nào, ứng dụng thực tế và gợi ý đồ án. Mỗi hàm có mô phỏng riêng chạy theo dòng code.
 - Short tóm tắt bài dài cùng ngày và kết bằng thẻ có tên bài dài.
 - Số chấm vào Chủ nhật: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short, cùng lượt xem của video dài.
-- Chủ kênh đã duyệt cách dựng này. Áp dụng từ lượt đăng 07:00 ngày 31/12/2026.
+- Chủ kênh đã duyệt cách dựng này. Cặp video mẫu tổng quan ESP32 được đăng ngay ngày 30/12/2026 theo yêu cầu của chủ kênh. Lịch 07:00 hằng ngày tiếp tục theo cách này.
 
 ### Lịch đăng dự kiến (cập nhật 30/12/2026)
 
-Theo yêu cầu của chủ kênh, mỗi ngày là một chủ đề mới và các nền tảng được xoay vòng. Bài tổng quan ESP32 đã duyệt giữ ngày 31/12. Các bài ESP32 chuyên sâu được rải ra những tuần sau. Lộ trình đầy đủ nằm trong `lo-trinh.json`.
+Theo yêu cầu của chủ kênh, mỗi ngày là một chủ đề mới và các nền tảng được xoay vòng. Bài tổng quan ESP32 đã đăng ngày 30/12. Các bài ESP32 chuyên sâu được rải ra những tuần sau. Lộ trình đầy đủ nằm trong `lo-trinh.json`.
 
-- 31/12/2026 (ESP32): ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay
-- 01/01/2027 (STM32): STM32 là gì? Cách lập trình và 4 đồ án cho người mới
-- 02/01/2027 (Raspberry Pi Pico): Raspberry Pi Pico: lập trình vi điều khiển bằng Python
-- 03/01/2027 (Arduino Uno): Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên
-- 04/01/2027 (Raspberry Pi): Raspberry Pi 5: chiếc máy tính tí hon làm được những gì?
-- 05/01/2027 (nRF52): nRF52840: chip Bluetooth tiết kiệm pin cho thiết bị đeo
-- 06/01/2027 (ESP32): ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet
-- 07/01/2027 (micro:bit): BBC micro:bit: bo mạch học lập trình có sẵn cảm biến
-- 08/01/2027 (STM32): Timer trên STM32: tạo xung PWM điều khiển servo
-- 09/01/2027 (8051): Vi điều khiển 8051: nền tảng kinh điển để hiểu phần cứng
+- 31/12/2026 (STM32): STM32 là gì? Cách lập trình và 4 đồ án cho người mới
+- 01/01/2027 (Raspberry Pi Pico): Raspberry Pi Pico: lập trình vi điều khiển bằng Python
+- 02/01/2027 (Arduino Uno): Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên
+- 03/01/2027 (Raspberry Pi): Raspberry Pi 5: chiếc máy tính tí hon làm được những gì?
+- 04/01/2027 (nRF52): nRF52840: chip Bluetooth tiết kiệm pin cho thiết bị đeo
+- 05/01/2027 (ESP32): ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet
+- 06/01/2027 (micro:bit): BBC micro:bit: bo mạch học lập trình có sẵn cảm biến
+- 07/01/2027 (STM32): Timer trên STM32: tạo xung PWM điều khiển servo
+- 08/01/2027 (8051): Vi điều khiển 8051: nền tảng kinh điển để hiểu phần cứng
+- 09/01/2027 (ESP32): Ngắt GPIO trên ESP32: phản ứng ngay khi nhấn nút
 
 Chủ nhật 03/01 so sánh lượt xem và tỷ lệ giữ chân giữa các nền tảng đã đăng, rồi soạn tiếp các bài cho tuần sau.
