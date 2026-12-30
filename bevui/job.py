@@ -1,7 +1,7 @@
 """Dựng gói Bé Vui trong ngày, kiểm định local, gửi mail kết quả.
 
 Mặc định không mở YouTube Studio và không đăng.
-Chủ nhật dựng thêm video dài.
+Từ 31/12/2026 mỗi ngày có một video dài và một Short cắt từ video đó.
 
     python bevui/job.py --now
     python bevui/job.py --now --day 2026-12-22
@@ -46,7 +46,7 @@ def main() -> int:
     folder = OUT / day
     folder.mkdir(parents=True, exist_ok=True)
     code = _run("lam_short.py", day)
-    if when.weekday() == 6:
+    if when.weekday() == 6 and not giao_an.is_new(when.date()):
         code = _run("lam_dai.py", day) or code
     if code != 0:
         verdict = "Dựng video không xong. Chưa kiểm định."

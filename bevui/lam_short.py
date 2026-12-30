@@ -99,10 +99,10 @@ def build(day: str) -> Path:
     if giao_an.is_new(when):
         import song_ngu
 
-        if giao_an.episodes_left(when) < 2:
+        if not giao_an.chapters_left(when):
             raise RuntimeError("Hết chủ đề mới. Cần viết thêm chặng trong bevui/ke_hoach.txt.")
-
-        metas = song_ngu.build_shorts(folder, giao_an.lessons_on(when))
+        # Dựng video dài trước, rồi cắt Short từ chính video đó.
+        metas = song_ngu.build_day(folder, giao_an.chapter_on(when))
     else:
         for index, lesson in enumerate(giao_an.lessons_on(when), start=1):
             metas.append(build_one(folder, lesson, f"short-{index}"))
@@ -111,7 +111,7 @@ def build(day: str) -> Path:
     for meta in metas:
         lines += [meta["file"], meta["title"], meta["description"], ""]
     (folder / "youtube.txt").write_text("\n".join(lines), encoding="utf-8")
-    print(f"Đã dựng {len(metas)} Short trong {folder}")
+    print(f"Đã dựng {len(metas)} video trong {folder}")
     return folder
 
 

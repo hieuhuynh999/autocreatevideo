@@ -218,7 +218,7 @@ def day_index(when: date) -> int:
     return max(0, (when - START).days - skipped)
 
 
-# Từ ngày này mỗi Short là một chủ đề song ngữ Anh - Việt, dài khoảng 50 giây.
+# Từ ngày này mỗi ngày có một video dài song ngữ và một Short cắt ra từ video đó.
 NEW_START = date(2026, 12, 31)
 
 
@@ -226,19 +226,19 @@ def is_new(when: date) -> bool:
     return when >= NEW_START
 
 
-def episode_index(when: date) -> int:
+def chapter_on(when: date) -> int:
     skipped = sum(1 for day in deferred_days() if NEW_START <= day < when)
-    return max(0, (when - NEW_START).days - skipped) * 2
+    return max(0, (when - NEW_START).days - skipped) + 1
 
 
-def episodes_left(when: date) -> int:
-    return max(0, len(chu_de.EPISODES) - episode_index(max(when, NEW_START)))
+def chapters_left(when: date) -> int:
+    return max(0, len(chu_de.EPISODES) // chu_de.PARTS - chapter_on(max(when, NEW_START)) + 1)
 
 
 def lessons_on(when: date) -> list[dict]:
-    if is_new(when):
-        index = episode_index(when)
-        return [dict(ep) for ep in chu_de.EPISODES[index:index + 2]]  # hết kế hoạch thì dừng, không quay vòng
+    if is_new(when):  # phần được cắt làm Short; hết kế hoạch thì dừng, không quay vòng
+        ep = chu_de.cut_part(chapter_on(when))
+        return [dict(ep)] if ep else []
     index = day_index(when) * 2
     return [_lesson(LESSONS[index % len(LESSONS)]), _lesson(LESSONS[(index + 1) % len(LESSONS)])]
 
@@ -251,8 +251,6 @@ def week_lessons(when: date) -> list[dict]:
     for offset in range(7):
         day = monday + timedelta(days=offset)
         if day in skipped:
-            continue
-        if is_new(when) and not is_new(day):
             continue
         for lesson in lessons_on(day):
             if lesson["slug"] not in seen:

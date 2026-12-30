@@ -470,8 +470,11 @@ def _spots(count):
         return [(0, -0.27), (-0.3, 0.25), (0.3, 0.25)], 0.48
     if count == 4:
         return [(-0.28, -0.26), (0.28, -0.26), (-0.28, 0.26), (0.28, 0.26)], 0.48
-    rows = (count - count // 2, count // 2) if count <= 6 else (3, count - 6, 3) if count == 8 else (3, 2, 2)
-    gap = 0.4 if len(rows) == 2 else 0.36
+    if count > 8:
+        rows = (3, count - 6, 3)
+    else:
+        rows = (count - count // 2, count // 2) if count <= 6 else (3, count - 6, 3) if count == 8 else (3, 2, 2)
+    gap = 0.4 if len(rows) == 2 else 0.36 if count <= 8 else 0.32
     return [((c - (n - 1) / 2) * gap, (r - (len(rows) - 1) / 2) * gap) for r, n in enumerate(rows) for c in range(n)], gap * 0.9
 
 
@@ -589,6 +592,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
     accent = SCENES[ep["scene"]][4]
     kind = scene["kind"]
     items = ep["items"]
+    few = items[::max(1, len(items) // 4)][:4]
     paste(img, glow(int(A * 0.75), strength=170), cx, cy)
     pose = "point"
 
@@ -597,10 +601,10 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
         shake = math.sin(t * 18) * 8 if style in ("box", "shadow") else math.sin(t * 4) * 5
         grow = 0.92 + 0.08 * math.sin(t * 6)
-        for i, it in enumerate(items):
+        for i, it in enumerate(few):
             a = clock * 0.8 + i * math.pi / 2
             put(img, it["art"], cx + math.cos(a) * A * 0.62, cy + math.sin(a) * A * 0.5, A * 0.26,
-                mode="shadow" if style in chu_de.MYSTERY else "")
+                mode="shadow" if style in chu_de.MYSTERY and not scene.get("intro") else "")
         put(img, ep["cover"], cx, cy, A * 0.85 * grow, shake)
         pose = "wave"
     elif kind == "item":
@@ -629,6 +633,39 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
                 paste(img, pill(str(it["count"]), int(A * 0.16), accent), *pos)
             if style in ("move", "music"):
                 pose = "cheer"
+    elif kind == "echo":
+        it = items[scene["item"]]
+        paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
+        _item(img, ep, it, cx, cy, A * 0.95, t, t)
+        if seg.get("wait") is not None and t >= seg["wait"]:
+            # Nhịp chờ bé nhắc lại: ba chấm sáng dần.
+            for i in range(3):
+                on = t - seg["wait"] >= i * 0.5
+                paste(img, disc(18, accent + (255,) if on else (255, 255, 255, 160)), cx + (i - 1) * 60, 640)
+            pose = "wave"
+    elif kind in ("missing", "found"):
+        for i, idx in enumerate(scene["choices"]):
+            x, y = 290 + (i % 2) * 250, 235 + (i // 2) * 250
+            hit = idx == scene["item"]
+            gone = kind == "missing" and hit and t >= seg["reveal"]
+            lit = kind == "found" and hit
+            s = pop(t - i * 0.1) if kind == "missing" else 1
+            if s <= 0.05:
+                continue
+            paste(img, scaled(disc(112, (255, 240, 150, 255) if lit else (255, 255, 255, 210)), s), x, y)
+            if gone:
+                put(img, "❓", x, y, 120 * pop(t - seg["reveal"]), math.sin(t * 6) * 10)
+            else:
+                it = items[idx]
+                calm = dict(it, prop="" if it["prop"] in chu_de.MOTIONS else it["prop"])
+                k = pop(t) * 1.1 if lit else s
+                _item(img, ep, calm, x, y, 150 * k, t + i, 9, "dim" if kind == "found" and not hit else "")
+            if lit:
+                burst(img, x, y, t, 140)
+        if kind == "missing" and seg.get("wait") is not None and t >= seg["wait"]:
+            left = max(1, 3 - int((t - seg["wait"]) / 0.8))
+            paste(img, scaled(pill(str(left), 60, (240, 80, 90)), 1.15 - 0.4 * ((t - seg["wait"]) % 0.8)), 110, 300)
+        pose = "think" if kind == "missing" else "cheer"
     elif kind in ("quiz", "answer"):
         for i, idx in enumerate(scene["choices"]):
             if layout == "tall":
@@ -659,7 +696,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         pose = "think" if kind == "quiz" else "cheer"
     else:
         paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
-        for i, it in enumerate(items):
+        for i, it in enumerate(few):
             x = cx + (i % 2 - 0.5) * A * 0.75
             y = cy + (i // 2 - 0.5) * A * 0.7 - abs(math.sin(t * 5 + i)) * A * 0.06
             put(img, it["art"], x, y, A * 0.55 * pop(t - i * 0.1), math.sin(t * 5 + i) * 8)
@@ -673,7 +710,8 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
 
     # tiêu đề và tiến độ
     tsize = 50 if layout == "tall" else 34
-    head = pill(f"Chặng {ep['chapter']}.{ep['part']} · {ep['meaning']}", tsize, (110, 70, 200))
+    label = f"{ep['chapter']}.{ep['part']}" if ep["part"] else str(ep["chapter"])
+    head = pill(f"Chặng {label} · {ep['meaning']}", tsize, (110, 70, 200))
     limit = w - 120 if layout == "tall" else 600
     if head.width > limit:
         head = scaled(head, limit / head.width)
@@ -681,7 +719,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
     d = ImageDraw.Draw(img, "RGBA")
     done = scene.get("item", -1) if kind == "item" else (-1 if kind == "hook" else 3)
     gap = 56 if layout == "tall" else 40
-    for i in range(4):
+    for i in range(4 if ep["part"] else 0):
         x = L["dots"][0] + (i - 1.5) * gap
         y = L["dots"][1]
         r = gap * (0.36 if kind == "item" and i == done else 0.26)
@@ -693,11 +731,16 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         en, vi = scene["pairs"][seg["pair"]]
         speaking_vi = seg["lang"] == "vi"
         paste(img, card(cw, ch, VI_COLOR if speaking_vi else EN_COLOR), x, y + 5)
-        big = kind == "item" and seg["pair"] == (1 if style == "riddle" else 0)
+        big = kind == "echo" or (kind == "item" and seg["pair"] == (1 if style == "riddle" else 0))
         en_img, vi_img, dy_en, dy_vi = captions(en, vi, layout, big)
         paste(img, scaled(en_img, 0.6 + 0.4 * pop(seg["t_pair"], 0.3)), x, y + dy_en)
         if seg["t_vi"] is not None:
             paste(img, scaled(vi_img, 0.6 + 0.4 * pop(seg["t_vi"], 0.3)), x, y + dy_vi)
+    elif kind == "missing":
+        paste(img, card(cw, ch, accent), x, y + 5)
+        a, b, da, db = captions("Remember!", "Nhớ kỹ nhé!", layout, True)
+        paste(img, a, x, y + da)
+        paste(img, b, x, y + db)
     else:
         paste(img, card(cw, ch, accent), x, y + 5)
         q = text_block("? ? ?", cw - 70, int(ch * 0.6), L["en"], accent)
@@ -706,15 +749,17 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
 
 
 def thumbnail(eps):
+    """Ảnh thu nhỏ riêng cho từng chặng."""
     w, h = 1280, 720
     img = background(eps[0]["scene"], w, h).copy()
-    paste(img, ray_frame(560, 3), 800, 420)
-    paste(img, glow(420, strength=200), 800, 420)
-    picks = [ep["items"][0]["art"] for ep in eps][:4]
-    for (x, y), e in zip(((640, 320), (1040, 320), (640, 540), (1040, 540)), picks):
-        put(img, e, x, y, 210)
-    paste(img, bunny("cheer", 2, 2, False, 520), 260, 450)
-    head = text_block("Tiếng Anh cho bé", 1200, 170, 140, (255, 220, 50), 14, (110, 50, 180))
-    paste(img, head, 640, 110)
-    paste(img, pill("Anh - Việt", 52, VI_COLOR), 840, 665)
+    paste(img, ray_frame(560, 3), 820, 440)
+    paste(img, glow(420, strength=200), 820, 440)
+    picks = [eps[0]["items"][0]["art"], eps[1]["items"][0]["art"], eps[2]["items"][0]["art"]]
+    put(img, picks[1], 610, 470, 250, 8)
+    put(img, picks[2], 1110, 470, 250, -8)
+    put(img, picks[0], 860, 420, 360)
+    paste(img, bunny("cheer", 2, 2, False, 500), 240, 460)
+    head = text_block(eps[0]["chapter_name"], 1220, 150, 130, (255, 220, 50), 14, (110, 50, 180))
+    paste(img, head, 640, 105)
+    paste(img, pill(f"Tiếng Anh cho bé · {len(eps) * 4} từ", 50, VI_COLOR), 860, 655)
     return img
