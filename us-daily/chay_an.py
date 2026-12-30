@@ -22,6 +22,8 @@ LOGS = ROOT / "output" / "us-daily" / "nhat-ky"
 
 
 def main() -> int:
+    if nhip.paused():
+        return 0
     LOGS.mkdir(parents=True, exist_ok=True)
     python = Path(sys.executable)
     if python.name.lower() == "pythonw.exe":

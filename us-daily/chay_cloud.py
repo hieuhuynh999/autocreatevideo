@@ -222,6 +222,8 @@ def main() -> int:
         return 0
     if mode == "thu":
         return _dry_run()
+    if nhip.paused():
+        return 0
     if mode == "lich":
         return _schedule()
     if mode not in SLOTS:

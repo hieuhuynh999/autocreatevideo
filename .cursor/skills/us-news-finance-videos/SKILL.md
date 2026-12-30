@@ -28,6 +28,8 @@ Built by `us-daily/lam_short.py` and `us-daily/lam_dai.py`. Verified by `us-dail
 
 Automation (Vietnam time):
 
+**Paused since 2026-12-31 while YouTube has removed the channel.** Do not build, publish, reply to comments, update playlists, or send scheduled mail until the user asks to resume. To resume, set `PAUSED = False` in `us-daily/nhip.py` and uncomment the `schedule` block in `.github/workflows/us-daily.yml`.
+
 - Cloud is the primary host. GitHub Actions `us-daily.yml` on `main` retries every 30 minutes because scheduled runs can start hours late.
 - Publish only from 6:00 AM New York: `chay_cloud.py lich` builds, checks, publishes. Skip if it is earlier or today's slot is already done.
 - From 8:00 AM New York until 5:00 PM New York: measure the channel, reply to unreplied comments, update playlist `Top U.S. stories`. Cloud logs must show the measure, comment, and playlist results.

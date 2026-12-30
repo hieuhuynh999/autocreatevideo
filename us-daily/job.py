@@ -178,6 +178,12 @@ def main() -> int:
     parser.add_argument("--day", default="")
     parser.add_argument("--dang", action="store_true")
     args = parser.parse_args()
+    if args.dang:
+        sys.path.insert(0, str(ROOT / "us-daily"))
+        import nhip
+
+        if nhip.paused():
+            return 0
     if not args.now and not args.titles_only:
         _wait_for_new_york_morning()
     when = datetime.now(NY)
