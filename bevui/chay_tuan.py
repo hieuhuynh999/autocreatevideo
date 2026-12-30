@@ -1,6 +1,7 @@
 """Đánh giá tuần kênh Bé Vui và gửi mail.
 
     python bevui/chay_tuan.py
+    python bevui/chay_tuan.py --huong output/bevui/ke-hoach-tuan.txt
 """
 
 from __future__ import annotations

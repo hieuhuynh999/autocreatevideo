@@ -95,12 +95,13 @@ def build(day: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     work = folder / "dai"
     work.mkdir(parents=True, exist_ok=True)
-    stamp = work / "pace.txt"
-    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != PACE:
-        for old in work.glob("*.mp3"):
-            old.unlink()
-        stamp.write_text(PACE + "\n", encoding="utf-8")
     lessons = giao_an.week_lessons(when)
+    stamp = work / "pace.txt"
+    pace_key = PACE + "\n" + "\n".join(f"{lesson['word']}|{lesson['sentence']}" for lesson in lessons)
+    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != pace_key:
+        for old in [*work.glob("*.mp3"), *work.glob("*.mp4")]:
+            old.unlink()
+        stamp.write_text(pace_key + "\n", encoding="utf-8")
     clips = []
     layout = []
     intro_lesson = lessons[0]

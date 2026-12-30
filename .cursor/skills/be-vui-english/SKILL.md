@@ -26,16 +26,23 @@ Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No
 | Daily | `short-1.mp4` + `short-2.mp4` | One English word each, rabbit teacher, repeat-after-me |
 | Sunday | `dai-tuan.mp4` | 1280×720 recap of the week's words, about 5 minutes, with time for the child to repeat |
 
-Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need large moving letters that jump, fly, or turn into a large moving picture. A one-letter word such as A, B, or C must be larger than the letters inside a longer word. A held picture must touch the teacher's hands, with a gap of at most 8 px. Before publish, watch same-niche rival Shorts and reject a pack whose letters or picture stay small or nearly still. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. It does not publish.
+Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need large moving letters that jump, fly, or turn into a large moving picture. A one-letter word such as A, B, or C must be larger than the letters inside a longer word. A held picture must touch the teacher's hands, with a gap of at most 8 px. Before publish, watch same-niche rival Shorts and reject a pack whose letters or picture stay small or nearly still. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. Cloud publish runs after those checks pass.
 
 Automation, Vietnam time:
 
-- 07:00 daily: `chay_an.py --now` builds and local-checks. Home PC registers this with `bevui/dang_ky_lich.ps1`.
-- 19:00 daily: publish the day's pack with `bevui/dang.py`, Public and Made for Kids, then send the result mail. This is the posting slot for early views. After publish, reopen the edit page and confirm the saved tags include the Vietnamese search phrase, then open the topic playlist and confirm the new Short is listed.
-- 22:00 daily: `chay_kenh.py` measures the channel.
-- Sunday 22:00: `chay_tuan.py` measures and emails the review.
+- 07:00 daily: run `python3 bevui/dang.py --day YYYY-MM-DD`. It builds the pack, runs `kiem_dinh.py` and `so_sanh.py`, and publishes only when both pass. It uploads Public and Made for Kids, saves and rechecks tags and playlist, and sends the result mail. The outcome is saved in `output/bevui/YYYY-MM-DD/ket-qua.json`. A day with nothing published moves its lessons to the next day. Use `--thu` to rehearse a day without uploading or mailing. Home PC registers the build-only task with `bevui/dang_ky_lich.ps1`.
+- 08:00 daily: read `ket-qua.json` and Studio. Retry `dang.py` for the same day only when a lesson is missing or tags or playlist are unfinished. It never reuploads a public lesson.
+- 22:00 daily: `chay_kenh.py` measures the channel, then `dang.py --day <tomorrow> --thu` rehearses the next morning's run.
+- Sunday 19:00: weekly review. This is the main decision point of the week.
 
-Weekly review: `python bevui/phan_tich_kenh.py --mail`.
+## Weekly review
+
+1. Run `python3 bevui/phan_tich_kenh.py` and read `output/bevui/kenh-tuan.txt`.
+2. Check whether last week's plan in `output/bevui/huong-tuan.json` worked.
+3. Watch the best and weakest public Shorts and the Sunday recap. Compare with same-niche rivals.
+4. Write `output/bevui/ke-hoach-tuan.txt`: one main direction for next week, the videos or lessons to change, what to stop, the view and subscriber targets, and how this moves the channel toward revenue.
+5. Run `python3 bevui/chay_tuan.py --huong output/bevui/ke-hoach-tuan.txt` to mail the review and save the plan.
+6. Apply the plan to the pipeline before Monday 07:00, and follow it on every daily run that week.
 
 ## Write rules
 

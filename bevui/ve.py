@@ -221,15 +221,24 @@ def pose_for(lesson: dict, beat: int) -> str:
 
 
 def picture_pose(lesson: dict, beat: int) -> str:
-    """Nhịp nhảy của bài cầm vẫn giữ hình trong tay, để bé nhắc lại vẫn thấy Thỏ thầy đang cầm."""
+    """Bài cầm và bài ăn giữ đúng động tác của từ khi bé nhắc lại, nói theo và nghe khen."""
     pose = pose_for(lesson, beat)
-    if pose == "hop" and WORD_ACTION.get(lesson.get("slug")) == "hold":
+    action = WORD_ACTION.get(lesson.get("slug"))
+    if action == "hold" and pose == "hop":
         return "holdhop"
+    if action == "hold" and pose in {"wave", "cheer"}:
+        return "hold"
+    if action == "eat" and pose == "hop":
+        return "eathop"
     return pose
 
 
 def _holding(action: str) -> bool:
     return action in {"hold", "holdhop"}
+
+
+def _eating(action: str) -> bool:
+    return action in {"eat", "eathop"}
 
 
 def _hold_hands(
@@ -289,7 +298,7 @@ def rabbit(
     """Thỏ thầy có động tác: đứng, vẫy tay, nhảy, chỉ vào từ, chớp mắt, mở miệng."""
     s = scale
     hop = 0
-    if pose in {"hop", "holdhop"}:
+    if pose in {"hop", "holdhop", "eathop"}:
         hop = -int((0, 22, 44, 56, 36, 10)[phase % 6] * s)
     elif pose == "walk":
         hop = -int(abs(math.sin(phase / 2)) * 14 * s)
@@ -328,7 +337,7 @@ def rabbit(
         lift = (0, -22, -46, -22)[phase % 4]
         draw.ellipse(box(-96, -28 + lift, -42, 28 + lift), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(42, -28 + lift, 96, 28 + lift), fill=WHITE, outline=INK, width=3)
-    elif pose == "eat":
+    elif pose in {"eat", "eathop"}:
         bite = 16 if phase % 6 < 3 else 0
         # Tay đưa lên cạnh miệng, không che mắt.
         draw.ellipse(box(48, 18 + bite, 96, 62 + bite), fill=WHITE, outline=INK, width=3)
@@ -349,7 +358,7 @@ def rabbit(
     draw.ellipse(box(-28, 8, -12, 22), fill=(255, 196, 206))
     draw.ellipse(box(12, 8, 28, 22), fill=(255, 196, 206))
     blink = phase % 12 == 0
-    gaze = 5 if pose in {"look", "eat", "hold", "holdhop", "point"} else 0
+    gaze = 5 if pose in {"look", "eat", "eathop", "hold", "holdhop", "point"} else 0
     if blink:
         draw.arc(box(-26 + gaze, -10, -6 + gaze, 8), 200, 340, fill=INK, width=3)
         draw.arc(box(6 + gaze, -10, 26 + gaze, 8), 200, 340, fill=INK, width=3)
@@ -2596,8 +2605,9 @@ def short_frame(
         icon(draw, lesson, icon_x, draw_y, phase, scale)
     finally:
         _pop_cheer_digit(pushed)
-    if action == "eat":
-        _eat_hand(draw, 230 + walk, SHORT_RABBIT_Y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
+    if _eating(action):
+        eat_y = SHORT_RABBIT_Y + (_hop_lift(phase, SHORT_RABBIT_SCALE) if action == "eathop" else 0)
+        _eat_hand(draw, 230 + walk, eat_y, SHORT_RABBIT_SCALE, phase, icon_x - int(78 * scale))
     elif _holding(action):
         _hold_hands(draw, icon_x, draw_y, phase, scale)
     if beat == 3 and phase >= 16:
@@ -2663,9 +2673,12 @@ def place_short_icon(lesson: dict, beat: int, phase: int) -> tuple[int, int, flo
         # Hình đi theo tay khi Thỏ thầy nhảy lên, không nằm lại dưới chân.
         icon_x = 620 + walk
         icon_y = SHORT_RABBIT_Y + _hop_lift(phase, SHORT_RABBIT_SCALE) + int(_hand_mid_y("hop", phase) * SHORT_RABBIT_SCALE)
-    elif action == "eat":
+    elif _eating(action):
         icon_x = 500 + walk
         icon_y = 882
+        if action == "eathop":
+            # Nhảy nhưng vẫn ăn: quả đi lên cùng tay, không đứng lại dưới chân.
+            icon_y += _hop_lift(phase, SHORT_RABBIT_SCALE)
     elif _holding(action):
         icon_x = 548 + walk
         icon_y = 900
@@ -2846,7 +2859,7 @@ def _hand_band(action: str, phase: int, cy: int, scale: float) -> tuple[int | No
     mid = _hand_mid_y(action, phase)
     if mid is None:
         return None, None, None
-    lift = _hop_lift(phase, scale) if action in {"hop", "holdhop"} else 0
+    lift = _hop_lift(phase, scale) if action in {"hop", "holdhop", "eathop"} else 0
     half = 26 if action == "cheer" else 22
     return (
         cy + lift + int((mid - half) * scale),

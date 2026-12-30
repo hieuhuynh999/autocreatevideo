@@ -30,10 +30,12 @@ def build_one(folder: Path, lesson: dict, name: str) -> dict:
     clips = []
     layout = []
     stamp = work / "voice.txt"
-    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != "full-en-action-gon":
+    # Giọng đã lưu chỉ dùng lại khi đúng lời của bài đang dựng.
+    voice_key = "full-en-action-gon\n" + "\n".join(speech for speech, *_rest in beats)
+    if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != voice_key:
         for old in work.glob("*.mp3"):
             old.unlink()
-        stamp.write_text("full-en-action-gon\n", encoding="utf-8")
+        stamp.write_text(voice_key + "\n", encoding="utf-8")
     for index, (speech, line, hint, lang) in enumerate(beats, start=1):
         if lang != "en":
             raise RuntimeError("Short Bé Vui chỉ được đọc tiếng Anh.")
