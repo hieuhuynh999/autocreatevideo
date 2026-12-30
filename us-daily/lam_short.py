@@ -22,6 +22,7 @@ import importlib.util
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -605,15 +606,15 @@ def _beat_prompt(beat: str, story: dict) -> str:
         place = lead_place
     kind = _beat_kind(topic)
     if _mentions(topic, ("chip", "chips", "nvidia", "semiconductor", "gpu")) and kind != "map":
-        return (
-            "close-up of computer processor chips on a green circuit board, gold contacts, "
-            "server rack behind, no people, no faces, no city skyline, vertical 9:16, no text, no letters"
+        shots = (
+            "close-up of a factory robot arm working on a blank unmarked processor chip, assembly line running, chip and machine fill the frame, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
+            "close-up tray of blank unmarked processor chips coming off a running assembly line, factory machines and robotic arms behind the chips, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
+            "close-up of a robotic gripper placing a blank unmarked computer chip on a moving factory tray, inspection light, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
         )
+        pick = int(hashlib.sha1(topic.encode()).hexdigest()[:8], 16) % len(shots)
+        return shots[pick]
     if kind == "map" and place:
-        return (
-            f"simple illustrated political map of {place}, recognizable country outline, "
-            "blue sea, atlas style, vertical 9:16, no labels, no text, no letters, no border"
-        )
+        return ""
     elif kind == "action":
         where = f" in {place}" if place else ""
         target = ""
@@ -648,6 +649,11 @@ def _generate_scene(
     dest = work / f"{stem}-scene.jpg"
     if dest.exists() and dest.stat().st_size > 15_000:
         return dest
+    if scene_text and _beat_kind(scene_text) == "map":
+        place = _named_place(scene_text) or _named_place(story.get("title") or "")
+        if place:
+            _draw_map(place, dest)
+            return dest
     prompt = _beat_prompt(scene_text, story) if scene_text else ""
     if not prompt:
         raw_text = (story.get("title") or "") if "wide" in angle else (story.get("brief") or story.get("title") or "")
@@ -726,70 +732,117 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
 
 
 MAP_SHAPES = {
-    "cuba": [(0.08, 0.42), (0.22, 0.34), (0.40, 0.38), (0.58, 0.46), (0.74, 0.52), (0.90, 0.48), (0.86, 0.58), (0.68, 0.62), (0.48, 0.56), (0.28, 0.52), (0.12, 0.50)],
+    "cuba": [(0.06, 0.46), (0.18, 0.36), (0.34, 0.34), (0.50, 0.40), (0.66, 0.46), (0.82, 0.50), (0.94, 0.46), (0.90, 0.56), (0.74, 0.60), (0.56, 0.54), (0.38, 0.50), (0.22, 0.52), (0.10, 0.54)],
     "china": [(0.22, 0.20), (0.40, 0.10), (0.62, 0.14), (0.78, 0.22), (0.86, 0.36), (0.80, 0.48), (0.70, 0.46), (0.74, 0.58), (0.62, 0.72), (0.48, 0.78), (0.36, 0.68), (0.28, 0.52), (0.18, 0.40), (0.16, 0.28)],
-    "taiwan": [(0.46, 0.22), (0.58, 0.28), (0.56, 0.62), (0.46, 0.78), (0.38, 0.60), (0.40, 0.34)],
-    "singapore": [(0.38, 0.42), (0.62, 0.40), (0.66, 0.56), (0.40, 0.60)],
+    "taiwan": [(0.46, 0.18), (0.58, 0.26), (0.60, 0.48), (0.54, 0.70), (0.44, 0.80), (0.36, 0.62), (0.38, 0.36)],
+    "singapore": [
+        (0.02, 0.50), (0.08, 0.36), (0.20, 0.26), (0.36, 0.20), (0.52, 0.18),
+        (0.68, 0.22), (0.82, 0.30), (0.94, 0.40), (0.99, 0.50), (0.90, 0.56),
+        (0.76, 0.60), (0.64, 0.68), (0.50, 0.74), (0.36, 0.68), (0.22, 0.60),
+        (0.10, 0.54),
+    ],
 }
+
+PENINSULA = [(0.28, 0.02), (0.62, 0.00), (0.70, 0.12), (0.58, 0.20), (0.42, 0.18), (0.30, 0.10)]
+
+
+def _draw_pen(draw: ImageDraw.ImageDraw, tip: tuple[int, int]) -> None:
+    x, y = tip
+    draw.polygon([(x, y), (x + 10, y + 6), (x + 36, y + 48), (x + 26, y + 56)], fill=(32, 28, 26))
+    draw.polygon([(x + 2, y + 1), (x + 9, y + 5), (x + 16, y + 16), (x + 10, y + 20)], fill=(196, 168, 92))
+    draw.polygon([(x + 26, y + 56), (x + 36, y + 48), (x + 46, y + 64), (x + 36, y + 72)], fill=(168, 36, 42))
 
 
 def _draw_map(place: str, dest: Path) -> None:
-    """Bản đồ minh họa của kênh khi câu đang nói nhắc tới đất nước."""
-    canvas = Image.new("RGB", (768, 1344), (12, 42, 74))
+    """Vẽ bản đồ bằng bút trên giấy, để hình đất nước đúng và không có chữ giả."""
+    canvas = Image.new("RGB", (768, 1344), (238, 228, 206))
     draw = ImageDraw.Draw(canvas)
-    for y in range(1344):
-        shade = 18 + int(28 * y / 1344)
-        draw.line((0, y, 768, y), fill=(10, shade, 70 + shade))
+    grain = random.Random(place)
+    for _ in range(2200):
+        x, y = grain.randrange(768), grain.randrange(1344)
+        shade = grain.randrange(214, 246)
+        draw.point((x, y), fill=(shade, shade - 6, shade - 16))
+    for y in range(160, 1240, 48):
+        draw.line((64, y, 710, y), fill=(216, 198, 168), width=1)
+    draw.line((112, 70, 112, 1280), fill=(188, 78, 74), width=3)
     shape = MAP_SHAPES.get(place)
     if not shape:
-        shape = [(0.30, 0.28), (0.62, 0.24), (0.74, 0.46), (0.60, 0.72), (0.34, 0.70), (0.22, 0.48)]
-    points = [(int(80 + x * 608), int(280 + y * 760)) for x, y in shape]
-    draw.polygon(points, fill=(214, 176, 92), outline=(255, 236, 180))
-    canvas.save(dest, "JPEG", quality=90)
+        shape = [(0.28, 0.30), (0.58, 0.22), (0.76, 0.40), (0.68, 0.68), (0.40, 0.74), (0.22, 0.52)]
+    if place == "singapore":
+        land = [(int(170 + x * 420), int(590 + y * 260)) for x, y in PENINSULA]
+        draw.polygon(land, fill=(232, 220, 196))
+        draw.line(land + [land[0]], fill=(120, 104, 82), width=4, joint="curve")
+        points = [(int(155 + x * 440), int(655 + y * 105)) for x, y in shape]
+    else:
+        points = [(int(150 + x * 500), int(360 + y * 560)) for x, y in shape]
+    draw.polygon(points, fill=(226, 206, 164))
+    ink = points + [points[0]]
+    draw.line(ink, fill=(36, 32, 28), width=8, joint="curve")
+    draw.line([(x + 2, y + 1) for x, y in ink], fill=(72, 58, 42), width=3, joint="curve")
+    if place == "singapore":
+        for cx, cy, rx, ry in ((360, 754, 13, 6), (394, 764, 9, 4), (330, 760, 8, 4)):
+            draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=(36, 32, 28), width=4)
+        _draw_pen(draw, (points[9][0] - 4, points[9][1] - 28))
+    else:
+        _draw_pen(draw, (points[-2][0] - 6, points[-2][1] + 4))
+    canvas.save(dest, "JPEG", quality=92)
 
 
 def _crop_margin(image: Image.Image) -> Image.Image:
-    """Cắt viền trắng nếu ảnh minh họa không phủ kín khung."""
-    gray = image.convert("L")
-    width, height = gray.size
-    pixels = gray.load()
+    """Cắt viền trắng hoặc viền xám nhạt nếu ảnh minh họa không phủ kín khung."""
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    pixels = rgb.load()
 
-    def row_blank(y: int) -> bool:
-        return sum(pixels[x, y] > 220 for x in range(width)) > width * 0.9
+    def col_stats(x: int) -> tuple[float, float]:
+        vals = [sum(pixels[x, y]) / 3 for y in range(0, height, 3)]
+        mean = sum(vals) / len(vals)
+        std = (sum((value - mean) ** 2 for value in vals) / len(vals)) ** 0.5
+        return mean, std
 
-    def col_blank(x: int) -> bool:
-        return sum(pixels[x, y] > 220 for y in range(height)) > height * 0.9
+    def row_stats(y: int) -> tuple[float, float]:
+        vals = [sum(pixels[x, y]) / 3 for x in range(0, width, 3)]
+        mean = sum(vals) / len(vals)
+        std = (sum((value - mean) ** 2 for value in vals) / len(vals)) ** 0.5
+        return mean, std
+
+    interior = []
+    for y in range(height // 4, height * 3 // 4, 6):
+        for x in range(width // 4, width * 3 // 4, 6):
+            interior.append(sum(pixels[x, y]) / 3)
+    interior.sort()
+    mid = interior[len(interior) // 2] if interior else 80
+
+    def pale_bar(mean: float, std: float) -> bool:
+        del std
+        return mean >= 110 and mean >= mid + 50
 
     top = 0
-    while top < height // 5 and row_blank(top):
+    while top < height // 6 and pale_bar(*row_stats(top)):
         top += 1
     bottom = height - 1
-    while bottom > height * 4 // 5 and row_blank(bottom):
+    while bottom > height * 5 // 6 and pale_bar(*row_stats(bottom)):
         bottom -= 1
     left = 0
-    while left < width // 5 and col_blank(left):
+    while left < width // 6 and pale_bar(*col_stats(left)):
         left += 1
     right = width - 1
-    while right > width * 4 // 5 and col_blank(right):
+    while right > width * 5 // 6 and pale_bar(*col_stats(right)):
         right -= 1
     if right - left < width * 0.7 or bottom - top < height * 0.7:
         return image
     if (left, top, right, bottom) == (0, 0, width - 1, height - 1):
         return image
-    return image.crop((left, top, right + 1, bottom + 1))
+    cropped = rgb.crop((left, top, right + 1, bottom + 1))
+    return _cover(cropped, width, height)
 
 
 def _hide_mark(image: Image.Image) -> Image.Image:
-    """Cắt viền trắng và che logo nhỏ ở góc dưới ảnh minh họa."""
+    """Cắt viền nhạt và dải logo ở đáy ảnh, rồi phủ lại kín khung."""
     clean = _crop_margin(image).convert("RGB")
-    draw = ImageDraw.Draw(clean)
-    sample_x = max(0, clean.width - 220)
-    sample_y = max(0, clean.height - 60)
-    draw.rectangle(
-        (clean.width - 210, clean.height - 48, clean.width, clean.height),
-        fill=clean.getpixel((sample_x, sample_y)),
-    )
-    return clean
+    width, height = clean.size
+    trimmed = clean.crop((0, 0, width, max(1, height - 56)))
+    return _cover(trimmed, width, height)
 
 
 HOT_WORDS = (
@@ -1206,7 +1259,37 @@ def _beat_board(text: str, story: dict, index: int, last: int) -> str:
         if lead_place and _covers_place(part, lead_place) and _mentions(part, ACTION_WORDS):
             clause = part
             break
-    return _ahead_words(clause or clean or _display_title(story), 10).upper()
+    phrase = (clause or clean or _display_title(story)).strip()
+    protected = re.sub(r"\b(Mr|Mrs|Ms|Dr)\.", r"\1<dot>", phrase)
+    first = re.split(r"(?<=[.!?])\s+", protected)[0].replace("<dot>", ".")
+    if _beat_kind(scene) == "map":
+        return _ahead_words(first, 8).rstrip(" ,;:").upper()
+    return _fit_board(first)
+
+
+def _fit_board(text: str) -> str:
+    """Giữ cụm chữ đủ dài để đọc, nhưng không để khung chữ bị cắt bằng dấu …."""
+    words = text.rstrip(".").split()
+    width = TOP_ZONE[2] - TOP_ZONE[0] - 44
+
+    def fits(phrase: str) -> bool:
+        layout = Layout()
+        fit(phrase.upper(), "black", 92, 56, width, 5, stroke=5, layout=layout)
+        return bool(phrase) and not layout.warnings
+
+    comma = text.find(",")
+    if comma > 0:
+        clause = text[:comma].strip()
+        if len(clause.split()) >= 6 and fits(clause):
+            return clause.upper()
+    full = _ahead_words(" ".join(words), len(words)).rstrip(" ,;:")
+    if fits(full):
+        return full.upper()
+    for limit in range(min(16, len(words)), 3, -1):
+        phrase = _ahead_words(" ".join(words[:limit]), limit).rstrip(" ,;:")
+        if fits(phrase):
+            return phrase.upper()
+    return _ahead_words(text, 6).rstrip(" ,;:").upper()
 
 
 def _scene_text_for(text: str, story: dict, index: int, last: int) -> str:
@@ -1290,13 +1373,14 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD if scene == 0 else (0, 0, 0, 170), NAVY if scene == 0 else WHITE, layout, "badge", right=TOP_ZONE[2])
                 board = boards[scene]
-                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4, stroke=5, layout=layout)
+                map_beat = _beat_kind(_scene_text_for(texts[scene], story, scene, last)) == "map"
+                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4 if map_beat else 5, stroke=5, layout=layout)
                 plate_h = len(lines) * (face.size + 14) + 34
                 draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
                 draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=RED if scene == 0 else GOLD)
                 block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
                 face, lines = fit(f"SOURCE: {story['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
-                block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
+                block(draw, lines, face, LOW_ZONE[0], 1162 if map_beat else 1138, layout, "credit", fill=GREY, stroke=3)
             draw_caption(draw, chunks, second, layout)
             progress(draw, second, seconds)
             if scene != last_scene:
