@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import canh
 import ky_nang
+import lo_trinh
 import noi_dung
 RULES = {
     "dai-iot": {"shape": (1280, 720), "min": 90, "max": 720, "fps": 29},
@@ -192,6 +193,17 @@ def summary_problems(long_plan, short_plan) -> list[str]:
     return []
 
 
+def topic_problems(item: dict) -> list[str]:
+    """Mỗi ngày một chủ đề mới theo lộ trình."""
+    plan = lo_trinh.load()
+    lesson_id = item.get("lesson")
+    if item.get("title") in noi_dung.published_titles() or any(r["id"] == lesson_id for r in plan["da_lam"]):
+        return ["chủ đề này đã đăng rồi"]
+    if not any(r["id"] == lesson_id for r in plan["sap_toi"]):
+        return ["chủ đề chưa có trong lo-trinh.json"]
+    return lo_trinh.problems(plan)
+
+
 def _stage_motion(path: Path, duration: float, stage) -> list[str]:
     from io import BytesIO
 
@@ -272,6 +284,8 @@ def check(folder: Path) -> tuple[bool, str]:
                 stage = json.loads(layout_file.read_text(encoding="utf-8")).get("stage")
             if length:
                 bad.extend(_stage_motion(path, length, stage))
+        if slot == "dai-iot":
+            bad.extend(topic_problems(item))
         if not title or len(title) > 100:
             bad.append(f"tiêu đề {len(title)} ký tự, cần 1–100")
         if "<" in description or ">" in description or len(description) > 5000:

@@ -1,0 +1,191 @@
+{
+  "da_lam": [
+    {
+      "id": "gpio",
+      "nen_tang": "ESP32",
+      "chu_de": "gpio",
+      "ten": "ESP32 bật tắt LED và đọc nút nhấn"
+    },
+    {
+      "id": "thingspeak",
+      "nen_tang": "ESP32",
+      "chu_de": "thingspeak",
+      "ten": "ESP32 gửi dữ liệu lên ThingSpeak từng bước"
+    },
+    {
+      "id": "wifi-sta",
+      "nen_tang": "ESP32",
+      "chu_de": "wifi-sta",
+      "ten": "ESP32 kết nối Wi-Fi ở chế độ STA",
+      "ngay": "2026-12-24"
+    },
+    {
+      "id": "wifi-scan",
+      "nen_tang": "ESP32",
+      "chu_de": "wifi-scan",
+      "ten": "ESP32 quét mạng Wi-Fi xung quanh",
+      "ngay": "2026-12-28"
+    },
+    {
+      "id": "adc",
+      "nen_tang": "ESP32",
+      "chu_de": "adc",
+      "ten": "ESP32 đọc cảm biến analog bằng ADC",
+      "ngay": "2026-12-29"
+    },
+    {
+      "id": "ledc",
+      "nen_tang": "ESP32",
+      "chu_de": "pwm",
+      "ten": "ESP32 làm mờ LED bằng PWM",
+      "ngay": "2026-12-30"
+    }
+  ],
+  "sap_toi": [
+    {
+      "id": "gioi-thieu",
+      "nen_tang": "ESP32",
+      "chu_de": "tong-quan",
+      "ten": "ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay",
+      "ngoai_le": "Bài tổng quan đã được chủ kênh duyệt trước khi áp dụng xoay vòng"
+    },
+    {
+      "id": "stm32",
+      "nen_tang": "STM32",
+      "chu_de": "tong-quan",
+      "ten": "STM32 là gì? Cách lập trình và 4 đồ án cho người mới"
+    },
+    {
+      "id": "pico",
+      "nen_tang": "Raspberry Pi Pico",
+      "chu_de": "tong-quan",
+      "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python"
+    },
+    {
+      "id": "arduino-uno",
+      "nen_tang": "Arduino Uno",
+      "chu_de": "tong-quan",
+      "ten": "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên"
+    },
+    {
+      "id": "raspberry-pi",
+      "nen_tang": "Raspberry Pi",
+      "chu_de": "tong-quan",
+      "ten": "Raspberry Pi 5: chiếc máy tính tí hon làm được những gì?"
+    },
+    {
+      "id": "nrf52",
+      "nen_tang": "nRF52",
+      "chu_de": "tong-quan",
+      "ten": "nRF52840: chip Bluetooth tiết kiệm pin cho thiết bị đeo"
+    },
+    {
+      "id": "softap",
+      "nen_tang": "ESP32",
+      "chu_de": "wifi-softap",
+      "ten": "ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet"
+    },
+    {
+      "id": "microbit",
+      "nen_tang": "micro:bit",
+      "chu_de": "tong-quan",
+      "ten": "BBC micro:bit: bo mạch học lập trình có sẵn cảm biến"
+    },
+    {
+      "id": "stm32-timer",
+      "nen_tang": "STM32",
+      "chu_de": "pwm",
+      "ten": "Timer trên STM32: tạo xung PWM điều khiển servo"
+    },
+    {
+      "id": "8051",
+      "nen_tang": "8051",
+      "chu_de": "tong-quan",
+      "ten": "Vi điều khiển 8051: nền tảng kinh điển để hiểu phần cứng"
+    },
+    {
+      "id": "interrupt",
+      "nen_tang": "ESP32",
+      "chu_de": "ngat",
+      "ten": "Ngắt GPIO trên ESP32: phản ứng ngay khi nhấn nút"
+    },
+    {
+      "id": "pico-pio",
+      "nen_tang": "Raspberry Pi Pico",
+      "chu_de": "pio",
+      "ten": "PIO trên Raspberry Pi Pico: tự tạo tín hiệu cho dải LED"
+    },
+    {
+      "id": "esp8266",
+      "nen_tang": "ESP8266",
+      "chu_de": "tong-quan",
+      "ten": "ESP8266 NodeMCU: bo Wi-Fi giá rẻ cho dự án IoT"
+    },
+    {
+      "id": "uno-servo",
+      "nen_tang": "Arduino Uno",
+      "chu_de": "servo",
+      "ten": "Điều khiển động cơ servo bằng Arduino Uno"
+    },
+    {
+      "id": "i2c",
+      "nen_tang": "ESP32",
+      "chu_de": "i2c",
+      "ten": "I2C trên ESP32: 2 dây nối nhiều cảm biến và màn hình"
+    },
+    {
+      "id": "pi-camera",
+      "nen_tang": "Raspberry Pi",
+      "chu_de": "camera",
+      "ten": "Camera Raspberry Pi: chụp ảnh và quay video bằng Python"
+    },
+    {
+      "id": "stm32-dma",
+      "nen_tang": "STM32",
+      "chu_de": "dma",
+      "ten": "DMA trên STM32: chuyển dữ liệu mà CPU không phải bận"
+    },
+    {
+      "id": "nrf52-gatt",
+      "nen_tang": "nRF52",
+      "chu_de": "ble-gatt",
+      "ten": "Gửi dữ liệu cảm biến lên điện thoại qua BLE với nRF52"
+    },
+    {
+      "id": "touch",
+      "nen_tang": "ESP32",
+      "chu_de": "cam-ung",
+      "ten": "Cảm ứng chạm trên ESP32: làm nút bấm không cần nút"
+    },
+    {
+      "id": "uno-ultrasonic",
+      "nen_tang": "Arduino Uno",
+      "chu_de": "sieu-am",
+      "ten": "Đo khoảng cách bằng cảm biến siêu âm với Arduino Uno"
+    },
+    {
+      "id": "pico-w-web",
+      "nen_tang": "Raspberry Pi Pico",
+      "chu_de": "web-server",
+      "ten": "Raspberry Pi Pico W: làm trang web điều khiển đèn"
+    },
+    {
+      "id": "pi-mqtt",
+      "nen_tang": "Raspberry Pi",
+      "chu_de": "mqtt",
+      "ten": "Dựng máy chủ MQTT trên Raspberry Pi cho nhà thông minh"
+    },
+    {
+      "id": "stm32-uart",
+      "nen_tang": "STM32",
+      "chu_de": "uart",
+      "ten": "UART trên STM32: nhận lệnh từ máy tính"
+    },
+    {
+      "id": "esp32-deep-sleep",
+      "nen_tang": "ESP32",
+      "chu_de": "deep-sleep",
+      "ten": "Deep sleep trên ESP32: giúp thiết bị chạy pin lâu hơn"
+    }
+  ]
+}

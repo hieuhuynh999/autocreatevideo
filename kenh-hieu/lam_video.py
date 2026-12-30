@@ -30,7 +30,8 @@ import ky_nang
 import noi_dung
 import phat_am
 from canh import AMBER, BG, INK, MUTED, TEAL, WHITE, font
-from kenh import playlist_footer
+import lo_trinh
+from kenh import playlist_footer, playlists
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "kenh-hieu"
@@ -427,7 +428,7 @@ def draw_thumb(dest: Path, words: str, size: tuple[int, int], icon: str = "wifi"
     c.glow(bx, by, bh * 0.75, TEAL, 1.0)
     for r in (0.42, 0.52):
         c.circle(bx, by, bh * r, None, canh.mix(BG, TEAL, 0.5), 5)
-    sprite = canh.board_sprite(bh).rotate(-12, expand=True, resample=Image.BICUBIC)
+    sprite = canh.board_sprite(bh, canh.BOARD[0], False, canh.BOARD[1]).rotate(-12, expand=True, resample=Image.BICUBIC)
     image.paste(sprite, (int(bx - sprite.width / 2), int(by - sprite.height / 2)), sprite)
     ix, iy, ir = min(w - bh * 0.2, bx + bh * 0.3), by + bh * 0.25, bh * 0.17
     c.circle(ix, iy, ir, (20, 30, 56), AMBER, 8)
@@ -459,6 +460,7 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
     folder.mkdir(parents=True, exist_ok=True)
     lesson = noi_dung.next_lesson(lesson_id or os.environ.get("KENH_HIEU_LESSON", ""))
     pack = noi_dung.packaging(lesson["id"])
+    canh.use_board(*lesson.get("board", ("ESP32", "esp")))
     long_plan, short_plan = plan(lesson)
     long_path, long_beats, long_spans = render(long_plan, folder, "dai-iot", LONG)
     short_path, _short_beats, short_spans = render(short_plan, folder, "short-iot", SHORT)
@@ -467,6 +469,7 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
     chapters = ky_nang.chapters_from_beats(long_beats, long_spans)
     (folder / "dai-iot.chapters.txt").write_text(chapters["text"] + "\n", encoding="utf-8")
     items = []
+    platform = lo_trinh.platform(lesson["id"])
     for kind, path, stem in (("long", long_path, "dai-iot"), ("short", short_path, "short-iot")):
         thumb = folder / f"{stem}-thumb.jpg"
         draw_thumb(thumb, pack[f"{kind}_thumb"], (1280, 720) if kind == "long" else (1080, 1920), lesson["icon"])
@@ -475,10 +478,12 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
             description += "\n\nChương:\n" + chapters["text"]
         items.append({
             "file": str(path), "title": lesson[f"{kind}_title"],
-            "description": description + "\n" + playlist_footer(lesson["id"], kind),
+            "description": description + "\n" + playlist_footer(lesson["id"], kind, platform),
+            "playlist": playlists(platform)[kind][0],
             "thumb": pack[f"{kind}_thumb"], "thumb_file": str(thumb), "hook": pack[f"{kind}_hook"],
             "category": "28", "language": "vi", "sources": list(lesson["sources"]),
             "must_cite": list(lesson["must_cite"]), "lesson": lesson["id"],
+            "tags": lesson.get("video_tags") or [],
         })
     (folder / "lich.json").write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
     (folder / "youtube.txt").write_text("\n\n".join(f"{i['title']}\n{i['description']}" for i in items), encoding="utf-8")

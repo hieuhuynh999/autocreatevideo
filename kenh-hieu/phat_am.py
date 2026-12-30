@@ -29,6 +29,8 @@ SAY = {
     "detachinterrupt": "đi tách interrupt",
     "esp-now": "ESP nao",
     "ghz": "gi ga héc",
+    "python": "pai thon",
+    "nrf52": "N R F 52",
 }
 
 _EDGE = re.compile(r"^([^\w]*)(.*?)([^\w]*)$")

@@ -2,7 +2,7 @@
 
 ## Người xem
 
-Người mới học ESP32 và Arduino bằng tiếng Việt. Họ muốn biết một con chip hay tính năng làm được gì, code thế nào, dùng vào đâu trong đời sống và làm được đồ án gì.
+Người mới học vi điều khiển và IoT bằng tiếng Việt, từ ESP32, Arduino đến STM32, Raspberry Pi và các chip khác. Họ muốn biết một con chip hay tính năng làm được gì, code thế nào, dùng vào đâu trong đời sống và làm được đồ án gì.
 
 ## Cách nói
 
@@ -16,7 +16,7 @@ mở khóa, đột phá, bí mật, siêu phẩm, các bạn ơi, hôm nay chún
 
 ## Chữ được dùng
 
-ESP32, GPIO, Wi-Fi, Arduino, đồ án, cảm biến, nguồn Espressif, nguồn MathWorks.
+ESP32, STM32, Raspberry Pi, nRF52, GPIO, Wi-Fi, Arduino, đồ án, cảm biến, nguồn từ hãng sản xuất.
 
 ## Điều không được khẳng định
 

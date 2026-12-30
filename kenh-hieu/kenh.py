@@ -15,10 +15,23 @@ PLAYLIST_SHORTS = "https://www.youtube.com/playlist?list=PLHQieBHePYHI"
 PLAYLIST_THINGSPEAK = "https://www.youtube.com/playlist?list=PLU_dNH9eH9s4"
 
 
-def playlist_footer(lesson_id: str, kind: str) -> str:
-    lines = ["", "Danh sách phát ESP32 từ đầu:", PLAYLIST_COURSE]
+PLAYLIST_OTHER = "https://www.youtube.com/playlist?list=PLIFamcX1poxo"
+PLAYLIST_OTHER_SHORTS = "https://www.youtube.com/playlist?list=PLRDleBWPgHGA"
+
+
+def playlists(platform: str = "ESP32") -> dict:
+    """(tên, link) danh sách phát cho bài dài và Short theo nền tảng."""
+    if platform == "ESP32":
+        return {"long": ("ESP32 từ đầu", PLAYLIST_COURSE), "short": ("Short ESP32", PLAYLIST_SHORTS)}
+    return {"long": ("Khám phá vi điều khiển và IoT", PLAYLIST_OTHER),
+            "short": ("Short vi điều khiển và IoT", PLAYLIST_OTHER_SHORTS)}
+
+
+def playlist_footer(lesson_id: str, kind: str, platform: str = "ESP32") -> str:
+    lists = playlists(platform)
+    lines = ["", f"Danh sách phát {lists['long'][0]}:", lists["long"][1]]
     if kind == "short":
-        lines.extend(["Danh sách Short:", PLAYLIST_SHORTS])
+        lines.extend(["Danh sách Short:", lists["short"][1]])
     if lesson_id == "thingspeak":
         lines.extend(["Danh sách phát ESP32 và ThingSpeak:", PLAYLIST_THINGSPEAK])
     return "\n".join(lines)

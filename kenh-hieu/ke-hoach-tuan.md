@@ -45,10 +45,19 @@ Theo góp ý của chủ kênh, từ bài kế tiếp:
 - Số chấm vào Chủ nhật: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short, cùng lượt xem của video dài.
 - Chủ kênh đã duyệt cách dựng này. Áp dụng từ lượt đăng 07:00 ngày 31/12/2026.
 
-### Lịch đăng dự kiến
+### Lịch đăng dự kiến (cập nhật 30/12/2026)
 
-- 31/12/2026: ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay
-- 01/01/2027: ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet
-- 02/01/2027: Ngắt GPIO trên ESP32: phản ứng ngay khi nhấn nút
-- 03/01/2027: I2C trên ESP32: 2 dây nối nhiều cảm biến và màn hình
-- 04/01/2027: Cảm ứng chạm trên ESP32: làm nút bấm không cần nút
+Theo yêu cầu của chủ kênh, mỗi ngày là một chủ đề mới và các nền tảng được xoay vòng. Bài tổng quan ESP32 đã duyệt giữ ngày 31/12. Các bài ESP32 chuyên sâu được rải ra những tuần sau. Lộ trình đầy đủ nằm trong `lo-trinh.json`.
+
+- 31/12/2026 (ESP32): ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay
+- 01/01/2027 (STM32): STM32 là gì? Cách lập trình và 4 đồ án cho người mới
+- 02/01/2027 (Raspberry Pi Pico): Raspberry Pi Pico: lập trình vi điều khiển bằng Python
+- 03/01/2027 (Arduino Uno): Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên
+- 04/01/2027 (Raspberry Pi): Raspberry Pi 5: chiếc máy tính tí hon làm được những gì?
+- 05/01/2027 (nRF52): nRF52840: chip Bluetooth tiết kiệm pin cho thiết bị đeo
+- 06/01/2027 (ESP32): ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet
+- 07/01/2027 (micro:bit): BBC micro:bit: bo mạch học lập trình có sẵn cảm biến
+- 08/01/2027 (STM32): Timer trên STM32: tạo xung PWM điều khiển servo
+- 09/01/2027 (8051): Vi điều khiển 8051: nền tảng kinh điển để hiểu phần cứng
+
+Chủ nhật 03/01 so sánh lượt xem và tỷ lệ giữ chân giữa các nền tảng đã đăng, rồi soạn tiếp các bài cho tuần sau.

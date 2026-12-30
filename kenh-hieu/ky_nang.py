@@ -26,7 +26,7 @@ VAGUE = {
     "khủng", "ảo", "max", "ultimate", "amazing",
 }
 CONCRETE = re.compile(
-    r"(\d+|ESP32|GPIO|Wi-?Fi|ADC|PWM|LED|ThingSpeak|Arduino|WL_CONNECTED|INPUT_PULLUP|pinMode)",
+    r"(\d+|ESP32|Raspberry|Pico|Uno|Python|Bluetooth|GPIO|Wi-?Fi|ADC|PWM|LED|ThingSpeak|Arduino|WL_CONNECTED|INPUT_PULLUP|pinMode)",
     re.I,
 )
 YOU = re.compile(r"\b(bạn|các bạn)\b", re.I)
@@ -59,7 +59,7 @@ def address(text: str) -> int:
     count = len(YOU.findall(text))
     first = 30 if YOU.search(" ".join(text.split()[:8])) else 0
     # Hướng dẫn kỹ thuật thường gọi tên board thay vì chữ "bạn". Vẫn phải nói với người xem.
-    board = 18 if re.search(r"\bESP32\b", text) else 0
+    board = 18 if re.search(r"\b(ESP32|ESP8266|STM32|Arduino|Raspberry|Pico|nRF52|micro:bit|8051)\b", text) else 0
     return _clamp(26 + count * 20 + first + board)
 
 
@@ -96,7 +96,7 @@ PROPS = (
 
 FIX = {
     "SPECIFICITY": "đổi một tính từ thành tên hàm, tên board hoặc một con số có trong tài liệu",
-    "ADDRESS": "nói với người đang làm mạch, hoặc gọi đúng tên ESP32 ngay câu đầu",
+    "ADDRESS": "nói với người đang làm mạch, hoặc gọi đúng tên bo mạch ngay câu đầu",
     "STAKES": "nói lỗi sẽ gặp nếu bỏ bước này",
     "CURIOSITY": "mở một câu hỏi mà câu sau mới trả lời",
     "BREVITY": "giữ hook trong khoảng 9 đến 24 chữ",
