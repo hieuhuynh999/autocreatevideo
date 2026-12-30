@@ -521,6 +521,7 @@ PLACES = (
 PLACE_ALIAS = {
     "cuban": "cuba", "chinese": "china", "iranian": "iran", "russian": "russia",
     "ukrainian": "ukraine", "taiwanese": "taiwan", "venezuelan": "venezuela",
+    "singaporean": "singapore",
 }
 ACTION_WORDS = (
     "bomb", "bombs", "bombed", "bombing", "strike", "strikes", "struck", "airstrike",
@@ -574,7 +575,7 @@ def _beat_kind(beat: str) -> str:
     place = _named_place(beat)
     if place and (
         _mentions(beat, LOCATION_CUES)
-        or _mentions(beat, ("power", "government", "island", "country"))
+        or _mentions(beat, ("power", "government", "island", "country", "city-state", "charges", "charged"))
         or len(beat.split()) <= 8
     ):
         return "map"
@@ -582,8 +583,9 @@ def _beat_kind(beat: str) -> str:
 
 
 def _beat_prompt(beat: str, story: dict) -> str:
+    topic = beat
     beat = re.sub(r"\b(Mr|Mrs|Ms|Dr)\.\s+[A-Z][a-z]+", "an executive", beat)
-    beat = re.sub(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b", "the company", beat)
+    beat = re.sub(r"\bexecutive\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?", "executive", beat)
     clause = beat
     lead_place = _named_place(story.get("title") or "")
     for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", beat):
@@ -595,13 +597,18 @@ def _beat_prompt(beat: str, story: dict) -> str:
     clean = re.sub(r"[^A-Za-z0-9 ,.'-]+", " ", clause)
     clean = " ".join(clean.split())[:220]
     local = _named_place(clause)
-    if local and CITY_OF.get(local) == lead_place:
+    if local:
         place = local
     elif lead_place and _covers_place(beat, lead_place):
         place = lead_place
     else:
-        place = local or lead_place
-    kind = _beat_kind(beat)
+        place = lead_place
+    kind = _beat_kind(topic)
+    if _mentions(topic, ("chip", "chips", "nvidia", "semiconductor", "gpu")) and kind != "map":
+        return (
+            "close-up of computer processor chips on a green circuit board, gold contacts, "
+            "server rack behind, no people, no faces, no city skyline, vertical 9:16, no text, no letters"
+        )
     if kind == "map" and place:
         return (
             f"simple illustrated political map of {place}, recognizable country outline, "
@@ -917,7 +924,18 @@ def _same_story(left: dict, right: dict) -> bool:
     stop = {"that", "this", "with", "from", "after", "about", "their", "trump", "president", "could", "would"}
     left_words = {word for word in re.findall(r"[a-z]{4,}", (left.get("title") or "").lower()) if word not in stop}
     right_words = {word for word in re.findall(r"[a-z]{4,}", right_blob) if word not in stop}
-    return len(left_words & right_words) >= 2
+    if len(left_words & right_words) >= 2:
+        return True
+    common = {
+        "american", "president", "united", "states", "china", "chinese", "nvidia",
+        "chips", "after", "about", "their", "trump",
+    }
+    names = {
+        word.lower()
+        for word in re.findall(r"[A-Za-z]{7,}", left.get("title") or "")
+        if word.lower() not in common
+    }
+    return any(name in right_blob for name in names)
 
 
 def _fact_rank(sentence: str, lead: dict) -> int:
@@ -961,8 +979,12 @@ def _enrich_beats(item: dict, ready: list[dict]) -> list[str]:
         if other.get("link") == item.get("link") or not _same_story(item, other):
             continue
         other_outlet = other.get("outlet") or "Another newsroom"
+        other_title = (other.get("title") or "").strip().rstrip(".")
         for sentence in _split_summary(other.get("summary") or "")[:2]:
-            extras.append((_fact_rank(sentence, item), _clean_fact(sentence), other_outlet))
+            clean = _clean_fact(sentence)
+            if other_title and other_title.lower() not in clean.lower():
+                clean = f"{other_title}. {clean}"
+            extras.append((_fact_rank(clean, item), clean, other_outlet))
         for sentence in _article_sentences(other.get("link") or "", 8):
             extras.append((_fact_rank(sentence, item), _clean_fact(sentence), other_outlet))
     extras.sort(key=lambda row: row[0], reverse=True)
@@ -1075,6 +1097,19 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
     run = _load("run")
     groups, _errors = run._load_news()
     _text, ready = run.news_script(when, groups, folder)
+    pool = list(ready)
+    seen_links = {item.get("link") for item in ready}
+    for group in groups:
+        for story in group:
+            if story.link in seen_links:
+                continue
+            seen_links.add(story.link)
+            pool.append({
+                "title": story.title,
+                "summary": story.summary,
+                "link": story.link,
+                "outlet": run._family(story.outlet),
+            })
     ranked = sorted((item for item in ready if not _unsafe(item)), key=_story_score, reverse=True)
     stories = []
     for item in ranked:
@@ -1084,7 +1119,7 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
         if stories and _same_beat(stories[0], item):
             continue
         packed = {**item, "fact_beats": _fact_beats(item)}
-        packed["fact_beats"] = _enrich_beats(packed, ready)
+        packed["fact_beats"] = _enrich_beats(packed, pool)
         headline, brief = _story_words(packed)
         packed = {**packed, "headline": headline, "brief": brief, "score": score}
         stories.append(packed)
@@ -1157,7 +1192,7 @@ def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
 
 def _beat_board(text: str, story: dict, index: int, last: int) -> str:
     if index == 0:
-        return _ahead_words(_display_title(story), 9).upper()
+        return _ahead_words(_display_title(story), 12).upper()
     if index == last:
         return ""
     if text.lower().startswith("that is "):
