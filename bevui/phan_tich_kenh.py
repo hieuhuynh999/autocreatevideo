@@ -375,8 +375,7 @@ def render(report: dict, extra: str = "") -> str:
         "",
         "Lịch phát triển, giờ Việt Nam:",
         "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một chủ đề song ngữ Anh - Việt khoảng 50 giây. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
-        "- Mỗi ngày 08:00: kiểm lại video đã công khai và mail kết quả.",
-        "- Mỗi ngày 22:00: đo lại view và subscriber, ghi nhận xét.",
+        "- Mỗi ngày 08:00: trả lời bình luận mới trên từng video nếu có.",
         "- Chủ nhật 07:00: thêm video dài ôn từ trong tuần, để lấy giờ xem. Đăng ngay nếu kiểm định đạt.",
         "- Chủ nhật 19:00: gửi mail đánh giá tuần và chốt hướng tuần mới để tiến tới doanh thu.",
     ]

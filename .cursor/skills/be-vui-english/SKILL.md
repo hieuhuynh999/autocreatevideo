@@ -17,7 +17,7 @@ Study rival kids channels for format, length, title shape, and posting rhythm. M
 
 Publishing, hiding weak videos, playlists, and Made for Kids changes are allowed when Studio access exists. After each publish, send the result mail to the channel report address. Keys stay in `.env` and are never printed. Do not buy views, subscribers, or engagement.
 
-Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No comment replies.
+Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. Keep videos Made for Kids even though YouTube turns comments off on them.
 
 ## Daily pack
 
@@ -35,8 +35,7 @@ Topics live in `bevui/chu_de.py`. `bevui/canh.py` draws the scenes and `bevui/so
 Automation, Vietnam time:
 
 - 07:00 daily: run `python3 bevui/dang.py --day YYYY-MM-DD`. It builds the pack, runs `kiem_dinh.py` and `so_sanh.py`, and publishes only when both pass. It uploads Public and Made for Kids, saves and rechecks tags and playlist, and sends the result mail. The outcome is saved in `output/bevui/YYYY-MM-DD/ket-qua.json`. A day with nothing published moves its lessons to the next day. Use `--thu` to rehearse a day without uploading or mailing. Home PC registers the build-only task with `bevui/dang_ky_lich.ps1`.
-- 08:00 daily: read `ket-qua.json` and Studio. Retry `dang.py` for the same day only when a lesson is missing or tags or playlist are unfinished. It never reuploads a public lesson.
-- 22:00 daily: `chay_kenh.py` measures the channel, then `dang.py --day <tomorrow> --thu` rehearses the next morning's run.
+- 08:00 daily: run `python3 bevui/binh_luan.py`. If there are unreplied comments, write a short, friendly, kid-safe reply for each in the commenter's language to `output/bevui/tra-loi.json` and post with `binh_luan.py --tra-loi`. Skip spam and abuse. Never ask for personal information.
 - Sunday 19:00: weekly review. This is the main decision point of the week.
 
 ## Weekly review

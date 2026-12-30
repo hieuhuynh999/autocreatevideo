@@ -1,4 +1,4 @@
-"""Đo kênh Bé Vui. Kênh trẻ em không trả lời bình luận.
+"""Đo kênh Bé Vui.
 
     python bevui/chay_kenh.py
     python bevui/chay_kenh.py --mail
