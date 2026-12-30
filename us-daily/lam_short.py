@@ -572,7 +572,11 @@ def _beat_kind(beat: str) -> str:
     if beat.lower().startswith("map of ") or _mentions(beat, ACTION_WORDS):
         return "map" if beat.lower().startswith("map of ") else "action"
     place = _named_place(beat)
-    if place and (_mentions(beat, LOCATION_CUES) or len(beat.split()) <= 8):
+    if place and (
+        _mentions(beat, LOCATION_CUES)
+        or _mentions(beat, ("power", "government", "island", "country"))
+        or len(beat.split()) <= 8
+    ):
         return "map"
     return "scene"
 
@@ -603,16 +607,24 @@ def _beat_prompt(beat: str, story: dict) -> str:
         )
     elif kind == "action":
         where = f" in {place}" if place else ""
+        target = ""
+        if _mentions(beat, ("shipyard",)):
+            target = " Show the naval shipyard under the reported strike, smoke over the docks."
+        elif _mentions(beat, ("airstrike", "airstrikes", "strike", "strikes")):
+            target = " Show the reported strike and smoke over the named place."
         scene = (
-            f"news illustration of exactly this reported event{where}: {clean}. "
+            f"news illustration of exactly this reported event{where}: {clean}.{target} "
             "Show only what this sentence says, no extra targets, no gore, no blood"
         )
     else:
         where = f" Setting: {place}." if place else ""
         scene = f"news illustration of exactly this reported fact: {clean}.{where}"
+        if _mentions(beat, ("chip", "chips", "nvidia", "semiconductor")):
+            scene += " Show computer chips and a shipping route, not a person."
     return (
-        "vertical cinematic editorial illustration, documentary lighting, rich depth, "
-        f"9:16 composition, {scene}, no text, no words, no letters, no watermark, no logo"
+        "vertical cinematic editorial illustration filling the frame, documentary lighting, rich depth, "
+        f"9:16 composition, {scene}, no people, no faces, no portraits, no text, no words, no letters, "
+        "no watermark, no logo, no white border"
     )
 
 
@@ -697,11 +709,47 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
     return 46.0
 
 
+def _crop_margin(image: Image.Image) -> Image.Image:
+    """Cắt viền trắng nếu ảnh minh họa không phủ kín khung."""
+    gray = image.convert("L")
+    width, height = gray.size
+    pixels = gray.load()
+
+    def row_blank(y: int) -> bool:
+        return sum(pixels[x, y] > 220 for x in range(width)) > width * 0.9
+
+    def col_blank(x: int) -> bool:
+        return sum(pixels[x, y] > 220 for y in range(height)) > height * 0.9
+
+    top = 0
+    while top < height // 5 and row_blank(top):
+        top += 1
+    bottom = height - 1
+    while bottom > height * 4 // 5 and row_blank(bottom):
+        bottom -= 1
+    left = 0
+    while left < width // 5 and col_blank(left):
+        left += 1
+    right = width - 1
+    while right > width * 4 // 5 and col_blank(right):
+        right -= 1
+    if right - left < width * 0.7 or bottom - top < height * 0.7:
+        return image
+    if (left, top, right, bottom) == (0, 0, width - 1, height - 1):
+        return image
+    return image.crop((left, top, right + 1, bottom + 1))
+
+
 def _hide_mark(image: Image.Image) -> Image.Image:
-    """Che logo nhỏ ở góc dưới ảnh minh họa."""
-    clean = image.copy()
+    """Cắt viền trắng và che logo nhỏ ở góc dưới ảnh minh họa."""
+    clean = _crop_margin(image).convert("RGB")
     draw = ImageDraw.Draw(clean)
-    draw.rectangle((clean.width - 210, clean.height - 48, clean.width, clean.height), fill=clean.getpixel((clean.width - 220, clean.height - 60)))
+    sample_x = max(0, clean.width - 220)
+    sample_y = max(0, clean.height - 60)
+    draw.rectangle(
+        (clean.width - 210, clean.height - 48, clean.width, clean.height),
+        fill=clean.getpixel((sample_x, sample_y)),
+    )
     return clean
 
 
