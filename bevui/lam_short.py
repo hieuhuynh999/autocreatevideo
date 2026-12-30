@@ -100,7 +100,7 @@ def build(day: str) -> Path:
         import song_ngu
 
         if giao_an.episodes_left(when) < 2:
-            raise RuntimeError("Hết chủ đề mới. Cần viết thêm tập trong bevui/chu_de.py.")
+            raise RuntimeError("Hết chủ đề mới. Cần viết thêm chặng trong bevui/ke_hoach.txt.")
 
         metas = song_ngu.build_shorts(folder, giao_an.lessons_on(when))
     else:
