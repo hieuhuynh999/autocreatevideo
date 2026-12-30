@@ -316,7 +316,7 @@ def next_week_plan(report: dict, now: datetime) -> dict:
     if not longs:
         actions.append("Đăng video dài mỗi ngày: kênh chưa có video dài công khai để tích giờ xem.")
     else:
-        actions.append(f"Tăng giờ xem bằng video dài: video dài hiện có {report['long_views']} view. Giữ mỗi ngày một video dài khoảng 4 phút và làm ảnh thu nhỏ rõ hơn.")
+        actions.append(f"Tăng giờ xem bằng video dài: video dài hiện có {report['long_views']} view. Giữ mỗi ngày một video dài từ 9 phút trở lên và làm ảnh thu nhỏ rõ hơn.")
     target_views = max(100, round(report["short_median"] * 14 * 1.3))
     target_subs = max(3, round(report.get("week", {}).get("subs", 0) * 1.5))
     return {
@@ -385,7 +385,7 @@ def render(report: dict, extra: str = "") -> str:
     lines += [
         "",
         "Lịch phát triển, giờ Việt Nam:",
-        "- Mỗi ngày 07:00: dựng một video dài song ngữ Anh - Việt khoảng 4 phút và cắt một Short khoảng 50 giây từ video đó. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
+        "- Mỗi ngày 07:00: dựng một video dài song ngữ Anh - Việt từ 9 phút trở lên và cắt một Short khoảng 50 giây từ video đó. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
         "- Mỗi ngày 08:00: trả lời bình luận mới trên từng video nếu có.",
         "- Chủ nhật 19:00: gửi mail đánh giá tuần và chốt hướng tuần mới để tiến tới doanh thu.",
     ]

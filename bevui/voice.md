@@ -7,7 +7,7 @@ Bé 1–6 tuổi xem cùng ba mẹ ở Việt Nam.
 ## Cách nói
 
 Song ngữ: đọc một câu tiếng Anh, rồi đọc ngay câu tiếng Việt dịch câu đó. Ví dụ "Hello!" rồi "Xin chào!".
-Câu ngắn, vui, rõ. Mỗi ngày là một chặng khám phá hoặc đố vui: một video dài khoảng 4 phút và một Short khoảng 50 giây cắt từ video dài. Mở đầu bằng một câu gây tò mò. Không chào kênh dài, không kêu gọi đăng ký.
+Câu ngắn, vui, rõ. Mỗi ngày là một chặng khám phá hoặc đố vui: một video dài từ 9 phút trở lên và một Short khoảng 50 giây cắt từ video dài. Mở đầu bằng một câu gây tò mò. Không chào kênh dài, không kêu gọi đăng ký.
 
 ## Không nói
 

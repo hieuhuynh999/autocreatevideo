@@ -85,7 +85,7 @@ def _frame_gap(video: Path, source: Path) -> float | None:
 
 
 NEW_SHORT = (40.0, 75.0)
-NEW_LONG = (180.0, 600.0)
+NEW_LONG = (540.0, 890.0)  # từ chín phút, dưới giới hạn 15 phút của kênh chưa xác minh
 
 
 def _new_day(folder: Path) -> bool:
@@ -171,7 +171,7 @@ def _new_long_errors(folder: Path) -> list[str]:
     if not chu_de.chapter_parts(chapter):
         return errors + [f"{name}: chặng không có trong bevui/ke_hoach.txt"]
     beats = meta.get("beats") or []
-    expected = [line for sec in chu_de.long_script(chapter) for sc in sec["scenes"] for pair in sc["pairs"] for line in pair]
+    expected = [line for sec in chu_de.long_script(chapter, meta.get("extra", 0)) for sc in sec["scenes"] for pair in sc["pairs"] for line in pair]
     if [beat.get("speech") for beat in beats] != expected:
         errors.append(f"{name}: lời đọc không khớp kịch bản hiện tại")
     short_path = folder / "short-1.json"

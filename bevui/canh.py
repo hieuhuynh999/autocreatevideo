@@ -643,6 +643,39 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
                 on = t - seg["wait"] >= i * 0.5
                 paste(img, disc(18, accent + (255,) if on else (255, 255, 255, 160)), cx + (i - 1) * 60, 640)
             pose = "wave"
+    elif kind == "tale":
+        # Trang truyện: hình nằm trong khung sách, trôi chậm.
+        paste(img, card(440, 440, (150, 100, 60)), cx, cy + 10)
+        it = dict(items[scene["item"]], prop="", count=1)
+        _item(img, dict(ep, style="story"), it, cx + math.sin(t * 0.8) * 25, cy + 10, 320, t * 0.5, t)
+        pose = "wave"
+    elif kind in ("truth", "verdict", "name"):
+        it = items[scene["item"]]
+        calm = dict(it, prop="" if it["prop"] in chu_de.MOTIONS else it["prop"])
+        if kind == "verdict":
+            paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
+            _item(img, ep, calm, cx, cy, A * 0.9, t, 9)
+            burst(img, cx, cy, t, A * 0.6)
+            mark, color = ("Đúng", (40, 160, 90)) if scene["right"] else ("Sai", (220, 70, 70))
+            paste(img, scaled(pill(mark, 48, color), max(0.1, pop(t))), cx, 610)
+            pose = "cheer"
+        else:
+            _item(img, ep, calm, cx, cy, A * 0.9, t, t)
+            pose = "think" if kind == "truth" or t < seg["reveal"] else "cheer"
+            if kind == "truth" and seg.get("wait") is not None and t >= seg["wait"]:
+                left = max(1, 3 - int((t - seg["wait"]) / 0.6))
+                paste(img, pill(str(left), 60, (240, 80, 90)), cx, 610)
+    elif kind == "parade":
+        # Các hình nối đuôi nhau đi qua màn hình.
+        i0 = scene["item"]
+        for k in (-1, 1):
+            j = i0 + k
+            if 0 <= j < len(items):
+                put(img, items[j]["art"], cx + k * 215, cy + 230 - abs(math.sin(t * 6 + k)) * 20, 110)
+        it = dict(items[i0], prop="", count=1)
+        slide = max(0, 1 - t / 0.5) ** 2 * 300
+        _item(img, dict(ep, style="story"), it, cx + slide, cy - 30 - abs(math.sin(t * 6)) * 25, 300, t, 9)
+        pose = "cheer"
     elif kind in ("missing", "found"):
         for i, idx in enumerate(scene["choices"]):
             x, y = 290 + (i % 2) * 250, 235 + (i // 2) * 250
@@ -731,7 +764,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         en, vi = scene["pairs"][seg["pair"]]
         speaking_vi = seg["lang"] == "vi"
         paste(img, card(cw, ch, VI_COLOR if speaking_vi else EN_COLOR), x, y + 5)
-        big = kind == "echo" or (kind == "item" and seg["pair"] == (1 if style == "riddle" else 0))
+        big = kind in ("echo", "name", "parade") or (kind == "item" and seg["pair"] == (1 if style == "riddle" else 0))
         en_img, vi_img, dy_en, dy_vi = captions(en, vi, layout, big)
         paste(img, scaled(en_img, 0.6 + 0.4 * pop(seg["t_pair"], 0.3)), x, y + dy_en)
         if seg["t_vi"] is not None:

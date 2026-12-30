@@ -68,12 +68,12 @@ def _compare_new(folder: Path) -> tuple[bool, str]:
         "- Super Simple Songs: một chủ đề, nhân vật chuyển động, Short khoảng 19–79 giây.",
         "- English Singsing: chữ và hình đi cùng từ, có trò chơi nhắc lại.",
         "- Magic English For Kids: tiêu đề nêu rõ điều bé sẽ học.",
-        "Bản của mình: video dài 3–10 phút, 12 từ và trò chơi ôn tập; Short 40–75 giây cắt từ video dài.",
+        "Bản của mình: video dài từ 9 phút, 16 từ, truyện ngắn và trò chơi ôn tập; Short 40–75 giây cắt từ video dài.",
     ]
     long_video = folder / "video-dai.mp4"
     length = (kiem_dinh.probe(long_video)["duration"] or 0) if long_video.exists() else 0
     if not kiem_dinh.NEW_LONG[0] <= length <= kiem_dinh.NEW_LONG[1]:
-        errors.append(f"video-dai: {length:.1f}s ngoài khoảng 3–10 phút")
+        errors.append(f"video-dai: {length:.1f}s ngoài khoảng 9–15 phút")
     else:
         score = _scene_score(long_video, length)
         if score < MIN_MOTION:
