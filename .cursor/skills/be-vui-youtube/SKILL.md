@@ -24,7 +24,7 @@ Giọng kênh: `bevui/voice.md`. Từ 31/12/2026 video nói song ngữ: một c�
 - `/yt-viral`: so kênh cùng ngách bằng mức vượt trung vị của chính kênh đó. Chỉ xem trang công khai. Không lấy hình, nhạc, nhân vật.
 - `/yt-plan`: dựng lúc 07:00 giờ Việt Nam và đăng ngay khi kiểm định đạt. Review kênh lúc 19:00 Chủ nhật để chốt hướng tuần mới tới doanh thu.
 - `/yt-chapters`: chỉ dùng cho video dài Chủ nhật, và chỉ khi đủ luật chương của YouTube.
-- `/yt-comment`: kênh trẻ em tắt bình luận. Không trả lời, không ghim, không thả tim.
+- `/yt-comment`: 08:00 mỗi ngày trả lời bình luận mới trên từng video nếu có. Trả lời ngắn, thân thiện, hợp với trẻ em, không hỏi thông tin cá nhân. Giữ chế độ dành cho trẻ em.
 
 ## Cổng
 
