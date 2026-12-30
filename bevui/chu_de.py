@@ -233,6 +233,11 @@ def long_tags(chapter: int) -> list[str]:
     return list(dict.fromkeys(tags + [p["search"] for p in parts]))
 
 
+def _search(ep) -> str:
+    text = ep["search"] if "cho bé" in ep["search"] else ep["search"] + " cho bé"
+    return text[0].upper() + text[1:]
+
+
 def _words(eps) -> str:
     return "\n".join(f"{it['en']} — {it['vi']}: {it['line']} {it['line_vi']}" for ep in eps for it in ep["items"])
 
@@ -244,7 +249,7 @@ FOOT = ("Bé Vui English — Thỏ thầy cùng bé 1 đến 6 tuổi khám phá
 
 def description_for(ep: dict) -> str:
     return (
-        f"{ep['word']} — {ep['meaning']}. {ep['search'].capitalize()} cho bé.\n"
+        f"{ep['word']} — {ep['meaning']}. {_search(ep)}.\n"
         "Học tiếng Anh song ngữ: một câu tiếng Anh, một câu tiếng Việt ngay sau.\n"
         f"Trích từ video dài chặng {ep['chapter']}: {ep['chapter_name']} trên kênh Bé Vui English.\n\n"
         f"{_words([ep])}\n\n{FOOT}"
@@ -256,7 +261,7 @@ def long_description(chapter: int, marks: list[str]) -> str:
     parts = chapter_parts(chapter)
     ep = parts[0]
     return (
-        f"Học tiếng Anh cho bé song ngữ: {ep['chapter_name']} ({ep['chapter_en']}). {ep['search'].capitalize()} cho bé.\n"
+        f"Học tiếng Anh cho bé song ngữ: {ep['chapter_name']} ({ep['chapter_en']}). {_search(ep)}.\n"
         f"Mỗi câu tiếng Anh có câu tiếng Việt ngay sau. Chặng {chapter} trong chuyến phiêu lưu cùng Thỏ thầy, "
         f"{len(parts) * 4} từ mới và trò chơi ôn tập.\n\n"
         + "\n".join(marks) + f"\n\n{_words(parts)}\n\n{FOOT}"
