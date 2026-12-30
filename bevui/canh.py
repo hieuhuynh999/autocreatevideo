@@ -625,7 +625,8 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
                 _item(img, ep, it, cx, cy, A, t, since + (0.25 if style == "shadow" else 0))
             burst(img, cx, cy, since, A * 0.6)
             if style == "count":
-                paste(img, pill(str(it["count"]), int(A * 0.16), accent), cx + A * 0.62, cy - A * 0.52)
+                pos = (cx + A * 0.62, cy - A * 0.52) if layout == "tall" else (115, 230)
+                paste(img, pill(str(it["count"]), int(A * 0.16), accent), *pos)
             if style in ("move", "music"):
                 pose = "cheer"
     elif kind in ("quiz", "answer"):
