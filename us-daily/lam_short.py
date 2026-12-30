@@ -652,14 +652,17 @@ def _generate_scene(
                     data = resp.read()
                 if len(data) > 15_000:
                     img = Image.open(BytesIO(data)).convert("RGB")
-                    if img.width >= 640 and img.height >= 900:
+                    _mark_image_slot()
+                    # Gói miễn phí trả khoảng 580x1015 dù đã xin 768x1344.
+                    if img.width >= 512 and img.height >= 900:
+                        img = _hide_mark(img)
                         img.save(dest, "JPEG", quality=90)
-                        _mark_image_slot()
                         return dest
+                    print(f"Ảnh cảnh {stem} quá nhỏ: {img.width}x{img.height}")
             except urllib.error.HTTPError as exc:
                 print(f"Ảnh cảnh {stem} chưa tạo được: HTTP {exc.code}")
                 if exc.code == 402:
-                    time.sleep(46)
+                    time.sleep(_retry_after(exc))
                     continue
             except Exception as exc:
                 print(f"Ảnh cảnh {stem} chưa tạo được: {exc}")
@@ -681,6 +684,25 @@ def _wait_image_slot() -> None:
 def _mark_image_slot() -> None:
     global _last_image_at
     _last_image_at = time.time()
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> float:
+    try:
+        body = exc.read().decode("utf-8", "replace")
+        match = re.search(r"Retry after (\d+)s", body)
+        if match:
+            return max(4.0, float(match.group(1)) + 2.0)
+    except Exception:
+        pass
+    return 46.0
+
+
+def _hide_mark(image: Image.Image) -> Image.Image:
+    """Che logo nhỏ ở góc dưới ảnh minh họa."""
+    clean = image.copy()
+    draw = ImageDraw.Draw(clean)
+    draw.rectangle((clean.width - 210, clean.height - 48, clean.width, clean.height), fill=clean.getpixel((clean.width - 220, clean.height - 60)))
+    return clean
 
 
 HOT_WORDS = (
@@ -1062,7 +1084,14 @@ def _beat_board(text: str, story: dict, index: int, last: int) -> str:
         return (story.get("outlet") or "SOURCE").upper()
     clean = re.sub(r"^According to [^:]+:\s*", "", text)
     clean = re.sub(r"^[A-Za-z0-9 .'-]+ reported:\s*", "", clean).strip()
-    return _ahead_words(clean or _display_title(story), 10).upper()
+    scene = _scene_text_for(text, story, index, last)
+    clause = scene
+    lead_place = _named_place(story.get("title") or "")
+    for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", scene):
+        if lead_place and _covers_place(part, lead_place) and _mentions(part, ACTION_WORDS):
+            clause = part
+            break
+    return _ahead_words(clause or clean or _display_title(story), 10).upper()
 
 
 def _scene_text_for(text: str, story: dict, index: int, last: int) -> str:
@@ -1093,7 +1122,8 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
             break
         beats = story.get("fact_beats") or []
         if len(beats) > 1:
-            story["fact_beats"] = beats[:-1]
+            drop = min(range(1, len(beats)), key=lambda index: _fact_rank(beats[index], story))
+            story["fact_beats"] = [beat for index, beat in enumerate(beats) if index != drop]
             story["brief"] = " ".join(story["fact_beats"])
             continue
         if beats:
