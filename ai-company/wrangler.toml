@@ -1,0 +1,15 @@
+name = "huynh"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[durable_objects]
+bindings = [{ name = "COMPANY", class_name = "CompanyStore" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CompanyStore"]
+
+[vars]
+LIVE_POST = "0"
+MAIL_TO = "huynhtronghieuiuh@gmail.com"
+MAIL_FROM = "huynhtronghieuiuh@gmail.com"

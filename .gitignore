@@ -14,6 +14,8 @@ studio/pexels.key
 studio/pixabay.key
 studio/coverr.key
 .venv/
+ai-company/node_modules/
+ai-company/.wrangler/
 remotion/node_modules/
 remotion/public/job/
 cartoon/remotion/node_modules/
