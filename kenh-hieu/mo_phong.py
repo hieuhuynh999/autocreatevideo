@@ -439,6 +439,26 @@ def _draw_next_lesson(draw, stage, box, title: str, t: float) -> None:
     _label(draw, (cx + 64, cy + 2), "Hiếu IoT", 28, TEAL)
 
 
+def draw_pwm(draw, box, duty: float, t: float, size: int) -> None:
+    """Xung PWM minh họa. Độ rộng xung đi theo độ sáng đèn, không ghi số đo."""
+    x0, y0, x1, y1 = box
+    draw.rounded_rectangle(box, radius=14, fill=(6, 12, 14), outline=TEAL, width=2)
+    _label(draw, (x0 + 18, y0 + 10), "Xung PWM minh họa", size, TEAL)
+    high = y0 + size + 30
+    low = y1 - 20
+    left, right = x0 + 20, x1 - 20
+    period = (right - left) / 4
+    shift = (t * 60) % period
+    points = []
+    start = left - period + shift
+    while start < right:
+        fall = start + period * duty
+        for px, py in ((start, high), (fall, high), (fall, low), (start + period, low), (start + period, high)):
+            points.append((min(max(px, left), right), py))
+        start += period
+    draw.line(points, fill=AMBER, width=4)
+
+
 def draw_board(draw: ImageDraw.ImageDraw, x: int, y: int, scale: float = 1.0, blink: float = 0.0) -> dict:
     w, h = int(168 * scale), int(280 * scale)
     draw.rounded_rectangle((x, y, x + w, y + h), radius=int(16 * scale), fill=PCB, outline=PCB_EDGE, width=3)
@@ -681,6 +701,8 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
 
     if scene in {"led", "pwm", "ledc", "button-led"}:
         on = blink if scene not in {"pwm", "ledc"} else (0.15 + 0.85 * (0.5 + 0.5 * math.sin(t * 1.6)))
+        if scene == "ledc" and beat.get("kicker") == "ÂM THANH":
+            on = 0.5
         if scene == "button-led":
             on = 1.0 if press else 0.08
             if tall:
@@ -697,9 +719,12 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
             led_x = box[0] + 70 if tall else side_x + 40
             led_y = below_y + 40 if tall else board_y + 90
             if tall and scene == "ledc":
-                led_x, led_y = box[2] + 240, board_y + 340
+                led_x, led_y = box[2] + 240, board_y + 270
             led = place_led(led_x, led_y, on)
-            _wire(draw, pins["R5" if tall and scene == "ledc" else "R3"], led, WIRE_RED)
+            if tall and scene == "ledc":
+                _wire(draw, pins["R5"], (led_x - int(22 * scale), led_y), WIRE_RED)
+            else:
+                _wire(draw, pins["R3"], led, WIRE_RED)
             _wire(draw, pins["R7" if tall and scene == "ledc" else "R5"], (led[0] + 16, led[1]), WIRE_BLACK)
             if scene == "ledc":
                 # Nhãn theo nhịp, không bịa số đo. Chỉ nói hàm và số kênh tài liệu nêu.
@@ -723,6 +748,10 @@ def draw_scene(draw: ImageDraw.ImageDraw, stage, lesson_id: str, beat: dict, t: 
                 label_x = led[0] + 56
                 label_y = led[1] - 18
                 _step_label(draw, title, note, label_x, label_y, stage, box, tall)
+                if tall:
+                    draw_pwm(draw, (x0 + 24, y1 - 235, min(x1 - 24, SHORT_SAFE_RIGHT), y1 - 90), on, t, 26)
+                else:
+                    draw_pwm(draw, (x1 - 440, board_y + 10, x1 - 40, board_y + 250), on, t, 22)
     elif scene in {"button", "pullup"}:
         btn_x = box[0] + 8 if tall else side_x + 20
         btn_y = below_y + 12 if tall else board_y + 36

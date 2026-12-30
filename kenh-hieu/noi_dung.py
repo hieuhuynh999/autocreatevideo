@@ -277,10 +277,10 @@ LESSONS = [
             _beat("NGUỒN", "Làm theo tài liệu Espressif", ["LEDC API của Arduino ESP32"], "Nguồn của video này là trang LEDC trong tài liệu Arduino ESP32 của Espressif. Short cùng bài: ESP32 gắn chân LED vào ledcAttach. Đăng ký kênh để xem bài ESP32 tiếp theo."),
         ],
         "short_beats": [
-            _beat("PWM", "Làm mờ LED bằng LEDC", ["Xung PWM"], "Trên hình, LEDC chỉnh độ sáng LED bằng PWM."),
-            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh chọn tự động"], "Trên hình, ledcAttach gắn chân với tần số và độ phân giải."),
-            _beat("GHI", "ledcWrite đặt duty", ["Sáng hẳn là 2 mũ độ phân giải"], "Trên hình, ledcWrite đặt duty. Sáng hẳn là 2 mũ độ phân giải."),
-            _beat("MỜ", "ledcFade chạy trong một khoảng thời gian", ["Từ duty đầu tới duty đích"], "Trên hình, ledcFade chạy từ duty đầu tới duty đích."),
+            _beat("PWM", "Làm mờ LED bằng LEDC", ["Xung PWM"], ""),
+            _beat("GẮN", "ledcAttach chọn tần số và độ phân giải", ["Kênh chọn tự động"], "Trên hình, ledcAttach gắn chân với tần số và độ phân giải.", "ledcAttach(pin, freq, resolution);"),
+            _beat("GHI", "ledcWrite đặt duty", ["Sáng hẳn là 2 mũ độ phân giải"], "Trên hình, ledcWrite đặt duty. Sáng hẳn là 2 mũ độ phân giải.", "ledcWrite(pin, duty);"),
+            _beat("MỜ", "ledcFade chạy trong một khoảng thời gian", ["Từ duty đầu tới duty đích"], "Trên hình, ledcFade chạy từ duty đầu tới duty đích.", "ledcFade(pin, start, target, ms);"),
             _beat("NGUỒN", "Espressif LEDC", ["Bài dài: ESP32 làm mờ LED bằng PWM"], "Nguồn Espressif. Bài dài: ESP32 làm mờ LED bằng PWM."),
         ],
         "long_description": "\n".join([

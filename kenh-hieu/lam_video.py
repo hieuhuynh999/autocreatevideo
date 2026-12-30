@@ -546,10 +546,13 @@ def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str, compact: b
             row["title"] = "Bài dài trên kênh Hiếu IoT"
             row["code"] = ""
             row["spoken"] = f"Trên hình là bài dài: {next_title}."
+        elif index == 0 and not spoken:
+            # Nhịp đầu để trống lời thì chỉ đọc hook, để Short đổi cảnh sớm hơn.
+            pass
         elif not spoken.startswith("Trên hình"):
             row["spoken"] = f"{lead} {spoken}"
         if index == 0:
-            row["spoken"] = f"{hook} {row['spoken']}"
+            row["spoken"] = f"{hook} {row['spoken']}".strip()
             row["hook"] = hook
         stamped.append(row)
     return stamped
