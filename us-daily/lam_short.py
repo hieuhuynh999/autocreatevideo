@@ -620,7 +620,7 @@ def _beat_prompt(beat: str, story: dict) -> str:
         where = f" Setting: {place}." if place else ""
         scene = f"news illustration of exactly this reported fact: {clean}.{where}"
         if _mentions(beat, ("chip", "chips", "nvidia", "semiconductor")):
-            scene += " Show computer chips and a shipping route, not a person."
+            scene += " Close-up of computer chips, circuit boards, and cargo containers. Empty scene."
     return (
         "vertical cinematic editorial illustration filling the frame, documentary lighting, rich depth, "
         f"9:16 composition, {scene}, no people, no faces, no portraits, no text, no words, no letters, "
@@ -668,6 +668,8 @@ def _generate_scene(
                     # Gói miễn phí trả khoảng 580x1015 dù đã xin 768x1344.
                     if img.width >= 512 and img.height >= 900:
                         img = _hide_mark(img)
+                        if img.width < 768:
+                            img = img.resize((768, int(img.height * 768 / img.width)), Image.Resampling.LANCZOS)
                         img.save(dest, "JPEG", quality=90)
                         return dest
                     print(f"Ảnh cảnh {stem} quá nhỏ: {img.width}x{img.height}")
@@ -679,6 +681,11 @@ def _generate_scene(
             except Exception as exc:
                 print(f"Ảnh cảnh {stem} chưa tạo được: {exc}")
             time.sleep(2 + attempt)
+    if scene_text and _beat_kind(scene_text) == "map":
+        place = _named_place(scene_text) or _named_place(story.get("title") or "")
+        if place:
+            _draw_map(place, dest)
+            return dest
     return _scene_path(story)
 
 
@@ -707,6 +714,29 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
     except Exception:
         pass
     return 46.0
+
+
+MAP_SHAPES = {
+    "cuba": [(0.08, 0.42), (0.22, 0.34), (0.40, 0.38), (0.58, 0.46), (0.74, 0.52), (0.90, 0.48), (0.86, 0.58), (0.68, 0.62), (0.48, 0.56), (0.28, 0.52), (0.12, 0.50)],
+    "china": [(0.22, 0.20), (0.40, 0.10), (0.62, 0.14), (0.78, 0.22), (0.86, 0.36), (0.80, 0.48), (0.70, 0.46), (0.74, 0.58), (0.62, 0.72), (0.48, 0.78), (0.36, 0.68), (0.28, 0.52), (0.18, 0.40), (0.16, 0.28)],
+    "taiwan": [(0.46, 0.22), (0.58, 0.28), (0.56, 0.62), (0.46, 0.78), (0.38, 0.60), (0.40, 0.34)],
+    "singapore": [(0.38, 0.42), (0.62, 0.40), (0.66, 0.56), (0.40, 0.60)],
+}
+
+
+def _draw_map(place: str, dest: Path) -> None:
+    """Bản đồ minh họa của kênh khi câu đang nói nhắc tới đất nước."""
+    canvas = Image.new("RGB", (768, 1344), (12, 42, 74))
+    draw = ImageDraw.Draw(canvas)
+    for y in range(1344):
+        shade = 18 + int(28 * y / 1344)
+        draw.line((0, y, 768, y), fill=(10, shade, 70 + shade))
+    shape = MAP_SHAPES.get(place)
+    if not shape:
+        shape = [(0.30, 0.28), (0.62, 0.24), (0.74, 0.46), (0.60, 0.72), (0.34, 0.70), (0.22, 0.48)]
+    points = [(int(80 + x * 608), int(280 + y * 760)) for x, y in shape]
+    draw.polygon(points, fill=(214, 176, 92), outline=(255, 236, 180))
+    canvas.save(dest, "JPEG", quality=90)
 
 
 def _crop_margin(image: Image.Image) -> Image.Image:
