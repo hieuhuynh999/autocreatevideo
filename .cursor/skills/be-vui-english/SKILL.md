@@ -25,10 +25,10 @@ From 2026-12-31 the channel uses the bilingual topic format. The owner found the
 
 | Slot | File | Job |
 |---|---|---|
-| Daily | `short-1.mp4` + `short-2.mp4` | One surprising topic each, about 50 seconds: hook, four words with a sentence each, a find-it quiz, and a cheer |
+| Daily | `short-1.mp4` + `short-2.mp4` | Parts 1 and 2 of the day's chapter, about 50 seconds each: hook, four words with a sentence each, a quiz, and a lead-in to the next video |
 | Sunday | `dai-tuan.mp4` | 1280×720 compilation of the week's topics, about 5–8 minutes |
 
-Topics live in `bevui/chu_de.py`. `bevui/canh.py` draws the scenes and `bevui/song_ngu.py` builds the videos. Art is Noto Emoji 3D (OFL) stored in `bevui/assets/hinh/<codepoint>.webp`; add the webp for any new emoji from `googlefonts/noto-emoji` `3D/png/512`. Append new topics to the end of `EPISODES` and map each to an existing playlist in `PLAYLISTS`. Keep at least two weeks of unused topics; the build stops when they run out.
+The plan lives in `bevui/ke_hoach.txt` and is read by `bevui/chu_de.py`. `bevui/canh.py` draws the scenes and `bevui/song_ngu.py` builds the videos. Art is Noto Emoji 3D (OFL) stored in `bevui/assets/hinh/<codepoint>.webp`; add the webp for any new emoji from `googlefonts/noto-emoji` `3D/png/512`. The videos form one continuing journey. Each day is one chapter with its own play style, different from the day before, and the two Shorts are its parts 1 and 2. Every closing line leads into the next video. Never repeat a topic, target word, main picture, or sentence, and never reorder published chapters. Append new chapters at the end, rewrite the previous last closing line to lead into them before it is published, use an existing playlist, and run `python3 bevui/chu_de.py` to check. Keep at least two weeks of unused chapters; the build stops when they run out.
 
 `bevui/kiem_dinh.py` and `bevui/so_sanh.py` must both pass before any Studio step. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. Cloud publish runs after those checks pass.
 
@@ -45,12 +45,12 @@ Automation, Vietnam time:
 3. Watch the best and weakest public Shorts and the Sunday recap. Compare with same-niche rivals.
 4. Write `output/bevui/ke-hoach-tuan.txt`: one main direction for next week, the videos or lessons to change, what to stop, the view and subscriber targets, and how this moves the channel toward revenue.
 5. Run `python3 bevui/chay_tuan.py --huong output/bevui/ke-hoach-tuan.txt` to mail the review and save the plan.
-6. Add enough new topics for the coming weeks, favoring the formats that performed best.
+6. Extend `bevui/ke_hoach.txt` with new chapters that continue the journey. Favor play styles that performed best, keep consecutive days different, and add new styles when useful.
 7. Apply the plan to the pipeline before Monday 07:00, and follow it on every daily run that week.
 
 ## Write rules
 
-1. One surprising, kid-friendly topic per Short (adventures, guessing games, silly twists, counting games). Open with a curious hook. Every English line is followed by its Vietnamese translation, spoken and on screen.
+1. One surprising, kid-friendly, never-repeated topic per Short (adventures, guessing games, silly twists, counting games). Open with a curious hook. Every English line is followed by its Vietnamese translation, spoken and on screen.
 2. Title is bilingual, max 100 characters: English topic, curious Vietnamese name, then a search phrase.
 3. Description says the video is for children and tells parents to watch along.
 4. No Veo, Pippit, or Canva watermark. No copied rival characters.

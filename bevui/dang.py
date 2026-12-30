@@ -595,7 +595,7 @@ def _pack_key(day: str) -> str:
 
     when = datetime.strptime(day, "%Y-%m-%d").date()
     digest = hashlib.sha256()
-    for name in ("ve.py", "dung.py", "giao_an.py", "lam_short.py", "lam_dai.py", "chu_de.py", "canh.py", "song_ngu.py"):
+    for name in ("ve.py", "dung.py", "giao_an.py", "lam_short.py", "lam_dai.py", "chu_de.py", "ke_hoach.txt", "canh.py", "song_ngu.py"):
         digest.update((ROOT / "bevui" / name).read_bytes())
     lessons = giao_an.lessons_on(when)
     if when.weekday() == 6:

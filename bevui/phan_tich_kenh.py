@@ -282,7 +282,7 @@ def next_week_plan(report: dict, now: datetime) -> dict:
         actions.append(f"So định dạng: Short song ngữ theo chủ đề trung bình {sum(fresh) / len(fresh):.1f} view ({len(fresh)} video), Short một từ kiểu cũ {sum(older) / len(older):.1f} view ({len(older)} video).")
     left = giao_an.episodes_left(today + timedelta(days=1))
     if left < 14:
-        actions.append(f"Viết thêm chủ đề mới trong bevui/chu_de.py: chỉ còn {left} tập chưa dùng.")
+        actions.append(f"Viết thêm chặng mới trong bevui/ke_hoach.txt: chỉ còn {left} tập chưa dùng.")
     topics = [item for item in report["topics"] if item["count"] >= 2] or report["topics"]
     if topics:
         best = topics[0]

@@ -440,7 +440,7 @@ def burst(img, cx, cy, t, radius):
 
 LAYOUTS = {
     "tall": dict(size=(1080, 1920), stage=(590, 650), art=560, bunny=(165, 930), bunny_h=340,
-                 card=(540, 1340, 980, 440), title=(540, 200), dots=(540, 295), en=160, vi=100),
+                 card=(540, 1340, 980, 440), title=(540, 190), dots=(540, 280), en=160, vi=100),
     "wide": dict(size=(1280, 720), stage=(420, 340), art=380, bunny=(115, 590), bunny_h=230,
                  card=(960, 380, 560, 440), title=(960, 80), dots=(400, 60), en=110, vi=66),
 }
@@ -463,34 +463,119 @@ def captions(en, vi, layout, big):
     return a, b, -total / 2 + a.height / 2, total / 2 - b.height / 2
 
 
+def _spots(count):
+    if count == 2:
+        return [(-0.3, 0), (0.3, 0)], 0.52
+    if count == 3:
+        return [(0, -0.27), (-0.3, 0.25), (0.3, 0.25)], 0.48
+    if count == 4:
+        return [(-0.28, -0.26), (0.28, -0.26), (-0.28, 0.26), (0.28, 0.26)], 0.48
+    rows = (count - count // 2, count // 2) if count <= 6 else (3, count - 6, 3) if count == 8 else (3, 2, 2)
+    gap = 0.4 if len(rows) == 2 else 0.36
+    return [((c - (n - 1) / 2) * gap, (r - (len(rows) - 1) / 2) * gap) for r, n in enumerate(rows) for c in range(n)], gap * 0.9
+
+
+def _motion(kind, t):
+    """(dx, dy, hệ số cỡ, góc) cho từng động tác."""
+    s = math.sin
+    return {
+        "hop": (0, -abs(s(t * 4)) * 0.18, 0.9, 0),
+        "flap": (0, s(t * 3) * 0.08, 0.95 + 0.1 * s(t * 9), s(t * 9) * 10),
+        "slow": (s(t * 0.8) * 0.15, 0.12, 0.85, 0),
+        "stretch": (0, -0.05 * s(t * 2), 0.9 + 0.12 * s(t * 2), s(t * 2) * 8),
+        "fast": (s(t * 5) * 0.22, -abs(s(t * 14)) * 0.04, 0.85, 0),
+        "climb": (0, 0.15 - ((t * 0.5) % 1) * 0.3, 0.85, s(t * 8) * 8),
+        "shake": (0, 0, 0.95 + 0.06 * abs(s(t * 10)), s(t * 14) * 10),
+        "roll": (0, 0, 0.85, -((t * 180) % 360)),
+        "high": (0, 0, 1.15 + 0.03 * s(t * 5), 0),
+        "low": (0, 0.1, 0.6, s(t * 2) * 4),
+    }[kind]
+
+
 def _item(img, ep, item, cx, cy, size, t, appear, mode=""):
     bob = math.sin(t * 4) * size * 0.03
     wob = math.sin(t * 3) * 5
     s = pop(appear)
     count = item["count"]
+    style = ep["style"]
     if count > 1:
-        spots = {2: ((-0.3, 0), (0.3, 0)), 3: ((0, -0.27), (-0.3, 0.25), (0.3, 0.25)),
-                 4: ((-0.28, -0.26), (0.28, -0.26), (-0.28, 0.26), (0.28, 0.26))}[count]
+        spots, f = _spots(count)
         for i, (dx, dy) in enumerate(spots):
             put(img, item["art"], cx + dx * size, cy + dy * size + math.sin(t * 4 + i) * size * 0.03,
-                size * 0.48 * pop(appear - i * 0.25), wob, mode)
+                size * f * pop(appear - i * 0.18), wob, mode)
         return
     prop = item["prop"]
-    if prop in ("big", "small"):
-        f = 1.15 if prop == "big" else 0.5
-        put(img, item["art"], cx, cy + bob, size * f * s, wob, mode)
+    if prop in chu_de.MOTIONS:
+        dx, dy, f, a = _motion(prop, t)
+        put(img, item["art"], cx + dx * size, cy + dy * size, size * f * s, a, mode)
         return
-    if prop:
-        put(img, item["art"], cx - size * 0.08, cy + bob, size * 0.88 * s, wob, mode)
-        ps = pop(appear - 0.3)
-        if prop == "👑":
-            put(img, prop, cx - size * 0.08, cy - size * 0.42 + bob, size * 0.42 * ps, wob)
-        elif prop == "🕶️":
-            put(img, prop, cx - size * 0.08, cy - size * 0.06 + bob, size * 0.62 * ps, wob)
-        else:
-            put(img, prop, cx + size * 0.33, cy + size * 0.28 - bob, size * 0.48 * ps, -wob * 2)
+    if prop and style == "match":
+        gapx = 0.3 + 0.5 * max(0, 1 - appear / 0.8)
+        put(img, item["art"], cx - gapx * size, cy + bob, size * 0.58 * s, wob, mode)
+        put(img, prop, cx + gapx * size, cy - bob, size * 0.58 * s, -wob, mode)
+        if appear > 0.8 and not mode:
+            put(img, "❤️", cx, cy - size * 0.36, size * (0.2 + 0.03 * math.sin(t * 8)))
+        return
+    if prop and style == "silly":
+        put(img, item["art"], cx - size * 0.1, cy + bob, size * 0.85 * s, wob * 2, mode)
+        put(img, prop, cx + size * 0.36, cy + size * 0.26 - bob * 2, size * 0.5 * pop(appear - 0.3), -wob * 3)
+        return
+    if style == "music":
+        beat = abs(math.sin(t * math.pi * 112 / 60))
+        put(img, item["art"], cx, cy - beat * size * 0.08, size * (0.9 + 0.1 * beat) * s, math.sin(t * 5.8) * 12, mode)
         return
     put(img, item["art"], cx, cy + bob, size * s, wob, mode)
+
+
+@lru_cache(maxsize=8)
+def closeup(emoji, r):
+    """Một mảng phóng to của hình, nhìn qua ô tròn."""
+    base = _art(emoji)
+    side = int(min(base.size) * 0.42)
+    x, y = (base.width - side) // 2, (base.height - side) // 2
+    crop = base.crop((x, y, x + side, y + side)).resize((r * 2, r * 2), Image.BICUBIC)
+    out = Image.new("RGBA", (r * 2, r * 2), (255, 255, 255, 255))
+    out.alpha_composite(crop)
+    mask = Image.new("L", (r * 2, r * 2), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, r * 2 - 1, r * 2 - 1), fill=255)
+    out.putalpha(mask)
+    ImageDraw.Draw(out).ellipse((0, 0, r * 2 - 1, r * 2 - 1), outline=(90, 70, 160), width=max(8, r // 14))
+    return out
+
+
+@lru_cache(maxsize=4)
+def bush(r):
+    S = 2
+    img = Image.new("RGBA", (r * 5, r * 3), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for x, y, k, c in ((0.8, 0.95, 0.5, (46, 140, 70)), (1.7, 0.95, 0.5, (46, 140, 70)), (1.25, 0.7, 0.62, (60, 165, 80)),
+                       (1.0, 1.05, 0.42, (80, 185, 90)), (1.5, 1.05, 0.42, (80, 185, 90))):
+        d.ellipse(((x - k) * r * S, (y - k) * r * S, (x + k) * r * S, (y + k) * r * S), fill=c)
+    return img.resize((r * 5 // 2, r * 3 // 2), Image.LANCZOS)
+
+
+def _hidden(img, ep, it, cx, cy, A, t, reveal):
+    style = ep["style"]
+    if style == "shadow":
+        paste(img, disc(int(A * 0.6)), cx, cy)
+        _item(img, ep, it, cx, cy, A * 0.9, t, t, "shadow")
+        put(img, "❓", cx + A * 0.45, cy - A * 0.4, A * 0.3, math.sin(t * 8) * 12)
+    elif style == "riddle":
+        paste(img, disc(int(A * 0.55), (255, 245, 200, 230)), cx, cy)
+        put(img, "❓", cx, cy, A * (0.7 + 0.05 * math.sin(t * 5)), math.sin(t * 4) * 10)
+    elif style == "zoom":
+        paste(img, closeup(it["art"], int(A * 0.5)), cx + math.sin(t * 3) * 12, cy)
+    elif style == "hide":
+        peek = (0.5 + 0.5 * math.sin(t * 6)) * A * 0.12
+        put(img, it["art"], cx, cy - A * 0.05 - peek, A * 0.6)
+        paste(img, bush(int(A * 0.55)), cx + math.sin(t * 20) * 6, cy + A * 0.15)
+    elif style == "grow":
+        put(img, it["prop"], cx, cy, A * (0.6 + 0.2 * t / reveal), math.sin(t * 16) * 8)
+        for i in range(6):
+            a = t * 5 + i
+            put(img, "✨", cx + math.cos(a) * A * 0.5, cy + math.sin(a) * A * 0.5, A * 0.16)
+    else:
+        put(img, ep["cover"], cx, cy, A * (0.7 + 0.2 * t / reveal), math.sin(t * 30) * 10)
 
 
 def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
@@ -507,34 +592,42 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
     paste(img, glow(int(A * 0.75), strength=170), cx, cy)
     pose = "point"
 
+    style = ep["style"]
     if kind == "hook":
         paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
-        shake = math.sin(t * 18) * 8 if ep["style"] in ("box", "shadow") else math.sin(t * 4) * 5
+        shake = math.sin(t * 18) * 8 if style in ("box", "shadow") else math.sin(t * 4) * 5
         grow = 0.92 + 0.08 * math.sin(t * 6)
         for i, it in enumerate(items):
             a = clock * 0.8 + i * math.pi / 2
             put(img, it["art"], cx + math.cos(a) * A * 0.62, cy + math.sin(a) * A * 0.5, A * 0.26,
-                mode="shadow" if ep["style"] in ("box", "shadow") else "")
+                mode="shadow" if style in chu_de.MYSTERY else "")
         put(img, ep["cover"], cx, cy, A * 0.85 * grow, shake)
         pose = "wave"
     elif kind == "item":
         it = items[scene["item"]]
         reveal = seg["reveal"]
         if t < reveal:
-            if ep["style"] == "shadow":
-                paste(img, disc(int(A * 0.6)), cx, cy)
-                _item(img, ep, it, cx, cy, A * 0.9, t, t, "shadow")
-                put(img, "❓", cx + A * 0.45, cy - A * 0.4, A * 0.3, math.sin(t * 8) * 12)
-            else:
-                put(img, ep["cover"], cx, cy, A * (0.7 + 0.2 * t / reveal), math.sin(t * 30) * 10)
+            _hidden(img, ep, it, cx, cy, A, t, reveal)
             pose = "think"
         else:
             since = t - reveal
             paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)
-            _item(img, ep, it, cx, cy, A, t, since + (0.25 if reveal and ep["style"] == "shadow" else 0))
+            if style == "ride":
+                # Xe chạy vào từ bên phải rồi nhún trên đường.
+                enter = max(0, 1 - since / 0.9) ** 2
+                put(img, it["art"], cx + enter * w * 0.8 + math.sin(t * 2) * A * 0.06,
+                    cy - abs(math.sin(t * 9)) * A * 0.025, A * 0.95, math.sin(t * 9) * 2)
+            elif style == "story":
+                for j in range(scene["item"]):
+                    put(img, items[j]["art"], cx + (j - 1) * A * 0.42, cy - A * 0.5, A * 0.24)
+                _item(img, ep, it, cx, cy + A * 0.1, A * 0.85, t, since)
+            else:
+                _item(img, ep, it, cx, cy, A, t, since + (0.25 if style == "shadow" else 0))
             burst(img, cx, cy, since, A * 0.6)
-            if it["count"] > 1 or ep["style"] == "count":
-                paste(img, pill(str(it["count"]), int(A * 0.16), accent), cx + A * 0.55, cy - A * 0.5)
+            if style == "count":
+                paste(img, pill(str(it["count"]), int(A * 0.16), accent), cx + A * 0.62, cy - A * 0.52)
+            if style in ("move", "music"):
+                pose = "cheer"
     elif kind in ("quiz", "answer"):
         for i, idx in enumerate(scene["choices"]):
             if layout == "tall":
@@ -553,7 +646,8 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
             paste(img, scaled(disc(r, (255, 240, 150, 255) if kind == "answer" and hit else (255, 255, 255, 210)), s), x, y)
             it = items[idx]
             dim = "dim" if kind == "answer" and not hit else ""
-            _item(img, ep, dict(it, prop="" if dim else it["prop"]), x, y, r * 1.35 * s, t + i, 9, dim)
+            calm = dict(it, prop="" if dim or it["prop"] in chu_de.MOTIONS else it["prop"])
+            _item(img, ep, calm, x, y, r * 1.35 * s, t + i, 9, dim)
             if kind == "answer" and hit:
                 burst(img, x, y, t, r * 1.3)
         if kind == "quiz" and seg.get("wait") is not None and t >= seg["wait"]:
@@ -578,7 +672,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
 
     # tiêu đề và tiến độ
     tsize = 50 if layout == "tall" else 34
-    head = pill(ep["meaning"], tsize, (110, 70, 200))
+    head = pill(f"Chặng {ep['chapter']}.{ep['part']} · {ep['meaning']}", tsize, (110, 70, 200))
     limit = w - 120 if layout == "tall" else 600
     if head.width > limit:
         head = scaled(head, limit / head.width)
@@ -598,7 +692,7 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         en, vi = scene["pairs"][seg["pair"]]
         speaking_vi = seg["lang"] == "vi"
         paste(img, card(cw, ch, VI_COLOR if speaking_vi else EN_COLOR), x, y + 5)
-        big = kind == "item" and seg["pair"] == 0
+        big = kind == "item" and seg["pair"] == (1 if style == "riddle" else 0)
         en_img, vi_img, dy_en, dy_vi = captions(en, vi, layout, big)
         paste(img, scaled(en_img, 0.6 + 0.4 * pop(seg["t_pair"], 0.3)), x, y + dy_en)
         if seg["t_vi"] is not None:

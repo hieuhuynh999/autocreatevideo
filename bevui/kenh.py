@@ -18,7 +18,7 @@ KNOWN = (
 
 # Việc còn lại sau khi đã ẩn video lỗi và video watermark.
 CLEANUP = (
-    "Short mới dài khoảng 50 giây, mỗi video một chủ đề khám phá hoặc đố vui. Mỗi câu tiếng Anh có câu tiếng Việt đọc ngay sau.",
+    "Short mới dài khoảng 50 giây, nối tiếp nhau theo chuyến phiêu lưu của Thỏ thầy. Mỗi ngày một kiểu chơi, không lặp chủ đề hay từ. Mỗi câu tiếng Anh có câu tiếng Việt đọc ngay sau.",
     "Dựng lúc 07:00 giờ Việt Nam và đăng ngay khi kiểm định đạt. Ngày không đăng được thì dời bài sang ngày kế tiếp.",
     "Tiêu đề mở đầu bằng tên chủ đề tiếng Anh, rồi tên tiếng Việt gợi tò mò và câu tìm tiếng Anh cho bé.",
     "Giữ playlist Chào hỏi, Trái cây, Con vật. Tạo sẵn playlist chủ đề còn thiếu trước ngày từ đó được đăng.",

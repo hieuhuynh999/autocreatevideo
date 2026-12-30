@@ -122,7 +122,8 @@ def sfx(name):
 
 def music(sec, seed=0):
     beat = 60 / 112
-    chords = ((60, 64, 67), (57, 60, 64), (53, 57, 60), (55, 59, 62))
+    shift = (0, 2, -3, 5, -1, 3, 0)[seed % 7]
+    chords = [tuple(m + shift for m in c) for c in ((60, 64, 67), (57, 60, 64), (53, 57, 60), (55, 59, 62))]
     tunes = ((0, 1, 2, 1, 0, 2, 1, 2), (2, 1, 0, 1, 2, 2, 1, 0), (0, 2, 1, 2, 0, 1, 2, 0))
     tune = tunes[seed % 3]
     bar = np.zeros(int(16 * beat * SR) + SR)
@@ -145,20 +146,28 @@ def music(sec, seed=0):
 
 # ---------- dòng thời gian ----------
 
+REVEAL = {"shadow": 1.3, "box": 0.8, "zoom": 1.6, "hide": 1.3, "grow": 1.3}
+
+
 def timeline(ep, scenes, gap=0.55):
     """Trả về các cảnh có mốc thời gian và danh sách âm thanh."""
     plan, sounds, clock = [], [], 0.0
     for sc in scenes:
         kind = sc["kind"]
-        reveal = 0.0
-        if kind == "item" and ep["style"] in ("shadow", "box"):
-            reveal = 1.3 if ep["style"] == "shadow" else 0.8
+        style = ep["style"]
+        reveal = REVEAL.get(style, 0.0) if kind == "item" else 0.0
+        if reveal:
             sounds.append((clock, sfx("shake")))
         t = reveal + (0.05 if kind == "hook" else 0.2)
         if kind in ("item", "answer", "outro"):
             sounds.append((clock + reveal, sfx("chime" if kind != "item" or reveal else "pop")))
         pairs = []
-        for en, vi in sc["pairs"]:
+        for n, (en, vi) in enumerate(sc["pairs"]):
+            if kind == "item" and style == "riddle" and n == 1:
+                sounds.append((clock + t, sfx("tick")))
+                reveal = t + 0.7
+                sounds.append((clock + reveal, sfx("chime")))
+                t = reveal + 0.15
             a, b = load(en, "en"), load(vi, "vi")
             e0 = t
             e1 = e0 + len(a) / SR
@@ -184,7 +193,7 @@ def _seg(p, t):
     seg = {"pair": None, "lang": "en", "t_pair": 0, "t_vi": None, "reveal": p["reveal"], "wait": p["wait"]}
     mouth = 0
     for i, q in enumerate(p["pairs"]):
-        if t >= q["e0"] or (i == 0 and t >= p["reveal"]):
+        if t >= q["e0"] or (i == 0 and (t >= p["reveal"] or p["pairs"][0]["e0"] < p["reveal"])):
             seg.update(pair=i, t_pair=max(0.12 if p["scene"]["kind"] == "hook" else 0, t - q["e0"] + 0.1))
             seg["t_vi"] = t - q["v0"] if t >= q["v0"] else None
             seg["lang"] = "vi" if t >= q["v0"] else "en"
@@ -195,7 +204,7 @@ def _seg(p, t):
 
 def render(ep, plan, sounds, total, dest, work, layout="tall"):
     work.mkdir(parents=True, exist_ok=True)
-    audio = music(total, len(ep["slug"]))
+    audio = music(total, ep["chapter"]) * (1.6 if ep["style"] == "music" else 1.0)
     for at, s in sounds:
         o = int(at * SR)
         n = min(len(s), len(audio) - o)
@@ -290,7 +299,7 @@ def build_long(folder, eps):
     est = [timeline(ep, chu_de.script(ep, False), 0.8)[2] for ep in eps]
     chosen, acc = [], 0.0
     for ep, sec in zip(eps, est):
-        if acc > 480:
+        if acc > 480 and len(chosen) % 2 == 0:
             break
         chosen.append(ep)
         acc += sec
@@ -299,8 +308,6 @@ def build_long(folder, eps):
         parts = pool.map(_long_part, [(work, i, ep["word"], quiz) for i, ep in enumerate(chosen)])
     clips = [p[0] for p in parts]
     total = sum(p[1] for p in parts)
-    if total < 200:
-        clips = clips * math.ceil(200 / total)
     final = folder / "dai-tuan.mp4"
     dung.concat(clips, final)
     canh.thumbnail(chosen).save(folder / "thumbnail-dai.png")
@@ -310,7 +317,7 @@ def build_long(folder, eps):
         beats += [dict(x, at=round(x["at"] + at, 2)) for x in b]
         at += sec
     names = ", ".join(ep["word"] for ep in chosen)
-    title = f"Học tiếng Anh cho bé song ngữ: {chosen[0]['meaning']} và {len(chosen) - 1} chủ đề khác"
+    title = f"Học tiếng Anh cho bé song ngữ: {chosen[0]['chapter_name']} đến {chosen[-1]['chapter_name']}"
     if len(title) > 100:
         title = f"Học tiếng Anh cho bé song ngữ: {len(chosen)} chủ đề vui | Bé Vui English"
     meta = {

@@ -575,6 +575,8 @@ def _long_picture_errors(folder: Path, meta: dict) -> list[str]:
 
 def check(folder: Path) -> tuple[bool, str]:
     errors = []
+    if _new_day(folder):
+        errors += [f"Kế hoạch: {item}" for item in chu_de.problems()]
     errors += _short_errors(folder, "short-1")
     errors += _short_errors(folder, "short-2")
     errors += _long_errors(folder)
