@@ -21,10 +21,11 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 2. The first 15 seconds confirm the title, open one question, and show the board doing the thing.
 3. No channel greeting. No invented measurement.
 4. Title and thumbnail text are one pairing. Thumbnail has at most 3 words and does not repeat the title.
-5. Every beat names what is on screen. Picture, spoken line, and caption describe the same step.
-6. Vietnamese sentences use the Vietnamese voice. English words use an English voice. Letter codes such as ESP32, GPIO, and SSID are spelled in English. Captions keep the source spelling.
+5. Mỗi bài dài trong `kenh-hieu/noi_dung.py` có đủ bốn phần: làm được gì, code thế nào, ứng dụng trong đời sống và gợi ý đồ án. Nói tự nhiên, không mở câu bằng «Trên hình».
+6. Một giọng tiếng Việt duy nhất (`vi-VN-NamMinhNeural`) đọc cả câu, kể cả từ tiếng Anh. Không ghép giọng tiếng Anh. Thuật ngữ khó đọc thì thêm cách đọc vào `kenh-hieu/phat_am.py`; tên hàm dài để trên hình và diễn giải bằng tiếng Việt. Phụ đề giữ chữ gốc.
 7. Captions stay outside the simulation stage.
-8. Short hooks stay short, about 12 to 14 words. Each Short beat starts with `Trên hình` and names the on-screen label once, so the same term is not spoken twice.
+8. Short là bản tóm tắt của bài dài cùng ngày. Đánh dấu các nhịp chính của bài dài bằng `short`, `keep` và `cues` để Short giữ đúng thứ tự, đúng cảnh và đủ bốn phần. Hook Short khoảng 12 đến 14 từ.
+9. Mỗi nhịp khai báo cảnh riêng. Hàm nào được giải thích thì dòng code đó sáng lên và mô phỏng bên cạnh làm đúng việc của hàm đó. Chưa có mô phỏng phù hợp thì thêm vào `kenh-hieu/canh.py`. Dùng `at` để từng bước hiện đúng lúc được nhắc tới.
 
 ## After a video
 
@@ -35,7 +36,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
-8. YouTube does not make URLs in a Short description clickable. The last Short beat keeps the kicker `NGUỒN`, and `lam_video.py` turns it into a card that shows and speaks the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
+8. YouTube does not make URLs in a Short description clickable. `short_from_long` ends every Short with a card that shows the long video title and invites viewers to watch it. After the channel finishes the one-time verification, set the Short related video to that long video.
 
 ## Lịch giờ Việt Nam
 
@@ -54,7 +55,7 @@ Review cuối tuần quyết định việc làm của tuần sau. Lượt revie
 4. So với đối thủ cùng ngách bằng số đo được.
 5. Chọn một hướng chính cho tuần sau để tiến tới doanh thu, kèm tối đa ba việc cụ thể. Mỗi việc có lý do bằng số đo, cách làm và số sẽ dùng để chấm vào Chủ nhật sau.
 6. Ghi kế hoạch mới vào `kenh-hieu/ke-hoach-tuan.md`, giữ lịch sử các tuần trước trong cùng file, rồi commit lên nhánh Hiếu IoT đang dùng.
-7. Chuẩn bị đủ bài cho tuần sau từ tài liệu gốc của Espressif hoặc MathWorks.
+7. Chuẩn bị đủ bài cho tuần sau từ tài liệu gốc của hãng (Espressif, MathWorks, hoặc hãng của dòng chip được giới thiệu), theo cấu trúc bốn phần ở trên.
 8. Gửi chủ kênh số liệu thật, đánh giá tuần, hướng tuần sau và bước tiếp theo.
 
 Mỗi lượt dựng video trong tuần đọc `kenh-hieu/ke-hoach-tuan.md` trước và làm theo hướng đã chọn.

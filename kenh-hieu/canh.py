@@ -1034,7 +1034,7 @@ def demo_led(c, b, mode, lt, dur, t, u, st):
     elif mode == "setup":
         on, state = 0.0, "OUTPUT"
     elif mode == "dim":
-        on = 0.15 + 0.85 * (0.5 - 0.5 * math.cos(lt * 2.2))
+        on = 0.15 + 0.7 * (0.5 - 0.5 * math.cos(lt * 2.2))
         state = f"value = {int(on * 255)}"
     else:
         raise KeyError(mode)

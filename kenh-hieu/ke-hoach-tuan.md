@@ -34,3 +34,12 @@ Giữ người xem Short lâu hơn và dẫn họ sang video dài, vì giờ xem
 - Short ADC sau gần 24 giờ: 14 lượt xem, 53,3% ở lại xem, tỷ lệ đã xem trung bình 23,2%. Mẫu còn rất nhỏ. Bài dài ADC có 2 lượt xem.
 - Short LEDC: cảnh đầu chỉ đọc hook, dài khoảng 6,3 giây. Cả Short dài 28 giây và có thêm dòng code.
 - Cả hai video LEDC có xung PWM minh họa đổi theo độ sáng đèn.
+
+### Làm lại cách dựng video ngày 30/12/2026
+
+Theo góp ý của chủ kênh, từ bài kế tiếp:
+
+- Một giọng tiếng Việt đọc cả tiếng Việt lẫn tiếng Anh.
+- Mỗi bài dài có bốn phần: làm được gì, code thế nào, ứng dụng thực tế và gợi ý đồ án. Mỗi hàm có mô phỏng riêng chạy theo dòng code.
+- Short tóm tắt bài dài cùng ngày và kết bằng thẻ có tên bài dài.
+- Số chấm vào Chủ nhật: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short, cùng lượt xem của video dài.
