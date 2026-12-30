@@ -27,8 +27,10 @@ OUT = ROOT / "output" / "bevui"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 YPP_SUBS = 1000
-YPP_HOURS = 4000
-YPP_SHORTS = 10_000_000
+# YouTube nâng ngưỡng cho kênh đăng ký mới từ 01/02/2027.
+YPP_RAISED = datetime.now(VN).date().isoformat() >= "2027-02-01"
+YPP_HOURS = 8000 if YPP_RAISED else 4000
+YPP_SHORTS = 20_000_000 if YPP_RAISED else 10_000_000
 
 
 def _get(url: str) -> str:
@@ -360,6 +362,7 @@ def render(report: dict, extra: str = "") -> str:
         f"- Giờ xem đủ điều kiện: {show(info.get('ypp_hours'))}/{YPP_HOURS}.",
         f"- View Shorts đủ điều kiện: {show(info.get('ypp_shorts'))}/{YPP_SHORTS:,}.",
         "- Kênh trẻ em chỉ chạy quảng cáo theo ngữ cảnh, không có bình luận, hội viên hay màn hình kết thúc.",
+        *([] if YPP_RAISED else ["- Từ 01/02/2027, kênh đăng ký mới cần 8.000 giờ xem hoặc 20 triệu view Shorts."]),
         "",
         "Top Short:",
     ]
