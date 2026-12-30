@@ -24,6 +24,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. Every beat names what is on screen. Picture, spoken line, and caption describe the same step.
 6. Vietnamese sentences use the Vietnamese voice. English words use an English voice. Letter codes such as ESP32, GPIO, and SSID are spelled in English. Captions keep the source spelling.
 7. Captions stay outside the simulation stage.
+8. Short hooks stay short, about 12 to 14 words. Each Short beat starts with `Trên hình` and names the on-screen label once, so the same term is not spoken twice.
 
 ## After a video
 
@@ -34,7 +35,29 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 5. After both videos are public, add the long video to playlist `ESP32 từ đầu` and the Short to playlist `Short ESP32`. A ThingSpeak lesson also goes into `ESP32 và ThingSpeak`.
 6. Put the sibling link in both descriptions: the Short points to the long video, and the long video points to the Short. Keep the source links already in the description.
 7. On each new long video, add an end screen with the next lesson and a subscribe button. If there is no next lesson yet, point the end screen at playlist `ESP32 từ đầu`.
-8. YouTube does not make URLs in a Short description clickable. The last spoken line of each Short must say the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
+8. YouTube does not make URLs in a Short description clickable. The last Short beat keeps the kicker `NGUỒN`, and `lam_video.py` turns it into a card that shows and speaks the long video title. After the channel finishes the one-time verification, set the Short related video to that long video.
+
+## Lịch giờ Việt Nam
+
+- 07:00 mỗi ngày: dựng video của ngày đó, chạy `python3 kenh-hieu/kiem_dinh.py`, và chỉ đăng ngay sau khi cổng in `ĐẠT`. Nếu chưa đạt thì dựng lại, không đăng.
+- 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
+- Không đăng bài trước ngày đã xếp. Không merge vào `main`.
+- Chỉ tự chạy theo hai lịch trên. Làm xong một lượt thì dừng và chờ lịch kế tiếp. Không tạo mục tiêu chạy liên tục.
+
+## Review Chủ nhật
+
+Review cuối tuần quyết định việc làm của tuần sau. Lượt review không đăng video.
+
+1. Đọc Studio trong 7 ngày và 28 ngày: người đăng ký, lượt xem, giờ xem, nguồn truy cập, và trang Kiếm tiền kèm ngày dữ liệu. Nếu hai thẻ Studio cho số khác nhau thì ghi cả hai.
+2. Với từng video đăng trong tuần, ghi lượt xem, tỷ lệ ở lại xem và bỏ qua của Short, tỷ lệ đã xem trung bình, lượt thích, người đăng ký và bình luận thật của người xem. Bình luận dẫn link của chính kênh không tính là câu hỏi của người xem.
+3. So với kế hoạch tuần trước trong `kenh-hieu/ke-hoach-tuan.md`: việc nào đã làm, số đo nào đổi, việc nào bỏ.
+4. So với đối thủ cùng ngách bằng số đo được.
+5. Chọn một hướng chính cho tuần sau để tiến tới doanh thu, kèm tối đa ba việc cụ thể. Mỗi việc có lý do bằng số đo, cách làm và số sẽ dùng để chấm vào Chủ nhật sau.
+6. Ghi kế hoạch mới vào `kenh-hieu/ke-hoach-tuan.md`, giữ lịch sử các tuần trước trong cùng file, rồi commit lên nhánh Hiếu IoT đang dùng.
+7. Chuẩn bị đủ bài cho tuần sau từ tài liệu gốc của Espressif hoặc MathWorks.
+8. Gửi chủ kênh số liệu thật, đánh giá tuần, hướng tuần sau và bước tiếp theo.
+
+Mỗi lượt dựng video trong tuần đọc `kenh-hieu/ke-hoach-tuan.md` trước và làm theo hướng đã chọn.
 
 ## Mỗi lần chạy
 

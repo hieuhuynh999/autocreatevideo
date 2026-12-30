@@ -17,6 +17,7 @@ from kenh import NAME, PUBLIC
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "kenh-hieu"
+PLAN = Path(__file__).resolve().parent / "ke-hoach-tuan.md"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 YPP_SUBS = 1000
 YPP_HOURS = 4000
@@ -31,14 +32,16 @@ def build() -> str:
     ours = report["ours"]
     videos = ours.get("videos") or []
     views = [row["views"] for row in videos if isinstance(row.get("views"), int)]
+    subs = ours.get("subs")
+    subs_text = str(subs) if subs is not None else "chưa đọc được"
     lines = [
-        f"Review kênh {NAME} — {datetime.now(VN).strftime('%Y-%m-%d')}",
+        f"Review tuần kênh {NAME} — {datetime.now(VN).strftime('%Y-%m-%d')}",
         f"Link: {PUBLIC}",
-        f"Subscriber: {ours.get('subs')}",
+        f"Subscriber: {subs_text}",
         f"Video đo được: {len(videos)}",
         f"Tổng view mẫu: {sum(views) if views else 0}",
-        f"YPP quảng cáo: {ours.get('subs') or 0}/{YPP_SUBS} subscriber. Cần thêm {YPP_HOURS} giờ xem đủ điều kiện hoặc {ADS_SHORTS} lượt xem Shorts đủ điều kiện.",
-        f"Tài trợ sớm: {ours.get('subs') or 0}/{FAN_SUBS} subscriber. Cần thêm {FAN_HOURS} giờ xem đủ điều kiện hoặc {FAN_SHORTS} lượt xem Shorts đủ điều kiện.",
+        f"YPP quảng cáo: {subs_text}/{YPP_SUBS} subscriber. Cần thêm {YPP_HOURS} giờ xem đủ điều kiện hoặc {ADS_SHORTS} lượt xem Shorts đủ điều kiện.",
+        f"Tài trợ sớm: {subs_text}/{FAN_SUBS} subscriber. Cần thêm {FAN_HOURS} giờ xem đủ điều kiện hoặc {FAN_SHORTS} lượt xem Shorts đủ điều kiện.",
         "Giờ xem đủ điều kiện và lượt xem Shorts đủ điều kiện chỉ lấy trên trang Kiếm tiền của YouTube Studio. Lượt xem công khai không thay cho hai số đó.",
         "",
         "Video trên kênh:",
@@ -51,9 +54,13 @@ def build() -> str:
         "",
         "Hướng đang chạy: video hướng dẫn ESP32, Arduino, IoT bằng tiếng Việt.",
         "Mỗi video có hình mô phỏng board và thao tác. Lời đọc mô tả đúng cảnh đang hiện. Chữ chạy nằm ngoài vùng hình.",
-        "Đối thủ cùng ngách đang có nhiều view hơn vì họ quay mạch thật, sơ đồ chân, code và thao tác trên LED hoặc nút.",
+        "Nhãn công thức chỉ nói về chữ trên tiêu đề, không nói vì sao video có lượt xem.",
         "Mỗi video mở bằng hook đã chấm, tiêu đề đi cùng chữ thumbnail, và video dài có chương khi đủ điều kiện.",
     ]
+    if PLAN.exists():
+        weeks = PLAN.read_text(encoding="utf-8").split("\n## ")
+        if len(weeks) > 1:
+            lines += ["", "Kế hoạch tuần:", weeks[1].strip()]
     return "\n".join(lines)
 
 
@@ -72,8 +79,10 @@ def main() -> int:
     path.write_text(text + "\n", encoding="utf-8")
     print(text)
     if "--mail" in sys.argv:
-        print(mail.send_mail(f"[REVIEW] Kênh {NAME}", text))
-        stamp.write_text(today + "\n", encoding="utf-8")
+        result = mail.send_mail(f"[REVIEW] Kênh {NAME}", text)
+        print(result)
+        if result.startswith("Đã gửi"):
+            stamp.write_text(today + "\n", encoding="utf-8")
     return 0
 
 

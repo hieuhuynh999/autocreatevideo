@@ -15,6 +15,7 @@ VI_ASCII = {
     "trung", "truy", "vi", "xem", "xong", "xung", "la", "va", "cua", "mot",
     "cac", "nay", "de", "tu", "voi", "khong", "duoc", "thi", "se", "da",
     "quanh", "tham", "thay", "an", "toan", "luong", "sang", "suy", "hao",
+    "chung", "gian", "giao", "khai",
 }
 ONES = (
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -144,6 +145,7 @@ NAMED = {
     "esp32-s3": "E S P thirty two S three",
     "esp32-s31": "E S P thirty two S three one",
     "0x55": "zero x five five",
+    "hz": "hertz",
 }
 
 

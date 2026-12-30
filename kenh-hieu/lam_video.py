@@ -531,7 +531,7 @@ def draw_thumb(dest: Path, words: str, size: tuple[int, int]) -> None:
     image.save(dest, quality=90)
 
 
-def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str, compact: bool = False) -> list[dict]:
+def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str, compact: bool = False, next_title: str = "") -> list[dict]:
     stamped = []
     for index, beat in enumerate(beats):
         row = dict(beat)
@@ -540,10 +540,19 @@ def _stamp(beats: list[dict], source: str, lesson_id: str, hook: str, compact: b
         row["scene"] = mo_phong.scene_for(lesson_id, row)
         lead = mo_phong.picture_lead(row["scene"], row, compact=compact)
         spoken = row["spoken"]
-        if not spoken.startswith("Trên hình"):
+        if next_title and index == len(beats) - 1 and row["kicker"] == "NGUỒN":
+            row["next_title"] = next_title
+            row["kicker"] = "XEM TIẾP"
+            row["title"] = "Bài dài trên kênh Hiếu IoT"
+            row["code"] = ""
+            row["spoken"] = f"Trên hình là bài dài: {next_title}."
+        elif index == 0 and not spoken:
+            # Nhịp đầu để trống lời thì chỉ đọc hook, để Short đổi cảnh sớm hơn.
+            pass
+        elif not spoken.startswith("Trên hình"):
             row["spoken"] = f"{lead} {spoken}"
         if index == 0:
-            row["spoken"] = f"{hook} {row['spoken']}"
+            row["spoken"] = f"{hook} {row['spoken']}".strip()
             row["hook"] = hook
         stamped.append(row)
     return stamped
@@ -563,7 +572,7 @@ def build(folder: Path, lesson_id: str = "") -> list[dict]:
         draw_long,
     )
     short_path, _short_beats, _short_spans = render(
-        _stamp(lesson["short_beats"], lesson["source_label"], lesson["id"], pack["short_hook"], compact=True),
+        _stamp(lesson["short_beats"], lesson["source_label"], lesson["id"], pack["short_hook"], compact=True, next_title=lesson["long_title"]),
         folder,
         "short-iot",
         (1080, 1920),
