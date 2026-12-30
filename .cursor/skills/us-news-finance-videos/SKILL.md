@@ -47,7 +47,7 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 
 1. Rank stories (two outlets, hot words, digits). Prefer power, war, China, chips, and Trump over generic labor or lifestyle. Make two separate Shorts from the top two different stories.
 2. Hook is the outlet headline, attributed: "According to {outlet}: {headline}." Big on-screen text for muted viewers.
-3. Re-hook is the first sentence of the outlet RSS summary, attributed. Speak the later summary sentences too, so the Short tells the day's story. Do not add a channel opinion such as "why it matters."
+3. Re-hook is the first sentence of the outlet RSS summary, attributed. Speak later summary sentences, cited-article sentences, and another allowed outlet's summary of the same story, so the Short tells the day's news. Attribute the other outlet. Do not add a channel opinion such as "why it matters."
 4. Credit the outlet and author. If a second allowed newsroom covered it, add that headline and link.
 5. Close with follow CTA and the not-advice line. No invented facts. Keep the outlet headline unchanged. Numbers may appear only if they are in that outlet's RSS title or summary. Do not use newsroom photos. Each spoken beat gets its own original scene: a map when that line names a country or place, the reported action when that line describes a strike or attack, otherwise an illustration of that sentence. Do not draw events the headline and summary did not say.
 6. Title is the outlet headline, max 100 characters. No date suffix, no `#Shorts` on the title.

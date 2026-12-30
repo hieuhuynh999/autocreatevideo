@@ -25,6 +25,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import wave
@@ -516,6 +518,10 @@ PLACES = (
     "new york", "singapore", "malaysia", "vietnam", "philippines", "australia",
     "united kingdom", "britain", "france", "germany", "poland", "nato",
 )
+PLACE_ALIAS = {
+    "cuban": "cuba", "chinese": "china", "iranian": "iran", "russian": "russia",
+    "ukrainian": "ukraine", "taiwanese": "taiwan", "venezuelan": "venezuela",
+}
 ACTION_WORDS = (
     "bomb", "bombs", "bombed", "bombing", "strike", "strikes", "struck", "airstrike",
     "attack", "attacks", "attacked", "missile", "missiles", "drone", "raid",
@@ -531,25 +537,64 @@ def _named_place(text: str) -> str:
         match = re.search(rf"\b{re.escape(place)}\b", lower)
         if match:
             found.append((match.start(), -len(place), place))
+    for alias, place in PLACE_ALIAS.items():
+        match = re.search(rf"\b{re.escape(alias)}\b", lower)
+        if match:
+            found.append((match.start(), -len(alias), place))
     if not found:
         return ""
     found.sort()
     return found[0][2]
 
 
+CITY_OF = {
+    "havana": "cuba", "beijing": "china", "tehran": "iran", "moscow": "russia",
+    "caracas": "venezuela", "pyongyang": "korea",
+}
+
+
+def _covers_place(text: str, place: str) -> bool:
+    if not place:
+        return False
+    lower = text.lower()
+    if re.search(rf"\b{re.escape(place)}\b", lower):
+        return True
+    if any(name == place and re.search(rf"\b{re.escape(alias)}\b", lower) for alias, name in PLACE_ALIAS.items()):
+        return True
+    return any(city_place == place and re.search(rf"\b{re.escape(city)}\b", lower) for city, city_place in CITY_OF.items())
+
+
+LOCATION_CUES = ("island", "country", "nation", "capital", "coast", "map")
+
+
 def _beat_kind(beat: str) -> str:
     """Cảnh phải đi với lời: nơi chốn thì bản đồ, hành động thì đúng hành động đó."""
-    if _mentions(beat, ACTION_WORDS):
-        return "action"
-    if _named_place(beat):
+    if beat.lower().startswith("map of ") or _mentions(beat, ACTION_WORDS):
+        return "map" if beat.lower().startswith("map of ") else "action"
+    place = _named_place(beat)
+    if place and (_mentions(beat, LOCATION_CUES) or len(beat.split()) <= 8):
         return "map"
     return "scene"
 
 
 def _beat_prompt(beat: str, story: dict) -> str:
-    clean = re.sub(r"[^A-Za-z0-9 ,.'-]+", " ", beat)
+    clause = beat
+    lead_place = _named_place(story.get("title") or "")
+    for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", beat):
+        if lead_place and _covers_place(part, lead_place) and (_mentions(part, ACTION_WORDS) or _named_place(part)):
+            clause = part
+            break
+        if _mentions(part, ACTION_WORDS) or _named_place(part):
+            clause = part
+    clean = re.sub(r"[^A-Za-z0-9 ,.'-]+", " ", clause)
     clean = " ".join(clean.split())[:220]
-    place = _named_place(beat) or _named_place(story.get("title") or "")
+    local = _named_place(clause)
+    if local and CITY_OF.get(local) == lead_place:
+        place = local
+    elif lead_place and _covers_place(beat, lead_place):
+        place = lead_place
+    else:
+        place = local or lead_place
     kind = _beat_kind(beat)
     if kind == "map" and place:
         scene = (
@@ -600,18 +645,42 @@ def _generate_scene(
             + f"?width=768&height=1344&nologo=true&model=flux&seed={seed}"
         )
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 us-daily/1.0"})
-        for _attempt in range(2):
+        for attempt in range(5):
+            _wait_image_slot()
             try:
-                with urllib.request.urlopen(req, timeout=50) as resp:
+                with urllib.request.urlopen(req, timeout=70) as resp:
                     data = resp.read()
                 if len(data) > 15_000:
                     img = Image.open(BytesIO(data)).convert("RGB")
                     if img.width >= 640 and img.height >= 900:
                         img.save(dest, "JPEG", quality=90)
+                        _mark_image_slot()
                         return dest
+            except urllib.error.HTTPError as exc:
+                print(f"Ảnh cảnh {stem} chưa tạo được: HTTP {exc.code}")
+                if exc.code == 402:
+                    time.sleep(46)
+                    continue
             except Exception as exc:
                 print(f"Ảnh cảnh {stem} chưa tạo được: {exc}")
+            time.sleep(2 + attempt)
     return _scene_path(story)
+
+
+_IMAGE_GAP = 46.0
+_last_image_at = 0.0
+
+
+def _wait_image_slot() -> None:
+    global _last_image_at
+    wait = _IMAGE_GAP - (time.time() - _last_image_at)
+    if _last_image_at and wait > 0:
+        time.sleep(wait)
+
+
+def _mark_image_slot() -> None:
+    global _last_image_at
+    _last_image_at = time.time()
 
 
 HOT_WORDS = (
@@ -624,7 +693,7 @@ HOT_WORDS = (
     "evacuate", "bomb", "threat", "spacex", "rocket", "nvidia", "g20", "hormuz",
     "immigrant", "immigration", "deport", "border", "refugee",
     "vote", "votes", "chip", "chips", "ai", "a.i.", "taiwan", "chinese",
-    "nvidia", "pentagon", "military",
+    "nvidia", "pentagon", "military", "cuba", "havana", "airstrike", "airstrikes",
 )
 WIN_WORDS = (
     "trump", "china", "chinese", "chip", "chips", "nvidia", "iran", "taiwan",
@@ -635,6 +704,7 @@ BEATS = (
     ("iran", "hormuz", "kuwait", "tehran"),
     ("ukraine", "crimea", "russia"),
     ("taiwan",),
+    ("cuba", "havana"),
 )
 COLD_STARTS = ("why is ", "what is ", "how is ")
 UNSAFE = (
@@ -667,19 +737,15 @@ def _split_summary(summary: str) -> list[str]:
     clean = " ".join((summary or "").split())
     if not clean:
         return []
-    protected = (
-        clean.replace("U.S.", "U_S_")
-        .replace("U.K.", "U_K_")
-        .replace("U.N.", "U_N_")
-    )
+    protected = clean
+    for abbr in ("U.S.", "U.K.", "U.N.", "A.I.", "D.C.", "N.Y."):
+        protected = protected.replace(abbr, abbr.replace(".", "_"))
     protected = re.sub(r"\b(Mr|Mrs|Ms|Dr|Sen|Rep|Gen|Jr|Sr|St)\.", r"\1_", protected)
     sentences = []
     for part in re.split(r"(?<=[.!?])\s+", protected):
-        sentence = (
-            part.replace("U_S_", "U.S.")
-            .replace("U_K_", "U.K.")
-            .replace("U_N_", "U.N.")
-        )
+        sentence = part
+        for abbr in ("U.S.", "U.K.", "U.N.", "A.I.", "D.C.", "N.Y."):
+            sentence = sentence.replace(abbr.replace(".", "_"), abbr)
         sentence = re.sub(r"\b(Mr|Mrs|Ms|Dr|Sen|Rep|Gen|Jr|Sr|St)_", r"\1.", sentence).strip()
         if len(sentence.split()) < 5:
             continue
@@ -700,6 +766,112 @@ def _fact_beats(item: dict) -> list[str]:
         if len(beats) == 5:
             break
     return beats
+
+
+def _article_sentences(url: str, limit: int = 3) -> list[str]:
+    """Lấy thêm câu từ đúng trang báo RSS đã chọn. Trang chặn thì bỏ qua."""
+    if not url:
+        return []
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 us-daily/1.0"})
+        page = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+    except Exception:
+        return []
+    page = re.sub(r"(?is)<script[^>]*>.*?</script>", " ", page)
+    page = re.sub(r"(?is)<style[^>]*>.*?</style>", " ", page)
+    skip = (
+        "subscribe", "newsletter", "cookie", "sign up", "all rights reserved", "read more",
+        "your gift", "transcripts are", "close menu",
+    )
+    sentences = []
+    for para in re.findall(r"(?is)<p[^>]*>(.*?)</p>", page):
+        line = html.unescape(re.sub(r"<[^>]+>", " ", para))
+        line = " ".join(line.split())
+        if len(line.split()) < 12 or "{" in line or any(word in line.lower() for word in skip):
+            continue
+        for sentence in _split_summary(line):
+            if sentence not in sentences:
+                sentences.append(sentence)
+            if len(sentences) == limit:
+                return sentences
+    return sentences
+
+
+def _clean_fact(sentence: str) -> str:
+    text = " ".join(sentence.split())
+    text = re.sub(r"^[A-Z][A-Za-z .'-]+,\s*[A-Z]{2}\.\s*\((?:AP|Reuters|AFP)\)\s*[—–-]\s*", "", text)
+    text = re.sub(r"^\((?:AP|Reuters|AFP)\)\s*[—–-]\s*", "", text)
+    return text.strip()
+
+
+def _same_story(left: dict, right: dict) -> bool:
+    left_blob = f"{left.get('title', '')} {left.get('summary', '')}".lower()
+    right_blob = f"{right.get('title', '')} {right.get('summary', '')}".lower()
+    place = _named_place(left.get("title") or "") or _named_place(left_blob)
+    if not place or place not in right_blob:
+        return False
+    if _mentions(left.get("title") or "", ACTION_WORDS):
+        return _mentions(right_blob, ACTION_WORDS) or _mentions(right.get("title") or "", ACTION_WORDS)
+    stop = {"that", "this", "with", "from", "after", "about", "their", "trump", "president", "could", "would"}
+    left_words = {word for word in re.findall(r"[a-z]{4,}", (left.get("title") or "").lower()) if word not in stop}
+    right_words = {word for word in re.findall(r"[a-z]{4,}", right_blob) if word not in stop}
+    return len(left_words & right_words) >= 2
+
+
+def _fact_rank(sentence: str, lead: dict) -> int:
+    score = 0
+    place = _named_place(lead.get("title") or "")
+    if _covers_place(sentence, place):
+        score += 3
+    if _mentions(lead.get("title") or "", ACTION_WORDS) and _mentions(sentence, ACTION_WORDS):
+        score += 4
+    if _mentions(sentence, ("shipyard", "warehouse", "harbor", "port", "base")):
+        score += 2
+    return score
+
+
+def _enrich_beats(item: dict, ready: list[dict]) -> list[str]:
+    """Thêm câu từ bài đã dẫn và từ báo được phép khác cùng một tin. Luôn ghi tên báo."""
+    beats = list(item.get("fact_beats") or _fact_beats(item))
+    seen = {beat.lower().rstrip(".") for beat in beats}
+    seen.add(item["title"].strip().lower().rstrip("."))
+
+    def _add(sentence: str, outlet: str, lead_outlet: str) -> None:
+        key = sentence.lower().rstrip(".")
+        if not sentence or key in seen or len(beats) >= 5:
+            return
+        words = set(re.findall(r"[a-z0-9]{3,}", key))
+        for old in seen:
+            old_words = set(re.findall(r"[a-z0-9]{3,}", old))
+            if words and old_words and len(words & old_words) / len(words | old_words) > 0.72:
+                return
+        seen.add(key)
+        if outlet and outlet != lead_outlet:
+            beats.append(f"{outlet} reported: {sentence}")
+        else:
+            beats.append(sentence)
+
+    lead_outlet = item.get("outlet") or ""
+    extras: list[tuple[int, str, str]] = []
+    for sentence in _article_sentences(item.get("link") or "", 4):
+        extras.append((_fact_rank(sentence, item), _clean_fact(sentence), lead_outlet))
+    for other in ready:
+        if other.get("link") == item.get("link") or not _same_story(item, other):
+            continue
+        other_outlet = other.get("outlet") or "Another newsroom"
+        for sentence in _split_summary(other.get("summary") or "")[:2]:
+            extras.append((_fact_rank(sentence, item), _clean_fact(sentence), other_outlet))
+        for sentence in _article_sentences(other.get("link") or "", 8):
+            extras.append((_fact_rank(sentence, item), _clean_fact(sentence), other_outlet))
+    extras.sort(key=lambda row: row[0], reverse=True)
+    for score, sentence, outlet in extras:
+        need = 6 if _mentions(item.get("title") or "", ACTION_WORDS) else 2
+        if score < need:
+            continue
+        _add(sentence, outlet, lead_outlet)
+        if len(beats) >= 5:
+            break
+    return beats[:5]
 
 
 def _story_words(item: dict) -> tuple[str, str]:
@@ -766,6 +938,8 @@ def _story_score(item: dict) -> float:
         score += 4
     if _mentions(blob, ("jobs", "job", "hiring", "unemployment")) and not _mentions(title, WIN_WORDS):
         score -= 2
+    if _mentions(blob, ("cuba", "havana")) and _mentions(blob, ("strike", "strikes", "airstrike", "airstrikes", "attack", "military")):
+        score += 6
     return score
 
 
@@ -807,8 +981,8 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
             continue
         if stories and _same_beat(stories[0], item):
             continue
-        fact_beats = _fact_beats(item)
-        packed = {**item, "fact_beats": fact_beats}
+        packed = {**item, "fact_beats": _fact_beats(item)}
+        packed["fact_beats"] = _enrich_beats(packed, ready)
         headline, brief = _story_words(packed)
         packed = {**packed, "headline": headline, "brief": brief, "score": score}
         stories.append(packed)
@@ -861,7 +1035,10 @@ def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
         story["fact_beats"] = beats
     if beats:
         first = beats[0]
-        texts.append(first if first.lower().startswith("according to ") else f"According to {outlet}: {first}")
+        if first.lower().startswith("according to "):
+            texts.append(first)
+        else:
+            texts.append(f"According to {outlet}: {first}")
         texts.extend(beats[1:])
     else:
         texts.append(_why_line(story))
@@ -881,7 +1058,10 @@ def _beat_board(text: str, story: dict, index: int, last: int) -> str:
         return _ahead_words(_display_title(story), 9).upper()
     if index == last:
         return ""
-    clean = re.sub(r"^According to [^:]+:\s*", "", text).strip()
+    if text.lower().startswith("that is "):
+        return (story.get("outlet") or "SOURCE").upper()
+    clean = re.sub(r"^According to [^:]+:\s*", "", text)
+    clean = re.sub(r"^[A-Za-z0-9 .'-]+ reported:\s*", "", clean).strip()
     return _ahead_words(clean or _display_title(story), 10).upper()
 
 
@@ -889,8 +1069,10 @@ def _scene_text_for(text: str, story: dict, index: int, last: int) -> str:
     if index == 0:
         return story.get("title") or text
     if index >= last - 1:
-        return story.get("brief") or story.get("title") or text
-    return re.sub(r"^According to [^:]+:\s*", "", text).strip() or text
+        return story.get("title") or text
+    clean = re.sub(r"^According to [^:]+:\s*", "", text)
+    clean = re.sub(r"^[A-Za-z0-9 .'-]+ reported:\s*", "", clean).strip()
+    return clean or text
 
 
 def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, stem: str = "short-tin", lead: bool = True) -> dict:

@@ -27,7 +27,7 @@ Adapted for this channel from public short-form craft:
 4. **One story only.** Headline + summary sentences + outlet. No second or third story in the same Short. Each spoken beat changes the picture: map when the line names the country or place, the reported action when the line describes it.
 5. **Cite.** Keep "That is {outlet}, {author}." Description lists the original link, and the second outlet if present. Do not use newsroom photos.
 6. **Close.** "That's today's top U.S. story. Follow for tomorrow." + not-advice line.
-7. **Source lock.** Spoken facts and the YouTube title stay on the outlet headline and RSS summary. Do not rewrite the headline.
+7. **Source lock.** Spoken facts and the YouTube title stay on the outlet headline, that outlet's RSS summary, sentences from the cited article, and another allowed outlet's RSS summary of the same story. Attribute the other outlet. Do not rewrite the headline. Do not invent targets, numbers, or places the sources did not name.
 
 Trim order when over 58s: drop the last summary sentence, then shorten the remaining brief → never drop hook/re-hook.
 
