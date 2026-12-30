@@ -6,7 +6,7 @@ import math
 import random
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import chu_de
 
@@ -105,7 +105,6 @@ def rays(radius: int) -> Image.Image:
     for i in range(12):
         d.pieslice((0, 0, size, size), i * 30, i * 30 + 14, fill=70)
     fade = glow(radius, strength=255).getchannel("A")
-    from PIL import ImageChops
     image = Image.new("RGBA", (size, size), (255, 255, 240, 0))
     image.putalpha(ImageChops.multiply(mask, fade))
     return image
@@ -205,12 +204,8 @@ def background(scene: str, w: int, h: int) -> Image.Image:
             if i >= 2 and not small:
                 break
             e = small[i % len(small)] if i >= 2 else decor[i % len(decor)]
-            if e in ("🪐", "🌙", "🌈", "🎈", "❤️", "🐠"):
-                put(img, e, w * fx, h * (0.2 + 0.12 * i) if h > w else h * (0.2 + 0.1 * i), 130 * k, mode="")
-            else:
-                big = e in ("🌴", "🌲", "🌳", "🏰")
-                size = (300 if big else 130) * k
-                put(img, e, w * fx, ground + dy * k - size * 0.35, size)
+            size = (300 if e in ("🌴", "🌲", "🌳") else 130) * k
+            put(img, e, w * fx, ground + dy * k - size * 0.35, size)
     return img
 
 
@@ -564,8 +559,8 @@ def frame(ep, scene, seg, t, clock, layout="tall", mouth=0):
         if kind == "quiz" and seg.get("wait") is not None and t >= seg["wait"]:
             left = max(1, 3 - int((t - seg["wait"]) / 0.6))
             frac = ((t - seg["wait"]) % 0.6)
-            pos = (900, 920) if layout == "tall" else (600, 600)
-            paste(img, scaled(pill(str(left), int(A * 0.2), (240, 80, 90)), 1.3 - frac), *pos)
+            pos = (880, 960) if layout == "tall" else (600, 620)
+            paste(img, scaled(pill(str(left), int(A * 0.17), (240, 80, 90)), 1.15 - 0.5 * frac), *pos)
         pose = "think" if kind == "quiz" else "cheer"
     else:
         paste(img, ray_frame(int(A * 0.8), int(clock * 8) % 15), cx, cy)

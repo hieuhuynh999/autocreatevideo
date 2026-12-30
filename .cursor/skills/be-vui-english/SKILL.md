@@ -1,15 +1,15 @@
 ---
 name: be-vui-english
 description: >-
-  Builds and reviews the Bé Vui English kids channel: two daily vocabulary
-  Shorts, a Sunday recap, local checks, and the weekly email review. Use when
+  Builds and reviews the Bé Vui English kids channel: two daily bilingual
+  topic Shorts, a Sunday recap, local checks, and the weekly email review. Use when
   the user asks about Bé Vui English, kids English videos, or this channel's
   schedule and review mail.
 ---
 
 # Bé Vui English
 
-Reply to the user in Vietnamese. Spoken words in the videos are English only. Vietnamese meaning stays on screen and is not spoken. Use `.cursor/skills/be-vui-youtube/SKILL.md` when packaging, reviewing retention, or deciding the next video.
+Reply to the user in Vietnamese. Videos are bilingual: every spoken English line is followed right away by its spoken Vietnamese translation ("Hello" then "Xin chào"). Use `.cursor/skills/be-vui-youtube/SKILL.md` when packaging, reviewing retention, or deciding the next video.
 
 The user assigned this agent as the main manager of Bé Vui English and wants results: views, subscribers, and revenue progress. Do not narrate topics or production steps unless asked. Report mail stays on the same address already used for channel reports.
 
@@ -21,12 +21,16 @@ Channel: https://www.youtube.com/@BeVuiEnglish — kids 1–6, Made for Kids. No
 
 ## Daily pack
 
+From 2026-12-31 the channel uses the bilingual topic format. The owner found the old 16-second one-word Shorts too short and dull.
+
 | Slot | File | Job |
 |---|---|---|
-| Daily | `short-1.mp4` + `short-2.mp4` | One English word each, rabbit teacher, repeat-after-me |
-| Sunday | `dai-tuan.mp4` | 1280×720 recap of the week's words, about 5 minutes, with time for the child to repeat |
+| Daily | `short-1.mp4` + `short-2.mp4` | One surprising topic each, about 50 seconds: hook, four words with a sentence each, a find-it quiz, and a cheer |
+| Sunday | `dai-tuan.mp4` | 1280×720 compilation of the week's topics, about 5–8 minutes |
 
-Built by `bevui/lam_short.py` and `bevui/lam_dai.py`. Verified by `bevui/kiem_dinh.py` and `bevui/so_sanh.py`. Both must pass before any Studio step. Shorts need large moving letters that jump, fly, or turn into a large moving picture. A one-letter word such as A, B, or C must be larger than the letters inside a longer word. A held picture must touch the teacher's hands, with a gap of at most 8 px. Before publish, watch same-niche rival Shorts and reject a pack whose letters or picture stay small or nearly still. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. Cloud publish runs after those checks pass.
+Topics live in `bevui/chu_de.py`. `bevui/canh.py` draws the scenes and `bevui/song_ngu.py` builds the videos. Art is Noto Emoji 3D (OFL) stored in `bevui/assets/hinh/<codepoint>.webp`; add the webp for any new emoji from `googlefonts/noto-emoji` `3D/png/512`. Append new topics to the end of `EPISODES` and map each to an existing playlist in `PLAYLISTS`. Keep at least two weeks of unused topics; the build stops when they run out.
+
+`bevui/kiem_dinh.py` and `bevui/so_sanh.py` must both pass before any Studio step. Default job does not open Studio. Publish with `bevui/dang.py` only after both checks pass. The home-PC 07:00 task only builds and checks. Cloud publish runs after those checks pass.
 
 Automation, Vietnam time:
 
@@ -42,12 +46,13 @@ Automation, Vietnam time:
 3. Watch the best and weakest public Shorts and the Sunday recap. Compare with same-niche rivals.
 4. Write `output/bevui/ke-hoach-tuan.txt`: one main direction for next week, the videos or lessons to change, what to stop, the view and subscriber targets, and how this moves the channel toward revenue.
 5. Run `python3 bevui/chay_tuan.py --huong output/bevui/ke-hoach-tuan.txt` to mail the review and save the plan.
-6. Apply the plan to the pipeline before Monday 07:00, and follow it on every daily run that week.
+6. Add enough new topics for the coming weeks, favoring the formats that performed best.
+7. Apply the plan to the pipeline before Monday 07:00, and follow it on every daily run that week.
 
 ## Write rules
 
-1. One word per Short. Big English word, Vietnamese meaning on screen, child repeats three times. Speak every line in English with `en-US-JennyNeural`. Do not speak the Vietnamese meaning. From the first second, Thỏ thầy acts the word: eat, hold, hop, point, wave, cheer. The picture stays on screen while the letters fly.
-2. Title is bilingual, max 100 characters, names the word.
+1. One surprising, kid-friendly topic per Short (adventures, guessing games, silly twists, counting games). Open with a curious hook. Every English line is followed by its Vietnamese translation, spoken and on screen.
+2. Title is bilingual, max 100 characters: English topic, curious Vietnamese name, then a search phrase.
 3. Description says the video is for children and tells parents to watch along.
 4. No Veo, Pippit, or Canva watermark. No copied rival characters.
 5. Hide the 9-second duplicate uploads and other videos that hurt the channel once Studio access exists.
