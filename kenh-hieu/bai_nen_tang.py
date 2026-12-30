@@ -220,7 +220,7 @@ void loop() {
         "#RaspberryPiPico #MicroPython #RP2040",
         {"long_hook": "Bạn có biết chỉ cần vài dòng Python là điều khiển được bo mạch Pico không?",
          "short_hook": "Làm sao bạn điều khiển bo mạch Pico chỉ với vài dòng Python?",
-         "long_thumb": "NHỎ GỌN RẺ", "short_thumb": "CODE CỰC NGẮN"},
+         "long_thumb": "GỌN VÀ RẺ", "short_thumb": "CODE CỰC NGẮN"},
         "code",
         [
             beat("mo-dau", "Vi điều khiển nói tiếng Python",
@@ -315,7 +315,7 @@ while True:
         "#RaspberryPi #RaspberryPi5 #Python",
         {"long_hook": "Chiếc máy tính Raspberry Pi 5 nhỏ xíu này giúp bạn làm được những gì?",
          "short_hook": "Bạn có biết chiếc máy tính Raspberry Pi này điều khiển được cả mạch điện?",
-         "long_thumb": "CẢ THẾ GIỚI", "short_thumb": "GỌN TRONG TAY"},
+         "long_thumb": "ĐA NĂNG", "short_thumb": "GỌN TRONG TAY"},
         "screen",
         [
             beat("mo-dau", "Máy tính thật trên một bo mạch",
