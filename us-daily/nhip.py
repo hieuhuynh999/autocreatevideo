@@ -25,6 +25,15 @@ FILE = "nhip-nha.json"
 CLAIM_FILE = "ca-lam.json"
 ONLINE_FOR = timedelta(minutes=12)
 SLOTS = {"dang", "kenh", "tuan"}
+# Tạm dừng lịch từ 31/12/2026 vì kênh bị YouTube gỡ. Đặt False để chạy lại.
+PAUSED = True
+
+
+def paused() -> bool:
+    if PAUSED:
+        print("Lịch kênh AMERICAN DATA DAILY đang tạm dừng. Bỏ qua ca này.")
+    return PAUSED
+
 VN = timezone(timedelta(hours=7))
 NY = timezone(timedelta(hours=-5))
 GH = Path(r"C:\Users\henry.hieu\AppData\Local\gh-cli\bin\gh.exe")
