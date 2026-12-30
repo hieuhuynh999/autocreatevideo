@@ -582,6 +582,8 @@ def _beat_kind(beat: str) -> str:
 
 
 def _beat_prompt(beat: str, story: dict) -> str:
+    beat = re.sub(r"\b(Mr|Mrs|Ms|Dr)\.\s+[A-Z][a-z]+", "an executive", beat)
+    beat = re.sub(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b", "the company", beat)
     clause = beat
     lead_place = _named_place(story.get("title") or "")
     for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", beat):
@@ -601,9 +603,9 @@ def _beat_prompt(beat: str, story: dict) -> str:
         place = local or lead_place
     kind = _beat_kind(beat)
     if kind == "map" and place:
-        scene = (
-            f"simple illustrated political map of {place}, recognizable outline, "
-            "surrounding sea or neighboring land, documentary atlas style, no labels"
+        return (
+            f"simple illustrated political map of {place}, recognizable country outline, "
+            "blue sea, atlas style, vertical 9:16, no labels, no text, no letters, no border"
         )
     elif kind == "action":
         where = f" in {place}" if place else ""
