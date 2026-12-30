@@ -230,6 +230,11 @@ def collect() -> dict:
             row["word"] = lesson["word"]
             row["topic"] = lesson["topic"]
             topics.setdefault(lesson["topic"], []).append(row["views"])
+    for row in longs:
+        key = row["title"].split("|", 1)[0].strip()
+        ep = next((e for e in chu_de.EPISODES if e["chapter_en"] == key), None)
+        if ep:
+            row["word"], row["topic"] = key, ep["topic"]
     ranked = sorted(shorts, key=lambda row: -row["views"])
     report = {
         "when": now.isoformat(),
@@ -274,16 +279,22 @@ def next_week_plan(report: dict, now: datetime) -> dict:
     upcoming = []
     for offset in range(7):
         day = monday + timedelta(days=offset)
-        upcoming.append({"day": day.isoformat(), "words": [lesson["word"] for lesson in giao_an.lessons_on(day)]})
+        upcoming.append({"day": day.isoformat(), "words": [f"Video dài {lesson['chapter_en']}, Short {lesson['word']}" if "chapter_en" in lesson else lesson["word"] for lesson in giao_an.lessons_on(day)]})
     actions = []
     fresh = [row["views"] for row in report["rows"] if row.get("topic") in chu_de.TOPIC_NAMES]
     older = [row["views"] for row in report["rows"] if row.get("topic") and row["topic"] not in chu_de.TOPIC_NAMES]
     if fresh and older:
         actions.append(f"So định dạng: Short song ngữ theo chủ đề trung bình {sum(fresh) / len(fresh):.1f} view ({len(fresh)} video), Short một từ kiểu cũ {sum(older) / len(older):.1f} view ({len(older)} video).")
-    left = giao_an.episodes_left(today + timedelta(days=1))
-    if left < 28:
-        actions.append(f"Viết thêm chặng mới trong bevui/ke_hoach.txt: chỉ còn {left} tập chưa dùng.")
-    topics = [item for item in report["topics"] if item["count"] >= 2] or report["topics"]
+    left = giao_an.chapters_left(today + timedelta(days=1))
+    if left < 14:
+        actions.append(f"Viết thêm chặng mới trong bevui/ke_hoach.txt: chỉ còn {left} ngày chưa dùng.")
+    daily = [row for row in report["rows"] if row["kind"] == "dai" and row.get("topic") in chu_de.TOPIC_NAMES]
+    if daily:
+        top = max(daily, key=lambda row: row["views"])
+        actions.append(f"Video dài hằng ngày: {len(daily)} video, tổng {sum(row['views'] for row in daily)} view, tốt nhất là {top['word']} ({top['views']} view).")
+    # Mỗi kiểu chơi thường chỉ có một Short, nên so trực tiếp giữa các kiểu mới.
+    topics = ([item for item in report["topics"] if item["topic"] in chu_de.TOPIC_NAMES]
+              or [item for item in report["topics"] if item["count"] >= 2] or report["topics"])
     if topics:
         best = topics[0]
         actions.append(f"Làm thêm video theo kiểu chủ đề {best['name']}: trung bình {best['avg']} view mỗi Short trên {best['count']} video, tốt nhất trong các chủ đề đã có đủ mẫu.")
@@ -303,9 +314,9 @@ def next_week_plan(report: dict, now: datetime) -> dict:
         actions.append(f"Xem lại các Short yếu nhất để sửa hoặc thay: {names}.")
     longs = [row for row in report["rows"] if row["kind"] == "dai"]
     if not longs:
-        actions.append("Đăng video dài Chủ nhật: kênh chưa có video dài công khai để tích giờ xem.")
+        actions.append("Đăng video dài mỗi ngày: kênh chưa có video dài công khai để tích giờ xem.")
     else:
-        actions.append(f"Tăng giờ xem bằng video dài: video dài hiện có {report['long_views']} view. Giữ video ôn tuần khoảng 5 phút và làm ảnh thu nhỏ rõ hơn.")
+        actions.append(f"Tăng giờ xem bằng video dài: video dài hiện có {report['long_views']} view. Giữ mỗi ngày một video dài khoảng 4 phút và làm ảnh thu nhỏ rõ hơn.")
     target_views = max(100, round(report["short_median"] * 14 * 1.3))
     target_subs = max(3, round(report.get("week", {}).get("subs", 0) * 1.5))
     return {
@@ -374,9 +385,8 @@ def render(report: dict, extra: str = "") -> str:
     lines += [
         "",
         "Lịch phát triển, giờ Việt Nam:",
-        "- Mỗi ngày 07:00: dựng 2 Short, mỗi Short một chủ đề song ngữ Anh - Việt khoảng 50 giây. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
+        "- Mỗi ngày 07:00: dựng một video dài song ngữ Anh - Việt khoảng 4 phút và cắt một Short khoảng 50 giây từ video đó. Kiểm định local, rồi đăng ngay nếu đạt. Gửi mail kết quả.",
         "- Mỗi ngày 08:00: trả lời bình luận mới trên từng video nếu có.",
-        "- Chủ nhật 07:00: thêm video dài ôn từ trong tuần, để lấy giờ xem. Đăng ngay nếu kiểm định đạt.",
         "- Chủ nhật 19:00: gửi mail đánh giá tuần và chốt hướng tuần mới để tiến tới doanh thu.",
     ]
     if not report.get("studio_ok"):

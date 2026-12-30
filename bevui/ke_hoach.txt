@@ -1,4 +1,4 @@
-# box | Thung lũng khủng long
+# box | Thung lũng khủng long | Dinosaur Valley | 2
 @ dino-egg | Dinosaur Egg | Trứng khủng long nở rồi | jungle | 🥚 | Con vật | khủng long tiếng Anh
 > Look! A giant egg is cracking! | Nhìn kìa! Quả trứng khổng lồ đang nứt!
 < Follow the dinosaur to the volcano! | Đi theo khủng long tới núi lửa nào!
@@ -8,13 +8,20 @@
 🦎 | Lizard | Thằn lằn | The lizard runs away fast. | Thằn lằn chạy vụt đi.
 @ dino-valley | Volcano Valley | Bí mật dưới chân núi lửa | jungle | 🪨 | Thiên nhiên | núi lửa tiếng Anh
 > We made it! What is under this rock? | Tới rồi! Dưới tảng đá này có gì?
-< Tomorrow we go into the deep jungle! | Ngày mai mình vào rừng sâu nhé!
+< This map points to a camp. Let's go! | Bản đồ chỉ tới một khu cắm trại. Đi thôi!
 🌋 | Volcano | Núi lửa | The volcano is so hot! | Núi lửa nóng quá!
 🦴 | Bone | Khúc xương | I found a big bone! | Mình tìm thấy một khúc xương to!
 💎 | Crystal | Pha lê | The crystal is sparkling. | Viên pha lê lấp lánh.
 🗺️ | Map | Bản đồ | This map shows the way! | Tấm bản đồ này chỉ đường cho mình!
+@ dino-camp | Explorer Camp | Lều thám hiểm khủng long | meadow | 🧳 | Đồ dùng | đồ dùng thám hiểm tiếng Anh
+> What is inside the explorer's tent? | Trong lều của nhà thám hiểm có gì nhỉ?
+< Tomorrow we go into the deep jungle! | Ngày mai mình vào rừng sâu nhé!
+⛺ | Tent | Cái lều | We sleep in the tent tonight. | Tối nay mình ngủ trong lều.
+🎒 | Backpack | Ba lô | My backpack is full of snacks. | Ba lô của mình đầy đồ ăn vặt.
+🔦 | Flashlight | Đèn pin | The flashlight helps me see. | Đèn pin giúp mình nhìn rõ.
+👣 | Footprints | Dấu chân | Look at these giant footprints! | Nhìn những dấu chân khổng lồ này xem!
 
-# shadow | Khu rừng sâu
+# shadow | Khu rừng sâu | Deep Jungle
 @ shadow-jungle | Jungle Shadows | Đoán bóng thú rừng sâu | jungle | ❓ | Con vật | đoán con vật tiếng Anh
 > The map led us here. Whose shadow is that? | Bản đồ dẫn mình tới đây. Bóng của ai thế nhỉ?
 < More shadows are waiting by the river! | Bên bờ sông còn nhiều cái bóng nữa!
@@ -24,13 +31,20 @@
 🦍 | Gorilla | Khỉ đột | The gorilla is strong. | Khỉ đột khỏe lắm.
 @ shadow-river | River Shadows | Đoán bóng bên bờ sông | meadow | 👀 | Con vật | con vật tiếng Anh
 > Here is the river. Can you guess again? | Bờ sông đây rồi. Bé đoán tiếp được không?
-< Tomorrow let's move like the animals! | Ngày mai mình vận động như muôn thú nhé!
+< It's getting dark. Stay close to me! | Trời tối dần rồi. Đi sát mình nhé!
 🦛 | Hippo | Hà mã | The hippo loves the water. | Hà mã thích ở dưới nước.
 🦩 | Flamingo | Hồng hạc | The flamingo stands on one leg. | Hồng hạc đứng bằng một chân.
 🐍 | Snake | Con rắn | The snake wiggles. | Con rắn trườn ngoằn ngoèo.
 🦚 | Peacock | Chim công | The peacock has a beautiful tail. | Chim công có cái đuôi tuyệt đẹp.
+@ shadow-night | Night Shadows | Đoán bóng trong đêm | night | 🌙 | Con vật | con vật ban đêm tiếng Anh
+> The sun is down. Who is awake? | Mặt trời lặn rồi. Ai còn thức nhỉ?
+< Tomorrow let's move like the animals! | Ngày mai mình vận động như muôn thú nhé!
+🦉 | Owl | Cú mèo | The owl hoots at night. | Cú mèo kêu cú cú vào ban đêm.
+🦇 | Bat | Con dơi | The bat sleeps upside down. | Con dơi ngủ treo ngược.
+🦝 | Raccoon | Gấu mèo | The raccoon wears a little mask. | Gấu mèo đeo chiếc mặt nạ nhỏ.
+🦔 | Hedgehog | Con nhím | The hedgehog curls into a ball. | Con nhím cuộn tròn như quả bóng.
 
-# move | Sân chơi muôn thú
+# move | Sân chơi muôn thú | Animal Playground
 @ move-like | Move Like Animals | Vận động như muôn thú | meadow | 🤸 | Hành động | vận động tiếng Anh cho bé
 > Stand up! The animals want to play! | Đứng dậy nào! Muôn thú muốn chơi cùng bé!
 < Now let's try some wilder moves! | Giờ thử mấy động tác sôi động hơn nhé!
@@ -40,13 +54,20 @@
 🦥 | Stretch | Vươn vai | Stretch like a sleepy sloth. | Vươn vai như chú lười. | stretch
 @ move-fast | Wild Moves | Thử thách vận động siêu tốc | meadow | ⚡ | Hành động | hành động tiếng Anh
 > Ready, set, go! | Chuẩn bị, sẵn sàng, bắt đầu!
-< Tomorrow we visit the bug garden! | Ngày mai mình ghé khu vườn côn trùng nhé!
+< Now let's wake up our whole body! | Giờ mình đánh thức cả cơ thể nào!
 🐆 | Run | Chạy | Run fast like a cheetah! | Chạy nhanh như báo! | fast
 🐿️ | Climb | Leo trèo | Climb like a squirrel! | Leo trèo như chú sóc! | climb
 🦭 | Clap | Vỗ tay | Clap like a seal! | Vỗ tay như hải cẩu! | shake
 🦦 | Roll | Lăn tròn | Roll over like an otter! | Lăn tròn như rái cá! | roll
+@ move-body | Body Moves | Khởi động cả cơ thể | sky | 🏅 | Hành động | khởi động tiếng Anh cho bé
+> One more round! Move your whole body! | Thêm một vòng nữa! Vận động cả người nào!
+< Tomorrow we visit the bug garden! | Ngày mai mình ghé khu vườn côn trùng nhé!
+👃 | Breathe | Hít thở | Breathe in slowly. | Hít vào thật chậm. | stretch
+🦵 | Kick | Đá chân | Kick your leg up! | Đá chân lên nào! | hop
+💪 | Flex | Gồng tay | Flex your strong arms! | Gồng đôi tay thật khỏe! | high
+👀 | Blink | Chớp mắt | Blink your eyes fast! | Chớp mắt thật nhanh! | shake
 
-# count | Khu vườn côn trùng
+# count | Khu vườn côn trùng | Bug Garden
 @ count-bugs | Count the Bugs | Đếm côn trùng trong vườn | meadow | 🔍 | Số đếm | đếm số tiếng Anh
 > Buzz buzz! How many bugs are in the garden? | Vo ve! Trong vườn có bao nhiêu bạn côn trùng?
 < Let's count even more by the flowers! | Mình đếm nhiều hơn nữa bên luống hoa nhé!
@@ -56,13 +77,20 @@
 🐜 | Four ants | Bốn con kiến | The ants work hard. | Những con kiến chăm chỉ. | 4
 @ count-flowers | Count the Garden | Đếm tiếp bên luống hoa | meadow | 🪴 | Số đếm | số đếm tiếng Anh
 > Here are the flowers. Keep counting! | Luống hoa đây rồi. Đếm tiếp nào!
-< Tomorrow the farmer has riddles for us! | Ngày mai bác nông dân có câu đố cho mình!
+< I hear water. The pond is this way! | Mình nghe tiếng nước. Bờ ao ở phía này!
 🌷 | Five tulips | Năm bông hoa tulip | The tulips are pink. | Những bông tulip màu hồng. | 5
 🍄 | Six mushrooms | Sáu cây nấm | They grow under the tree. | Nấm mọc dưới gốc cây. | 6
 🍂 | Seven leaves | Bảy chiếc lá | The leaves are falling down. | Những chiếc lá đang rơi xuống. | 7
 🌰 | Eight chestnuts | Tám hạt dẻ | The chestnuts are round and brown. | Hạt dẻ tròn và có màu nâu. | 8
+@ count-pond | Count by the Pond | Đếm bên bờ ao | meadow | 🧮 | Số đếm | đếm đến mười tiếng Anh
+> Splash! Let's count by the pond! | Tõm! Mình đếm bên bờ ao nào!
+< Tomorrow the farmer has riddles for us! | Ngày mai bác nông dân có câu đố cho mình!
+🪱 | Four worms | Bốn con giun | The worms wiggle in the mud. | Những con giun ngọ nguậy trong bùn. | 4
+🦗 | Six crickets | Sáu con dế | The crickets chirp all evening. | Những con dế kêu rả rích suốt buổi tối. | 6
+🪷 | Nine lotuses | Chín bông sen | The lotuses float on the pond. | Những bông sen nổi trên mặt ao. | 9
+🦐 | Ten shrimp | Mười con tôm | The shrimp swim backwards. | Những con tôm bơi giật lùi. | 10
 
-# riddle | Nông trại câu đố
+# riddle | Nông trại câu đố | Riddle Farm
 @ farm-riddle | Farm Riddles | Câu đố ở nông trại | farm | 🤔 | Con vật | câu đố tiếng Anh cho bé
 > Welcome to the farm! Guess who I am! | Chào mừng tới nông trại! Đoán xem mình là ai!
 < More riddles are hiding in the barn! | Trong kho thóc còn nhiều câu đố nữa!
@@ -72,13 +100,20 @@
 🦆 | Duck | Con vịt | I swim and say quack quack. | Mình biết bơi và kêu cạp cạp.
 @ barn-riddle | Barn Riddles | Câu đố trong kho thóc | farm | 💭 | Đồ ăn | đố vui tiếng Anh
 > Open the barn! Guess what I am! | Mở kho thóc nào! Đoán xem mình là gì!
-< Tomorrow we take a ride to the city! | Ngày mai mình lên xe ra thành phố nhé!
+< The vegetables have riddles too! | Các bạn rau củ cũng có câu đố đấy!
 🌽 | Corn | Bắp ngô | I am yellow with lots of little seeds. | Mình màu vàng và có nhiều hạt nhỏ.
 🥛 | Milk | Sữa | I am white and come from a cow. | Mình màu trắng và được vắt từ bò.
 🚜 | Tractor | Máy kéo | I have big wheels and work in the field. | Mình có bánh to và làm việc ngoài đồng.
 🧀 | Cheese | Phô mai | I have holes and mice love me. | Mình có nhiều lỗ và chuột rất mê mình.
+@ veggie-riddle | Veggie Riddles | Câu đố vườn rau | meadow | 🧐 | Đồ ăn | rau củ tiếng Anh
+> Into the veggie patch! What am I? | Vào vườn rau nào! Mình là gì đây?
+< Tomorrow we take a ride to the city! | Ngày mai mình lên xe ra thành phố nhé!
+🍅 | Tomato | Cà chua | I am round, red, and juicy. | Mình tròn, đỏ và mọng nước.
+🍆 | Eggplant | Cà tím | I am long and purple. | Mình dài và có màu tím.
+🥒 | Cucumber | Dưa chuột | I am green and crunchy. | Mình xanh và giòn rụm.
+🧅 | Onion | Củ hành | I make you cry when you cut me. | Mình làm bạn chảy nước mắt khi cắt mình.
 
-# ride | Đường ra thành phố
+# ride | Đường ra thành phố | Road to the City
 @ city-ride | Ride to the City | Lên xe ra thành phố | city | 🚦 | Xe cộ | phương tiện giao thông tiếng Anh
 > Beep beep! Let's ride to the city! | Bíp bíp! Lên xe ra thành phố nào!
 < Listen! The rescue team needs us! | Nghe kìa! Đội cứu hộ đang cần mình!
@@ -88,13 +123,20 @@
 🚲 | Bicycle | Xe đạp | Pedal, pedal on the bicycle. | Đạp, đạp xe đạp nào.
 @ rescue-team | Rescue Team | Đội xe cứu hộ xuất phát | city | 🚨 | Xe cộ | xe cứu hỏa tiếng Anh
 > Hurry! The rescue team is coming! | Nhanh lên! Đội cứu hộ đang tới!
-< Tomorrow we head to the beach! | Ngày mai mình đi biển nhé!
+< Everyone is safe. Time to explore! | Mọi người an toàn rồi. Đi khám phá thôi!
 🚒 | Fire truck | Xe cứu hỏa | The fire truck sprays water. | Xe cứu hỏa phun nước.
 🚑 | Ambulance | Xe cứu thương | The ambulance helps sick people. | Xe cứu thương giúp người bệnh.
 🚓 | Police car | Xe cảnh sát | The police car keeps us safe. | Xe cảnh sát giữ an toàn cho mình.
 🚁 | Helicopter | Trực thăng | The helicopter flies up high. | Trực thăng bay lên cao.
+@ city-sights | City Sights | Dạo quanh thành phố | city | 🏙️ | Xe cộ | thành phố tiếng Anh
+> Let's take a tour around the city! | Mình đi dạo một vòng thành phố nào!
+< Tomorrow we head to the beach! | Ngày mai mình đi biển nhé!
+🚕 | Taxi | Xe taxi | The yellow taxi stops for us. | Chiếc taxi vàng dừng lại đón mình.
+🏥 | Hospital | Bệnh viện | Doctors work at the hospital. | Bác sĩ làm việc ở bệnh viện.
+🏫 | School | Trường học | Children learn at school. | Các bạn nhỏ học ở trường.
+🎡 | Ferris wheel | Vòng đu quay | The Ferris wheel turns slowly. | Vòng đu quay quay chầm chậm.
 
-# match | Bãi biển nắng vàng
+# match | Bãi biển nắng vàng | Sunny Beach
 @ beach-match | Beach Pairs | Ghép đôi đi biển | beach | 🧩 | Đồ dùng | đi biển tiếng Anh
 > We reached the beach! What goes together? | Tới biển rồi! Cái gì đi với cái gì?
 < Now let's find pairs in the sea! | Giờ xuống biển ghép đôi tiếp nhé!
@@ -104,13 +146,20 @@
 ⛵ | Sailboat | Thuyền buồm | The sailboat rides the waves. | Thuyền buồm lướt trên sóng. | 🌊
 @ sea-match | Sea Pairs | Ghép đôi bạn dưới biển | ocean | 🤿 | Con vật | sinh vật biển tiếng Anh
 > Splash! Who belongs with whom? | Ùm! Bạn nào đi cùng bạn nào?
-< Tomorrow we look closer under the sea! | Ngày mai mình soi kỹ đáy biển nhé!
+< I'm hungry. Let's eat on the beach! | Mình đói rồi. Mình ăn trên bãi biển nhé!
 🐳 | Whale | Cá voi | The whale swims with a little fish. | Cá voi bơi cùng chú cá nhỏ. | 🐟
 🦀 | Crab | Con cua | The crab rests by the shell. | Con cua nghỉ bên vỏ sò. | 🐚
 🐬 | Dolphin | Cá heo | The dolphin plays with a ball. | Cá heo chơi với quả bóng. | ⚽
 🦈 | Shark | Cá mập | The shark has lots of teeth. | Cá mập có rất nhiều răng. | 🦷
+@ picnic-match | Picnic Pairs | Ghép đôi bữa dã ngoại | beach | 🍱 | Đồ ăn | dã ngoại tiếng Anh
+> Picnic time on the sand! Match them up! | Tới giờ dã ngoại trên cát! Ghép đôi nào!
+< Tomorrow we look closer under the sea! | Ngày mai mình soi kỹ đáy biển nhé!
+🥄 | Spoon | Cái thìa | A spoon goes with soup. | Cái thìa đi cùng món súp. | 🍲
+🥪 | Sandwich | Bánh mì kẹp | My sandwich goes with juice. | Bánh mì kẹp ăn cùng nước ép. | 🧃
+🍓 | Strawberry | Dâu tây | Strawberries go with a sundae. | Dâu tây đi cùng ly kem. | 🍨
+🥢 | Chopsticks | Đôi đũa | Chopsticks pick up noodles. | Đôi đũa dùng để gắp mì. | 🍜
 
-# zoom | Đáy đại dương
+# zoom | Đáy đại dương | Ocean Floor
 @ sea-zoom | Zoom Under the Sea | Soi kỹ đáy biển | ocean | 🔎 | Con vật | đại dương tiếng Anh
 > So close! What could this be? | Gần quá! Đây là con gì nhỉ?
 < Let's zoom in on the fruit back on shore! | Lên bờ soi trái cây tiếp nào!
@@ -120,13 +169,20 @@
 🦞 | Lobster | Tôm hùm | The lobster has big claws. | Tôm hùm có đôi càng to.
 @ shore-zoom | Zoom on Fruit | Soi kỹ trái cây ven biển | beach | 🧺 | Trái cây | trái cây tiếng Anh
 > Back on shore. Guess this close-up! | Lên bờ rồi. Đoán hình cận cảnh này nhé!
-< Tomorrow we play hide and seek on the island! | Ngày mai mình chơi trốn tìm trên đảo nhé!
+< Let's dive once more to the reef! | Mình lặn thêm lần nữa xuống rạn san hô nhé!
 🍍 | Pineapple | Quả dứa | The pineapple wears a crown. | Quả dứa đội vương miện.
 🍉 | Watermelon | Dưa hấu | Watermelon is juicy. | Dưa hấu nhiều nước.
 🥥 | Coconut | Quả dừa | I drink coconut water. | Mình uống nước dừa.
 🥝 | Kiwi | Quả kiwi | The kiwi is green inside. | Bên trong quả kiwi màu xanh.
+@ reef-zoom | Zoom on the Reef | Soi rạn san hô | ocean | 🔬 | Con vật | rạn san hô tiếng Anh
+> Dive to the reef. What is this pattern? | Lặn xuống rạn san hô. Hoa văn này là gì?
+< Tomorrow we play hide and seek on the island! | Ngày mai mình chơi trốn tìm trên đảo nhé!
+🐠 | Tropical fish | Cá nhiệt đới | The tropical fish is colorful. | Cá nhiệt đới có nhiều màu sắc.
+🦑 | Squid | Con mực | The squid squirts ink. | Con mực phun mực.
+🦪 | Oyster | Con hàu | The oyster hides a pearl. | Con hàu giấu một viên ngọc trai.
+🪸 | Coral | San hô | Coral is a home for fish. | San hô là nhà của các bạn cá.
 
-# hide | Hòn đảo trốn tìm
+# hide | Hòn đảo trốn tìm | Hide and Seek Island
 @ island-hide | Island Hide and Seek | Trốn tìm trên đảo | beach | 🏝️ | Con vật | trốn tìm tiếng Anh
 > Ready or not! Who is hiding on the island? | Trốn kỹ chưa? Ai đang trốn trên đảo?
 < The treasure is hiding too. Let's find it! | Kho báu cũng đang trốn. Đi tìm thôi!
@@ -136,13 +192,20 @@
 🦢 | Swan | Thiên nga | Peekaboo, pretty swan! | Ú òa, thiên nga xinh đẹp!
 @ treasure-hide | Treasure Hunt | Đi tìm kho báu | jungle | 🧭 | Đồ dùng | kho báu tiếng Anh
 > Follow the clues to the treasure! | Lần theo manh mối tới kho báu nào!
-< Tomorrow the treasure opens a silly world! | Ngày mai kho báu sẽ mở ra thế giới ngược đời!
+< Let's play one last round before we leave! | Chơi thêm vòng cuối trước khi rời đảo nhé!
 🗝️ | Key | Chìa khóa | This old key opens something. | Chiếc chìa khóa cũ này mở được thứ gì đó.
 🪙 | Coin | Đồng xu | A shiny gold coin! | Một đồng xu vàng sáng bóng!
 👑 | Crown | Vương miện | The crown is fit for a king. | Vương miện này xứng với nhà vua.
 🪄 | Magic wand | Đũa phép | The best treasure is a magic wand! | Kho báu quý nhất là cây đũa phép!
+@ jungle-hide | Jungle Hide and Seek | Trốn tìm trong rừng đảo | jungle | 🙈 | Con vật | chơi trốn tìm tiếng Anh
+> I hear rustling in the trees! | Mình nghe tiếng sột soạt trên cây!
+< Tomorrow the treasure opens a silly world! | Ngày mai kho báu sẽ mở ra thế giới ngược đời!
+🐅 | Tiger | Con hổ | The tiger can't hide its tail! | Chú hổ không giấu nổi cái đuôi!
+🐨 | Koala | Gấu túi | The koala fell asleep hiding. | Gấu koala ngủ quên lúc đang trốn.
+🦏 | Rhino | Tê giác | I see your horn, rhino! | Thấy cái sừng của bạn rồi, tê giác ơi!
+🦨 | Skunk | Chồn hôi | The skunk waves from the bush. | Chú chồn vẫy chào từ bụi cây.
 
-# silly | Thế giới ngược đời
+# silly | Thế giới ngược đời | Silly World
 @ silly-animals | Silly Animals | Con vật làm chuyện lạ | candy | 🤪 | Con vật | con vật vui nhộn tiếng Anh
 > Abracadabra! The wand made everything silly! | Úm ba la! Đũa phép làm mọi thứ ngược đời hết rồi!
 < Oh no, the food is acting silly too! | Ôi không, đồ ăn cũng làm chuyện lạ!
@@ -152,13 +215,20 @@
 🐼 | Panda | Gấu trúc | The panda rides a skateboard! | Gấu trúc trượt ván! | 🛹
 @ silly-food | Silly Food | Đồ ăn biết đi chơi | kitchen | 🙃 | Đồ ăn | đồ ăn tiếng Anh
 > Look! The food wants to play outside! | Nhìn kìa! Đồ ăn muốn ra ngoài chơi!
-< Tomorrow we see magic changes in fairyland! | Ngày mai mình xem phép biến hóa ở xứ cổ tích nhé!
+< Listen! Something is giggling inside! | Nghe kìa! Có gì đang cười khúc khích trong nhà!
 🥦 | Broccoli | Bông cải xanh | The broccoli wears a top hat! | Bông cải xanh đội mũ chóp cao! | 🎩
 🥕 | Carrot | Cà rốt | The carrot holds a balloon! | Củ cà rốt cầm bóng bay! | 🎈
 🍩 | Donut | Bánh vòng | The donut plays basketball! | Bánh vòng chơi bóng rổ! | 🏀
 🍦 | Ice cream | Kem | The ice cream takes a photo! | Cây kem chụp ảnh! | 📷
+@ silly-home | Silly Things | Đồ vật tinh nghịch | room | 😜 | Đồ dùng | đồ vật trong nhà tiếng Anh
+> Even the house is being silly! | Cả ngôi nhà cũng đang nghịch ngợm!
+< Tomorrow we see magic changes in fairyland! | Ngày mai mình xem phép biến hóa ở xứ cổ tích nhé!
+⏰ | Clock | Đồng hồ | The clock is riding a bike! | Cái đồng hồ đang đạp xe! | 🚴
+🧦 | Socks | Đôi tất | The socks are singing a song! | Đôi tất đang hát một bài! | 🎶
+🪑 | Chair | Cái ghế | The chair wants a cupcake! | Cái ghế muốn ăn bánh cupcake! | 🧁
+🪥 | Toothbrush | Bàn chải | The toothbrush plays tennis! | Bàn chải đánh răng chơi quần vợt! | 🎾
 
-# grow | Xứ cổ tích biến hóa
+# grow | Xứ cổ tích biến hóa | Fairyland
 @ grow-magic | Magic Changes | Phép biến hóa kỳ diệu | magic | 🔮 | Thiên nhiên | phép thuật tiếng Anh
 > Welcome to fairyland! Watch things change! | Chào mừng tới xứ cổ tích! Xem mọi thứ biến hóa nào!
 < The fairy kitchen has more magic! | Căn bếp cổ tích còn nhiều phép màu nữa!
@@ -168,13 +238,20 @@
 🌈 | Rainbow | Cầu vồng | After the rain comes a rainbow. | Sau cơn mưa là cầu vồng. | 🌧️
 @ grow-kitchen | Fairy Kitchen | Căn bếp cổ tích | kitchen | 🧚 | Đồ ăn | nấu ăn tiếng Anh
 > The fairy is cooking. What will it become? | Nàng tiên đang nấu ăn. Món gì sẽ ra đây?
-< Tomorrow we travel to the land of snow! | Ngày mai mình tới xứ tuyết nhé!
+< The queen invites us to the castle! | Nữ hoàng mời mình tới lâu đài!
 🍞 | Bread | Bánh mì | Wheat turns into bread. | Lúa mì làm thành bánh mì. | 🌾
 🍿 | Popcorn | Bỏng ngô | Pop! Corn turns into popcorn. | Bụp! Ngô nổ thành bỏng ngô. | 🌽
 🍟 | French fries | Khoai tây chiên | Potatoes turn into fries. | Khoai tây thành khoai chiên. | 🥔
 🥤 | Lemonade | Nước chanh | Lemons turn into lemonade. | Chanh vắt thành nước chanh. | 🍋
+@ grow-castle | Castle Magic | Phép màu trong lâu đài | magic | 🏰 | Đồ dùng | lâu đài tiếng Anh
+> The castle door opens. Watch closely! | Cửa lâu đài mở ra. Nhìn thật kỹ nhé!
+< Tomorrow we travel to the land of snow! | Ngày mai mình tới xứ tuyết nhé!
+🦄 | Unicorn | Kỳ lân | The pony turns into a unicorn. | Ngựa con biến thành kỳ lân. | 🐴
+👗 | Gown | Váy dạ hội | Magic thread becomes a gown. | Sợi chỉ phép thuật biến thành váy dạ hội. | 🧵
+🕯️ | Candle | Cây nến | The sparkler lights the candle. | Que pháo hoa thắp sáng cây nến. | 🎇
+🎁 | Present | Hộp quà | The old box becomes a present. | Chiếc hộp cũ biến thành hộp quà. | 📦
 
-# opposite | Xứ tuyết trái nghĩa
+# opposite | Xứ tuyết trái nghĩa | Snow Land
 @ snow-opposite | Hot or Cold | Nóng hay lạnh ở xứ tuyết | snow | ⛄ | Thiên nhiên | từ trái nghĩa tiếng Anh
 > Brrr! Snow land is full of opposites! | Lạnh quá! Xứ tuyết đầy những cặp trái nghĩa!
 < Let's find more opposites in the cabin! | Vào căn nhà gỗ tìm thêm nhé!
@@ -184,13 +261,20 @@
 ⚓ | Heavy | Nặng | The anchor is heavy. | Cái mỏ neo thì nặng. | high
 @ cabin-opposite | Cabin Opposites | Trái nghĩa trong nhà gỗ | room | 🛖 | Cảm xúc | tính từ trái nghĩa tiếng Anh
 > Come inside! Which one is the opposite? | Vào nhà nào! Cái nào trái ngược đây?
-< Tomorrow there is a big concert! | Ngày mai có buổi hòa nhạc lớn!
+< Put on your boots. Let's go outside! | Đi ủng vào. Mình ra ngoài nào!
 🦣 | Big | To | The mammoth is big. | Voi ma mút thì to. | high
 🐁 | Small | Nhỏ | The mouse is small. | Con chuột thì nhỏ. | low
 🔊 | Loud | Ồn | The speaker is loud. | Cái loa thì ồn. | high
 🤫 | Quiet | Yên lặng | Please be quiet. | Làm ơn giữ yên lặng nhé. | low
+@ play-opposite | Snowy Opposites | Trái nghĩa ngoài sân tuyết | snow | 🎿 | Cảm xúc | học từ trái nghĩa
+> Let's play outside with more opposites! | Ra ngoài chơi với thêm cặp trái nghĩa nhé!
+< Tomorrow there is a big concert! | Ngày mai có buổi hòa nhạc lớn!
+🏎️ | Fast | Nhanh | The race car is fast. | Xe đua chạy rất nhanh. | fast
+🛷 | Slow | Chậm | The sled moves slowly uphill. | Xe trượt tuyết đi chậm khi lên dốc. | slow
+😄 | Happy | Vui | I feel happy today. | Hôm nay mình thấy vui. | hop
+😢 | Sad | Buồn | The little face looks sad. | Gương mặt nhỏ trông buồn buồn. | low
 
-# music | Đêm hội âm nhạc
+# music | Lễ hội âm nhạc | Music Festival
 @ music-band | Concert Night | Đêm hội âm nhạc | stage | 🎼 | Đồ dùng | nhạc cụ tiếng Anh
 > The lights are on! The concert begins! | Đèn bật sáng rồi! Buổi hòa nhạc bắt đầu!
 < Now it's time for the dance party! | Giờ tới giờ nhảy múa rồi!
@@ -200,13 +284,20 @@
 🎺 | Trumpet | Kèn đồng | Toot toot goes the trumpet! | Kèn đồng kêu te te!
 @ dance-party | Dance Party | Bữa tiệc nhảy múa | stage | 🪩 | Hành động | nhảy múa tiếng Anh
 > Everybody dance with me! | Mọi người cùng nhảy với mình nào!
-< Tomorrow I'll tell you a space story! | Ngày mai mình kể chuyện vũ trụ cho bé nghe!
+< Wait, I hear new sounds on stage! | Khoan đã, mình nghe tiếng nhạc mới trên sân khấu!
 💃 | Dance | Nhảy múa | Dance to the music! | Nhảy múa theo điệu nhạc!
 🎤 | Sing | Hát | Sing a happy song! | Hát một bài thật vui!
 🙌 | Cheer | Reo hò | Put your hands up and cheer! | Giơ hai tay lên reo hò nào!
 🕺 | Spin | Xoay vòng | Spin around and around! | Xoay vòng vòng nào! | roll
+@ music-more | More Music | Thêm nhạc cụ vui | stage | 🎧 | Đồ dùng | âm thanh nhạc cụ tiếng Anh
+> The band has more instruments! | Ban nhạc còn nhiều nhạc cụ nữa!
+< Tomorrow I'll tell you a space story! | Ngày mai mình kể chuyện vũ trụ cho bé nghe!
+🎻 | Violin | Đàn vi ô lông | The violin sings softly. | Đàn vi ô lông ngân nga nhẹ nhàng.
+🎷 | Saxophone | Kèn saxophone | The saxophone goes wah wah. | Kèn saxophone kêu oa oa.
+🪗 | Accordion | Đàn phong cầm | Squeeze the accordion in and out. | Kéo ra kéo vào đàn phong cầm.
+🔔 | Bell | Cái chuông | Ding dong rings the bell! | Cái chuông kêu kính coong!
 
-# story | Chuyến bay vào vũ trụ
+# story | Chuyến bay vào vũ trụ | Space Trip
 @ space-story | Space Story | Chuyện Thỏ bay vào vũ trụ | space | 📚 | Thiên nhiên | truyện tiếng Anh cho bé
 > Story time! Bunny wants to visit space. | Giờ kể chuyện! Thỏ muốn bay vào vũ trụ.
 < What happens next? Let's find out! | Chuyện gì tiếp theo? Cùng xem nhé!
@@ -216,8 +307,15 @@
 👽 | Alien | Người ngoài hành tinh | A friendly alien waves hello. | Một bạn ngoài hành tinh vẫy chào.
 @ space-home | The Way Home | Chuyện Thỏ tìm đường về nhà | space | 📖 | Thiên nhiên | vũ trụ tiếng Anh
 > The alien helps Bunny find the way home. | Bạn ngoài hành tinh giúp Thỏ tìm đường về.
-< Great adventure! See you next time! | Chuyến phiêu lưu tuyệt quá! Hẹn gặp lại bé!
+< But wait, the lights are on inside! | Nhưng khoan, trong nhà đèn đang sáng!
 🛸 | Spaceship | Phi thuyền | They fly in a spaceship. | Hai bạn bay trên phi thuyền.
 🪐 | Planet | Hành tinh | They pass a planet with a ring. | Hai bạn bay qua hành tinh có vòng.
 ☄️ | Comet | Sao chổi | A comet lights up the way. | Một sao chổi soi sáng đường đi.
 🏠 | Home | Ngôi nhà | Bunny is home at last! | Cuối cùng Thỏ cũng về tới nhà!
+@ space-party | Welcome Home Party | Tiệc mừng Thỏ về nhà | night | 🎉 | Đồ ăn | truyện trước khi ngủ tiếng Anh
+> Bunny's friends are waiting at home! | Các bạn đang chờ Thỏ ở nhà!
+< Great adventure! See you next time! | Chuyến phiêu lưu tuyệt quá! Hẹn gặp lại bé!
+🚪 | Door | Cánh cửa | Bunny opens the front door. | Thỏ mở cánh cửa trước nhà.
+🎂 | Cake | Bánh kem | There is a big cake inside! | Bên trong có một chiếc bánh kem to!
+🥳 | Party | Bữa tiệc | Everyone cheers at the party. | Mọi người reo vui trong bữa tiệc.
+🛏️ | Bed | Cái giường | Then Bunny falls asleep in bed. | Rồi Thỏ ngủ ngon trên giường.

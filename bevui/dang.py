@@ -598,10 +598,16 @@ def _pack_key(day: str) -> str:
     for name in ("ve.py", "dung.py", "giao_an.py", "lam_short.py", "lam_dai.py", "chu_de.py", "ke_hoach.txt", "canh.py", "song_ngu.py"):
         digest.update((ROOT / "bevui" / name).read_bytes())
     lessons = giao_an.lessons_on(when)
-    if when.weekday() == 6:
+    if when.weekday() == 6 and not giao_an.is_new(when):
         lessons = lessons + giao_an.week_lessons(when)
     digest.update(json.dumps(lessons, ensure_ascii=False).encode("utf-8"))
     return digest.hexdigest()
+
+
+def _pack_names(when) -> list[str]:
+    if giao_an.is_new(when):
+        return ["short-1", "video-dai"]
+    return ["short-1", "short-2"] + (["dai-tuan"] if when.weekday() == 6 else [])
 
 
 def ensure_pack(day: str) -> Path:
@@ -612,14 +618,14 @@ def ensure_pack(day: str) -> Path:
     when = datetime.strptime(day, "%Y-%m-%d").date()
     stamp = folder / "ban-dung.txt"
     key = _pack_key(day)
-    needed = ["short-1", "short-2"] + (["dai-tuan"] if when.weekday() == 6 else [])
+    needed = _pack_names(when)
     ready = all((folder / f"{name}.mp4").exists() and (folder / f"{name}.json").exists() for name in needed)
     if ready and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == key:
         print(f"Dùng gói đã dựng bằng bản code hiện tại: {folder}")
         return folder
     stamp.unlink(missing_ok=True)
     subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_short.py"), "--day", day], cwd=ROOT, check=True)
-    if when.weekday() == 6:
+    if "dai-tuan" in needed:
         subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_dai.py"), "--day", day], cwd=ROOT, check=True)
     stamp.write_text(key + "\n", encoding="utf-8")
     return folder
@@ -722,12 +728,14 @@ def _finish_short(page, link: str, meta: dict, lines: list[str]) -> bool:
     return done
 
 
-def _finish_long(page, folder: Path, link: str, lines: list[str]) -> bool:
+def _finish_long(page, folder: Path, link: str, lines: list[str], meta: dict) -> bool:
     done = True
+    playlist = meta.get("playlist") or LONG_PLAYLIST
+    item = meta if meta.get("playlist") else {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English", "học tiếng Anh cho bé", "ôn tiếng Anh cho bé"]}
     steps = (
-        ("đã gắn thẻ, tiếng Anh và danh mục Giáo dục", lambda: package_video(page, link, {"word": "Bé Vui English", "tags": ["tiếng Anh cho bé", "Bé Vui English", "học tiếng Anh cho bé", "ôn tiếng Anh cho bé"]})),
+        ("đã gắn thẻ, tiếng Anh và danh mục Giáo dục", lambda: package_video(page, link, item)),
         ("đã gắn ảnh thu nhỏ", lambda: set_thumbnail(page, link, folder / "thumbnail-dai.png")),
-        ("đã vào playlist " + LONG_PLAYLIST, lambda: add_to_playlist(page, link, "dai-tuan", LONG_PLAYLIST)),
+        ("đã vào playlist " + playlist, lambda: add_to_playlist(page, link, "dai-tuan", playlist)),
     )
     for label, step in steps:
         try:
@@ -776,6 +784,8 @@ def carry_missed(when) -> list[str]:
     while cursor < when:
         if cursor not in giao_an.deferred_days():
             words = [lesson["word"] for lesson in giao_an.lessons_on(cursor)]
+            if giao_an.is_new(cursor):
+                words = [lesson["chapter_en"] for lesson in giao_an.lessons_on(cursor)]
             folder = OUT / cursor.isoformat()
             if not _posted_today(folder) and not any(word in posted for word in words):
                 giao_an.defer(cursor)
@@ -801,13 +811,17 @@ def publish(day: str, dry: bool = False) -> tuple[bool, str]:
             return False, f"Ngày Việt Nam: {day}\n{rival_report}\nChưa đăng YouTube."
     except Exception as exc:
         return False, f"Ngày Việt Nam: {day}\nDựng hoặc kiểm định bị lỗi ({exc.__class__.__name__}: {exc}). Chưa đăng YouTube."
-    shorts = [json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in ("short-1", "short-2")]
+    names = _pack_names(when)
+    shorts = [json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in names if name.startswith("short")]
     expected = [lesson["word"] for lesson in giao_an.lessons_on(when)]
     if [meta["word"] for meta in shorts] != expected:
         return False, f"Ngày Việt Nam: {day}\nGói không khớp bài của ngày ({', '.join(expected)}). Chưa đăng YouTube."
     lines = [f"Ngày Việt Nam: {day}", verdict, rival_report, ""]
-    long_meta = folder / "dai-tuan.json"
-    long_item = json.loads(long_meta.read_text(encoding="utf-8")) if when.weekday() == 6 and long_meta.exists() else None
+    long_key = names[-1] if not names[-1].startswith("short") else ""
+    long_meta = folder / f"{long_key}.json"
+    long_item = json.loads(long_meta.read_text(encoding="utf-8")) if long_key and long_meta.exists() else None
+    if giao_an.is_new(when) and (not long_item or long_item.get("chapter") != giao_an.chapter_on(when)):
+        return False, f"Ngày Việt Nam: {day}\nVideo dài không khớp chặng của ngày. Chưa đăng YouTube."
     from playwright.sync_api import sync_playwright
 
     playwright = None
@@ -822,7 +836,7 @@ def publish(day: str, dry: bool = False) -> tuple[bool, str]:
         live_long = studio_public(page, "upload") if long_item else {}
         if dry:
             lists = studio_playlists(page, next(iter(live.values())))
-            wanted = [PLAYLIST_FOR.get(meta["word"], "") for meta in shorts] + ([LONG_PLAYLIST] if long_item else [])
+            wanted = [PLAYLIST_FOR.get(meta["word"], "") for meta in shorts] + ([long_item.get("playlist") or LONG_PLAYLIST] if long_item else [])
             for title in dict.fromkeys(wanted):
                 if title in lists:
                     lines.append(f"Playlist có sẵn: {title}")
@@ -832,11 +846,38 @@ def publish(day: str, dry: bool = False) -> tuple[bool, str]:
             for meta in shorts:
                 state = "đã công khai" if meta["title"] in live else "chưa công khai"
                 lines.append(f"{meta['word']}: {state}")
+            if long_item:
+                state = "đã công khai" if long_item["title"] in live_long else "chưa công khai"
+                lines.append(f"Video dài {long_item['title']}: {state}")
             lines.append("Chạy thử: Studio đã đăng nhập. Không tải video lên.")
             return ok, "\n".join(lines)
         posted = already_posted(folder)
         today = _posted_today(folder)
         finished = _finished(folder)
+        posted_long = channel_posted()
+        # Đăng video dài trước để Short cắt từ đó dẫn về một video đã có.
+        if long_item:
+            ledger_key = long_item.get("word") if long_key == "video-dai" else ""
+            link = today.get(long_key) or live_long.get(long_item["title"], "") or posted_long.get(ledger_key, "")
+            if link:
+                if long_key not in today:
+                    _record(folder, long_key, link)
+                    if ledger_key:
+                        remember(ledger_key, link)
+                if ledger_key:
+                    remember(ledger_key, link)
+                lines.append(f"Video dài: đã công khai, không đăng lại. {link}")
+            else:
+                link = upload_one(page, folder, long_item)
+                _record(folder, long_key, link)
+                if ledger_key:
+                    remember(ledger_key, link)
+                lines.append(f"Video dài: {link}")
+            if long_key not in finished:
+                if _finish_long(page, folder, link, lines, long_item):
+                    _mark_finished(folder, long_key)
+                else:
+                    ok = False
         for meta in shorts:
             word = meta["word"]
             link = today.get(word) or live.get(meta["title"], "")
@@ -859,21 +900,6 @@ def publish(day: str, dry: bool = False) -> tuple[bool, str]:
                 _mark_finished(folder, word)
             else:
                 ok = False
-        if long_item:
-            link = today.get("dai-tuan") or live_long.get(long_item["title"], "")
-            if link:
-                if "dai-tuan" not in today:
-                    _record(folder, "dai-tuan", link)
-                lines.append(f"Video dài: đã công khai, không đăng lại. {link}")
-            else:
-                link = upload_one(page, folder, long_item)
-                _record(folder, "dai-tuan", link)
-                lines.append(f"Video dài: {link}")
-            if "dai-tuan" not in finished:
-                if _finish_long(page, folder, link, lines):
-                    _mark_finished(folder, "dai-tuan")
-                else:
-                    ok = False
     except Exception as exc:
         lines.append(f"Chưa đăng xong: {exc}")
         if not _posted_today(folder):

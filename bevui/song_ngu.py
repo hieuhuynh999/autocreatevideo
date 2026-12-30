@@ -1,4 +1,4 @@
-"""Dựng video song ngữ: một câu tiếng Anh, ngay sau là câu tiếng Việt."""
+"""Dựng video dài song ngữ mỗi ngày và cắt Short từ đó. Mỗi câu tiếng Anh có câu tiếng Việt ngay sau."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 import sys
 import wave
@@ -25,6 +26,7 @@ SR = 44100
 FPS = 30
 VOICE = {"en": ("en-US-AriaNeural", "-6%", "+12Hz"), "vi": ("vi-VN-HoaiMyNeural", "-12%", "+0Hz")}
 FORMAT = "song-ngu"
+LONG = "video-dai"
 
 
 def _voice_path(text, lang):
@@ -149,18 +151,21 @@ def music(sec, seed=0):
 REVEAL = {"shadow": 1.3, "box": 0.8, "zoom": 1.6, "hide": 1.3, "grow": 1.3}
 
 
-def timeline(ep, scenes, gap=0.55):
+def timeline(ep, scenes, gap=0.55, offset=0.0):
     """Trả về các cảnh có mốc thời gian và danh sách âm thanh."""
-    plan, sounds, clock = [], [], 0.0
+    plan, sounds, clock = [], [], offset
     for sc in scenes:
         kind = sc["kind"]
         style = ep["style"]
         reveal = REVEAL.get(style, 0.0) if kind == "item" else 0.0
-        if reveal:
+        if kind == "missing":
+            reveal = 2.2  # cho bé nhìn và nhớ bốn hình
+            sounds.append((clock + reveal, sfx("pop")))
+        elif reveal:
             sounds.append((clock, sfx("shake")))
         t = reveal + (0.05 if kind == "hook" else 0.2)
-        if kind in ("item", "answer", "outro"):
-            sounds.append((clock + reveal, sfx("chime" if kind != "item" or reveal else "pop")))
+        if kind in ("item", "answer", "outro", "echo", "found"):
+            sounds.append((clock + reveal, sfx("chime" if kind not in ("item", "echo") or reveal else "pop")))
         pairs = []
         for n, (en, vi) in enumerate(sc["pairs"]):
             if kind == "item" and style == "riddle" and n == 1:
@@ -177,10 +182,14 @@ def timeline(ep, scenes, gap=0.55):
             pairs.append({"en": en, "vi": vi, "e0": e0, "e1": e1, "v0": v0, "v1": v1})
             t = v1 + gap
         wait = None
-        if kind == "quiz":
+        if kind in ("quiz", "missing"):
+            step = 0.6 if kind == "quiz" else 0.8
             wait = t - gap + 0.2
-            sounds += [(clock + wait + i * 0.6, sfx("tick")) for i in range(3)]
-            t = wait + 1.8
+            sounds += [(clock + wait + i * step, sfx("tick")) for i in range(3)]
+            t = wait + 3 * step
+        if kind == "echo":
+            wait = t - gap + 0.2
+            t = wait + 1.6
         if kind == "outro":
             t += 0.6
         frames = math.ceil(t * FPS)
@@ -202,9 +211,8 @@ def _seg(p, t):
     return seg, mouth
 
 
-def render(ep, plan, sounds, total, dest, work, layout="tall"):
-    work.mkdir(parents=True, exist_ok=True)
-    audio = music(total, ep["chapter"]) * (1.6 if ep["style"] == "music" else 1.0)
+def mix(chapter, style, sounds, total, wav):
+    audio = music(total, chapter) * (1.6 if style == "music" else 1.0)
     for at, s in sounds:
         o = int(at * SR)
         n = min(len(s), len(audio) - o)
@@ -213,121 +221,127 @@ def render(ep, plan, sounds, total, dest, work, layout="tall"):
     peak = np.max(np.abs(audio))
     if peak > 0.95:
         audio *= 0.95 / peak
-    wav = work / "audio.wav"
     with wave.open(str(wav), "w") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(SR)
         f.writeframes((audio * 32767).astype(np.int16).tobytes())
+
+
+def draw(args):
+    """Vẽ phần hình của một nhóm cảnh. Âm thanh ghép sau."""
+    ep, plan, dest, layout, first = args
     w, h = canh.LAYOUTS[layout]["size"]
     proc = subprocess.Popen(
         [dung.ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
-         "-r", str(FPS), "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-         "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", str(SR), "-ac", "2",
-         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(dest)],
+         "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+         "-pix_fmt", "yuv420p", "-threads", "2", str(dest)],
         stdin=subprocess.PIPE)
     for p in plan:
         for i in range(p["frames"]):
             t = i / FPS
             seg, mouth = _seg(p, t)
             img = canh.frame(ep, p["scene"], seg, t, p["start"] + t, layout, mouth)
-            if i == 0 and p["start"] == 0:
-                img.save(work / "first.png")
+            if i == 0 and first:
+                img.save(first)
+                first = None
             proc.stdin.write(img.tobytes())
     proc.stdin.close()
     if proc.wait():
-        raise RuntimeError(f"Không ghép được {dest}")
-    wav.unlink()
+        raise RuntimeError(f"Không dựng được {dest}")
+    return dest
 
 
-def beats_of(plan):
+def _ff(*args):
+    subprocess.run([dung.ffmpeg(), "-y", "-loglevel", "error", *map(str, args)], check=True)
+
+
+def beats_of(plan, offset=0.0):
     out = []
     for p in plan:
         for q in p["pairs"]:
-            out.append({"speech": q["en"], "lang": "en", "at": round(p["start"] + q["e0"], 2)})
-            out.append({"speech": q["vi"], "lang": "vi", "at": round(p["start"] + q["v0"], 2)})
+            out.append({"speech": q["en"], "lang": "en", "at": round(p["start"] - offset + q["e0"], 2)})
+            out.append({"speech": q["vi"], "lang": "vi", "at": round(p["start"] - offset + q["v0"], 2)})
     return out
 
 
-def build_short(args):
-    folder, key, name = args
-    ep = chu_de.by_key(key)
-    for old in (folder / name).glob("*"):
-        if old.is_file():
-            old.unlink()
-    scenes = chu_de.script(ep)
-    prepare(scenes)
-    plan, sounds, total = timeline(ep, scenes)
-    if total < 42:  # giãn nhịp nghỉ để bé kịp nhắc lại
-        n = sum(len(p["pairs"]) for p in plan)
-        plan, sounds, total = timeline(ep, scenes, 0.55 + min(0.8, (43 - total) / n))
-    render(ep, plan, sounds, total, folder / f"{name}.mp4", folder / name)
-    meta = {
-        "file": f"{name}.mp4", "title": chu_de.title_for(ep), "description": chu_de.description_for(ep),
-        "word": ep["word"], "tags": chu_de.tags_for(ep), "playlist": chu_de.playlist_for(ep),
-        "category": "Giáo dục", "video_language": "Tiếng Anh", "title_language": "Tiếng Việt",
-        "made_for_kids": True, "format": FORMAT, "motion": "canh-chuyen-dong", "voice": "en-vi",
-        "action": "nhan-vat", "scenes": len(plan), "beats": beats_of(plan),
-    }
+def day_plan(chapter):
+    """Dòng thời gian chung của video dài. Short dùng lại đúng một đoạn trong đó."""
+    cut = chu_de.cut_part(chapter)
+    scenes = chu_de.script(cut)
+    gap, sec = 0.55, timeline(cut, scenes)[2]
+    if sec < 42:  # giãn nhịp nghỉ để bé kịp nhắc lại
+        n = sum(len(s["pairs"]) for s in scenes)
+        gap += min(0.8, (43 - sec) / n)
+    sections, sounds, clock = [], [], 0.0
+    for s in chu_de.long_script(chapter):
+        is_cut = s["ep"]["part"] == cut["part"]
+        plan, snd, end = timeline(s["ep"], s["scenes"], gap if is_cut else 0.7, clock)
+        sections.append(dict(s, plan=plan, start=clock, end=end, cut=is_cut))
+        sounds += snd
+        clock = end
+    return sections, sounds, clock
+
+
+def _save(folder, name, meta):
+    meta = {"file": f"{name}.mp4", **meta, "category": "Giáo dục", "video_language": "Tiếng Anh",
+            "title_language": "Tiếng Việt", "made_for_kids": True, "format": FORMAT,
+            "motion": "canh-chuyen-dong", "voice": "en-vi", "action": "nhan-vat"}
     (folder / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return meta
 
 
-def build_shorts(folder, eps):
-    prepare([sc for ep in eps for sc in chu_de.script(ep)])
-    with Pool(2) as pool:
-        return pool.map(build_short, [(folder, ep["word"], f"short-{i}") for i, ep in enumerate(eps, 1)])
+def build_day(folder, chapter):
+    """Dựng video dài của ngày, rồi cắt một đoạn của nó thành Short."""
+    work, short_work = folder / "dai", folder / "short-1"
+    for d in (work, short_work):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+    for old in ("short-2.mp4", "short-2.json", "dai-tuan.mp4", "dai-tuan.json"):
+        (folder / old).unlink(missing_ok=True)
+    prepare([sc for s in chu_de.long_script(chapter) for sc in s["scenes"]])
+    sections, sounds, total = day_plan(chapter)
+    cut = next(s for s in sections if s["cut"])
+    ep, parts = cut["ep"], chu_de.chapter_parts(chapter)
 
-
-def _long_part(args):
-    work, i, key, quiz = args
-    ep = chu_de.by_key(key)
-    plan, sounds, total = timeline(ep, chu_de.script(ep, quiz), 0.8)
-    dest = work / f"part-{i:02d}.mp4"
-    render(ep, plan, sounds, total, dest, work / f"p{i:02d}", "wide")
-    return dest, total, beats_of(plan)
-
-
-def build_long(folder, eps):
-    work = folder / "dai"
-    work.mkdir(parents=True, exist_ok=True)
-    for old in work.glob("*"):
-        if old.is_file():
-            old.unlink()
-    prepare([sc for ep in eps for sc in chu_de.script(ep)])
-    # Ước lượng để chọn số tập: khoảng 6–9 phút.
-    est = [timeline(ep, chu_de.script(ep, False), 0.8)[2] for ep in eps]
-    chosen, acc = [], 0.0
-    for ep, sec in zip(eps, est):
-        if acc > 480 and len(chosen) % 2 == 0:
-            break
-        chosen.append(ep)
-        acc += sec
-    quiz = acc < 300
+    # Chia nhỏ để dựng song song.
+    tall = [(ep, cut["plan"][i:i + 2], short_work / f"c{i:02d}.mp4", "tall", short_work / "first.png" if i == 0 else None)
+            for i in range(0, len(cut["plan"]), 2)]
+    wide = [(s["ep"], s["plan"][i:i + 3], work / f"c{n}-{i:02d}.mp4", "wide", None)
+            for n, s in enumerate(sections) for i in range(0, len(s["plan"]), 3)]
     with Pool(4) as pool:
-        parts = pool.map(_long_part, [(work, i, ep["word"], quiz) for i, ep in enumerate(chosen)])
-    clips = [p[0] for p in parts]
-    total = sum(p[1] for p in parts)
-    final = folder / "dai-tuan.mp4"
-    dung.concat(clips, final)
-    canh.thumbnail(chosen).save(folder / "thumbnail-dai.png")
-    chapters, at, beats = [], 0.0, []
-    for ep, (_, sec, b) in zip(chosen, parts):
-        chapters.append(f"{int(at // 60)}:{int(at % 60):02d} {ep['word']} - {ep['meaning']}")
-        beats += [dict(x, at=round(x["at"] + at, 2)) for x in b]
-        at += sec
-    names = ", ".join(ep["word"] for ep in chosen)
-    title = f"Học tiếng Anh cho bé song ngữ: {chosen[0]['chapter_name']} đến {chosen[-1]['chapter_name']}"
-    if len(title) > 100:
-        title = f"Học tiếng Anh cho bé song ngữ: {len(chosen)} chủ đề vui | Bé Vui English"
-    meta = {
-        "file": final.name, "title": title,
-        "description": (f"Học tiếng Anh cho bé song ngữ Anh - Việt. {len(chosen)} chủ đề: {names}.\n"
-                        "Mỗi câu tiếng Anh có câu tiếng Việt ngay sau.\n\n" + "\n".join(chapters) +
-                        "\n\nBé Vui English — video dài Chủ nhật cùng Thỏ thầy.\n"
-                        "Ba mẹ xem cùng bé. Video dành cho trẻ em.\n\n#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhSongNgu"),
-        "words": [ep["word"] for ep in chosen], "made_for_kids": True, "format": FORMAT,
-        "motion": "canh-chuyen-dong", "voice": "en-vi", "beats": beats,
-    }
-    (folder / "dai-tuan.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    return meta
+        clips = pool.map(draw, tall + wide, chunksize=1)
+    dung.concat(clips[len(tall):], work / "hinh.mp4")
+    dung.concat(clips[:len(tall)], short_work / "hinh.mp4")
+
+    wav = work / "audio.wav"
+    mix(chapter, ep["style"], sounds, total, wav)
+    final = folder / f"{LONG}.mp4"
+    _ff("-i", work / "hinh.mp4", "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", SR, "-ac", 2, "-c:a", "aac", "-b:a", "160k",
+        "-t", f"{total:.3f}", "-movflags", "+faststart", final)
+
+    # Cắt tiếng trực tiếp từ video dài; hình là cùng đoạn đó xếp lại theo khung dọc.
+    length = cut["end"] - cut["start"]
+    _ff("-i", short_work / "hinh.mp4", "-ss", f"{cut['start']:.3f}", "-t", f"{length:.3f}", "-i", final,
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+        "-af", f"afade=t=in:d=0.05,afade=t=out:st={length - 0.4:.3f}:d=0.4", "-c:a", "aac", "-b:a", "160k",
+        "-movflags", "+faststart", folder / "short-1.mp4")
+    for f in [*clips, wav, work / "hinh.mp4", short_work / "hinh.mp4"]:
+        f.unlink()
+
+    canh.thumbnail(parts).save(folder / "thumbnail-dai.png")
+    marks = [f"{int(s['start'] // 60)}:{int(s['start'] % 60):02d} {s['name']}" for s in sections]
+    long_meta = _save(folder, LONG, {
+        "title": chu_de.long_title(chapter), "description": chu_de.long_description(chapter, marks),
+        "word": ep["chapter_en"], "chapter": chapter, "tags": chu_de.long_tags(chapter),
+        "playlist": chu_de.playlist_for(parts[0]), "scenes": sum(len(s["plan"]) for s in sections),
+        "beats": [b for s in sections for b in beats_of(s["plan"])],
+    })
+    short_meta = _save(folder, "short-1", {
+        "title": chu_de.title_for(ep), "description": chu_de.description_for(ep),
+        "word": ep["word"], "chapter": chapter, "tags": chu_de.tags_for(ep), "playlist": chu_de.playlist_for(ep),
+        "cut_from": {"file": final.name, "start": round(cut["start"], 3), "end": round(cut["end"], 3)},
+        "scenes": len(cut["plan"]), "beats": beats_of(cut["plan"], cut["start"]),
+    })
+    return [long_meta, short_meta]

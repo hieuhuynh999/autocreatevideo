@@ -85,6 +85,7 @@ def _frame_gap(video: Path, source: Path) -> float | None:
 
 
 NEW_SHORT = (40.0, 75.0)
+NEW_LONG = (180.0, 600.0)
 
 
 def _new_day(folder: Path) -> bool:
@@ -158,15 +159,34 @@ def _new_short_errors(folder: Path, name: str) -> list[str]:
 
 
 def _new_long_errors(folder: Path) -> list[str]:
-    video, meta_path = folder / "dai-tuan.mp4", folder / "dai-tuan.json"
-    if not video.exists():
-        return []
-    if not meta_path.exists():
-        return ["Thiếu dai-tuan.json"]
+    name = "video-dai"
+    video, meta_path = folder / f"{name}.mp4", folder / f"{name}.json"
+    if not video.exists() or not meta_path.exists():
+        return [f"Thiếu {name}.mp4 hoặc {name}.json"]
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    errors = _common_errors("dai-tuan", video, meta, (1280, 720), (180.0, 900.0))
+    errors = _common_errors(name, video, meta, (1280, 720), NEW_LONG)
     if not (folder / "thumbnail-dai.png").exists():
-        errors.append("dai-tuan: thiếu ảnh thu nhỏ")
+        errors.append(f"{name}: thiếu ảnh thu nhỏ")
+    chapter = meta.get("chapter")
+    if not chu_de.chapter_parts(chapter):
+        return errors + [f"{name}: chặng không có trong bevui/ke_hoach.txt"]
+    beats = meta.get("beats") or []
+    expected = [line for sec in chu_de.long_script(chapter) for sc in sec["scenes"] for pair in sc["pairs"] for line in pair]
+    if [beat.get("speech") for beat in beats] != expected:
+        errors.append(f"{name}: lời đọc không khớp kịch bản hiện tại")
+    short_path = folder / "short-1.json"
+    if short_path.exists():
+        short = json.loads(short_path.read_text(encoding="utf-8"))
+        cut = short.get("cut_from") or {}
+        start, end = cut.get("start", 0), cut.get("end", 0)
+        inside = [beat for beat in beats if start <= beat["at"] < end]
+        mine = short.get("beats") or []
+        same = len(inside) == len(mine) and all(
+            x["speech"] == y["speech"] and abs(x["at"] - start - y["at"]) < 0.05 for x, y in zip(inside, mine))
+        length = probe(folder / "short-1.mp4")["duration"] if (folder / "short-1.mp4").exists() else 0
+        if (cut.get("file") != video.name or short.get("word") != chu_de.cut_part(chapter)["word"]
+                or not inside or not same or abs((length or 0) - (end - start)) > 0.5):
+            errors.append("short-1: không phải đoạn cắt từ video dài trong ngày")
     return errors
 
 
@@ -577,6 +597,10 @@ def check(folder: Path) -> tuple[bool, str]:
     errors = []
     if _new_day(folder):
         errors += [f"Kế hoạch: {item}" for item in chu_de.problems()]
+        errors += _new_long_errors(folder) + _new_short_errors(folder, "short-1")
+        if errors:
+            return False, "CHƯA ĐẠT\n" + "\n".join(f"- {item}" for item in errors)
+        return True, "ĐẠT. Video dài và Short cắt từ video dài đủ điều kiện local."
     errors += _short_errors(folder, "short-1")
     errors += _short_errors(folder, "short-2")
     errors += _long_errors(folder)

@@ -97,18 +97,9 @@ def build(day: str) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     lessons = giao_an.week_lessons(when)
     if giao_an.is_new(when):
-        import song_ngu
+        import lam_short
 
-        meta = song_ngu.build_long(folder, lessons)
-        lines = []
-        for name in ("short-1", "short-2"):
-            if (folder / f"{name}.json").exists():
-                short = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
-                lines += [short["file"], short["title"], short["description"], ""]
-        lines += [meta["file"], meta["title"], meta["description"], ""]
-        (folder / "youtube.txt").write_text("\n".join(lines), encoding="utf-8")
-        print(f"Đã dựng video dài {folder / meta['file']}")
-        return folder
+        return lam_short.build(day)  # video dài và Short hằng ngày dựng cùng nhau
     stamp = work / "pace.txt"
     pace_key = PACE + "\n" + "\n".join(f"{lesson['word']}|{lesson['sentence']}" for lesson in lessons)
     if not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != pace_key:
@@ -188,7 +179,7 @@ def main() -> int:
     args = parser.parse_args()
     day = args.day or giao_an.today().isoformat()
     when = datetime.strptime(day, "%Y-%m-%d").date()
-    if when.weekday() != 6 and not args.force:
+    if when.weekday() != 6 and not args.force and not giao_an.is_new(when):
         print("Video dài chỉ dựng vào Chủ nhật. Thêm --force nếu cần dựng thử.")
         return 0
     build(day)
