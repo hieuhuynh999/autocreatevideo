@@ -47,9 +47,9 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 
 1. Rank stories (two outlets, hot words, digits). Prefer power, war, China, chips, and Trump over generic labor or lifestyle. Make two separate Shorts from the top two different stories.
 2. Hook is the outlet headline, attributed: "According to {outlet}: {headline}." Big on-screen text for muted viewers.
-3. Re-hook is the outlet RSS summary, attributed. Do not add a channel opinion such as "why it matters."
+3. Re-hook is the first sentence of the outlet RSS summary, attributed. Speak later summary sentences, cited-article sentences, and another allowed outlet's summary of the same story, so the Short tells the day's news. Attribute the other outlet. Do not add a channel opinion such as "why it matters."
 4. Credit the outlet and author. If a second allowed newsroom covered it, add that headline and link.
-5. Close with follow CTA and the not-advice line. No invented facts. Keep the outlet headline unchanged. Numbers may appear only if they are in that outlet's RSS title or summary. Do not use newsroom photos. Use original channel scene art with motion, matched to the story.
+5. Close with follow CTA and the not-advice line. No invented facts. Keep the outlet headline unchanged. Numbers may appear only if they are in that outlet's RSS title or summary. Do not use newsroom photos. Each spoken beat gets its own original scene: a pen sketch of that place on paper when the line names a country or place, a running chip factory when the line is about chips, the reported action when that line describes a strike or attack, otherwise an illustration of that sentence. Do not draw events the headline and summary did not say.
 6. Title is the outlet headline, max 100 characters. No date suffix, no `#Shorts` on the title.
 
 ## Pipeline
@@ -57,7 +57,7 @@ Retention, hooks, and rival-beat rules live in [retention.md](retention.md). The
 1. **Collect.** RSS in `us-daily/run.py` (PBS NewsHour, New York Times, NPR, including politics/world/U.S. desks). Pick the hottest pictured stories first, not the first RSS items. Optional `newspaper3k` only for an article the RSS already named.
 2. **Write.** Follow [retention.md](retention.md). Do not invent seat counts, poll numbers, or prices.
 3. **Speak.** `edge-tts`, `en-US-AndrewNeural`, rate `-4%`. First word ASAP; no greeting.
-4. **Picture.** News: original channel scene art with Ken Burns motion, no newsroom photo. Money: new icon each beat. Captions word-highlight inside the phone safe zone.
+4. **Picture.** News: one original scene per spoken beat, Ken Burns motion, no newsroom photo. Map for a place line, action art for an action line. Money: new icon each beat. Captions word-highlight inside the phone safe zone.
 5. **Check local first.** `python us-daily/kiem_dinh.py output/us-daily/YYYY-MM-DD` must print `ĐẠT` before any Studio open. `job.py` and `dang_studio.py` both refuse upload until local check passes. Also compare duration/loudness to `us-daily/doi_thu_short.json`.
 6. **Rival deep dive (when asked).** `python us-daily/phan_tich_doi_thu.py` → `doi_thu_phan_tich.json`. Beat rivals on at least two retention axes before claiming an upgrade.
 

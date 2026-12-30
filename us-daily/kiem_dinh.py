@@ -102,9 +102,16 @@ def _layout_problems(path: Path) -> tuple[list[str], list[str]]:
     captions = [item for item in layout["elements"] if item["kind"] == "caption"]
     if not captions:
         bad.append("không có chữ chạy")
-    for scene in layout.get("scenes", []):
+    scenes = layout.get("scenes", [])
+    for scene in scenes:
         if scene.get("low_res"):
             warn.append(f"ảnh {scene.get('outlet')} độ phân giải thấp")
+    if path.name.startswith("short-tin"):
+        if len(scenes) < 3:
+            bad.append(f"Short tin chỉ có {len(scenes)} cảnh, cần ít nhất 3 cảnh đổi theo lời")
+        digests = [scene.get("digest") or scene.get("file") for scene in scenes if scene.get("digest") or scene.get("file")]
+        if digests and len(set(digests)) < 3:
+            bad.append(f"Short tin chỉ có {len(set(digests))} ảnh khác nhau, lời nói phải đi với cảnh mới")
     return bad, warn
 
 

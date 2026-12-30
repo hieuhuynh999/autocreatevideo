@@ -149,7 +149,7 @@ def _parse_feed(outlet: str, url: str, feed: int) -> list[Story]:
         author = _text(item.find("{http://purl.org/dc/elements/1.1/}creator")) or _text(item.find("author"))
         image = _image_url(item)
         if title and link and image:
-            stories.append(Story(outlet, title, link, summary[:520], author, image, index, feed))
+            stories.append(Story(outlet, title, link, summary[:900], author, image, index, feed))
     return stories
 
 

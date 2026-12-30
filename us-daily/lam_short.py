@@ -16,17 +16,23 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import html
 import importlib.util
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import wave
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -504,39 +510,339 @@ def _scene_path(story: dict) -> Path:
     return SCENE_DIR / "capitol.jpg"
 
 
-def _generate_scene(story: dict, work: Path, stem: str, angle: str = "wide cinematic establishing shot") -> Path:
-    """Tạo ảnh minh họa 9:16 riêng theo từng tin. Lỗi mạng thì dùng ảnh cảnh cục bộ."""
+PLACES = (
+    "cuba", "havana", "venezuela", "caracas", "mexico", "canada", "china", "beijing",
+    "taiwan", "iran", "tehran", "israel", "gaza", "ukraine", "russia", "moscow",
+    "korea", "pyongyang", "japan", "india", "pakistan", "afghanistan", "iraq",
+    "syria", "lebanon", "yemen", "saudi", "turkey", "egypt", "sudan", "haiti",
+    "panama", "greenland", "europe", "washington", "california", "texas", "florida",
+    "new york", "singapore", "malaysia", "vietnam", "philippines", "australia",
+    "united kingdom", "britain", "france", "germany", "poland", "nato",
+)
+PLACE_ALIAS = {
+    "cuban": "cuba", "chinese": "china", "iranian": "iran", "russian": "russia",
+    "ukrainian": "ukraine", "taiwanese": "taiwan", "venezuelan": "venezuela",
+    "singaporean": "singapore",
+}
+ACTION_WORDS = (
+    "bomb", "bombs", "bombed", "bombing", "strike", "strikes", "struck", "airstrike",
+    "attack", "attacks", "attacked", "missile", "missiles", "drone", "raid",
+    "explosion", "explode", "exploded", "fire", "fired", "shoot", "shot", "invade",
+    "invasion", "troops", "military", "war", "destroy", "destroyed", "hit",
+)
+
+
+def _named_place(text: str) -> str:
+    lower = text.lower()
+    found = []
+    for place in PLACES:
+        match = re.search(rf"\b{re.escape(place)}\b", lower)
+        if match:
+            found.append((match.start(), -len(place), place))
+    for alias, place in PLACE_ALIAS.items():
+        match = re.search(rf"\b{re.escape(alias)}\b", lower)
+        if match:
+            found.append((match.start(), -len(alias), place))
+    if not found:
+        return ""
+    found.sort()
+    return found[0][2]
+
+
+CITY_OF = {
+    "havana": "cuba", "beijing": "china", "tehran": "iran", "moscow": "russia",
+    "caracas": "venezuela", "pyongyang": "korea",
+}
+
+
+def _covers_place(text: str, place: str) -> bool:
+    if not place:
+        return False
+    lower = text.lower()
+    if re.search(rf"\b{re.escape(place)}\b", lower):
+        return True
+    if any(name == place and re.search(rf"\b{re.escape(alias)}\b", lower) for alias, name in PLACE_ALIAS.items()):
+        return True
+    return any(city_place == place and re.search(rf"\b{re.escape(city)}\b", lower) for city, city_place in CITY_OF.items())
+
+
+LOCATION_CUES = ("island", "country", "nation", "capital", "coast", "map")
+
+
+def _beat_kind(beat: str) -> str:
+    """Cảnh phải đi với lời: nơi chốn thì bản đồ, hành động thì đúng hành động đó."""
+    if beat.lower().startswith("map of ") or _mentions(beat, ACTION_WORDS):
+        return "map" if beat.lower().startswith("map of ") else "action"
+    place = _named_place(beat)
+    if place and (
+        _mentions(beat, LOCATION_CUES)
+        or _mentions(beat, ("power", "government", "island", "country", "city-state", "charges", "charged"))
+        or len(beat.split()) <= 8
+    ):
+        return "map"
+    return "scene"
+
+
+def _beat_prompt(beat: str, story: dict) -> str:
+    topic = beat
+    beat = re.sub(r"\b(Mr|Mrs|Ms|Dr)\.\s+[A-Z][a-z]+", "an executive", beat)
+    beat = re.sub(r"\bexecutive\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?", "executive", beat)
+    clause = beat
+    lead_place = _named_place(story.get("title") or "")
+    for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", beat):
+        if lead_place and _covers_place(part, lead_place) and (_mentions(part, ACTION_WORDS) or _named_place(part)):
+            clause = part
+            break
+        if _mentions(part, ACTION_WORDS) or _named_place(part):
+            clause = part
+    clean = re.sub(r"[^A-Za-z0-9 ,.'-]+", " ", clause)
+    clean = " ".join(clean.split())[:220]
+    local = _named_place(clause)
+    if local:
+        place = local
+    elif lead_place and _covers_place(beat, lead_place):
+        place = lead_place
+    else:
+        place = lead_place
+    kind = _beat_kind(topic)
+    if _mentions(topic, ("chip", "chips", "nvidia", "semiconductor", "gpu")) and kind != "map":
+        shots = (
+            "close-up of a factory robot arm working on a blank unmarked processor chip, assembly line running, chip and machine fill the frame, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
+            "close-up tray of blank unmarked processor chips coming off a running assembly line, factory machines and robotic arms behind the chips, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
+            "close-up of a robotic gripper placing a blank unmarked computer chip on a moving factory tray, inspection light, vertical 9:16, empty of people, no faces, no text, no letters, no logo, no border, no watermark",
+        )
+        pick = int(hashlib.sha1(topic.encode()).hexdigest()[:8], 16) % len(shots)
+        return shots[pick]
+    if kind == "map" and place:
+        return ""
+    elif kind == "action":
+        where = f" in {place}" if place else ""
+        target = ""
+        if _mentions(beat, ("shipyard",)):
+            target = " Show the naval shipyard under the reported strike, smoke over the docks."
+        elif _mentions(beat, ("airstrike", "airstrikes", "strike", "strikes")):
+            target = " Show the reported strike and smoke over the named place."
+        scene = (
+            f"news illustration of exactly this reported event{where}: {clean}.{target} "
+            "Show only what this sentence says, no extra targets, no gore, no blood"
+        )
+    else:
+        where = f" Setting: {place}." if place else ""
+        scene = f"news illustration of exactly this reported fact: {clean}.{where}"
+        if _mentions(beat, ("chip", "chips", "nvidia", "semiconductor")):
+            scene += " Close-up of computer chips, circuit boards, and cargo containers. Empty scene."
+    return (
+        "vertical cinematic editorial illustration filling the frame, documentary lighting, rich depth, "
+        f"9:16 composition, {scene}, no people, no faces, no portraits, no text, no words, no letters, "
+        "no watermark, no logo, no white border"
+    )
+
+
+def _generate_scene(
+    story: dict,
+    work: Path,
+    stem: str,
+    angle: str = "wide cinematic establishing shot",
+    scene_text: str | None = None,
+) -> Path:
+    """Tạo ảnh minh họa 9:16 khớp đúng câu đang nói. Lỗi mạng thì dùng ảnh cảnh cục bộ."""
     dest = work / f"{stem}-scene.jpg"
     if dest.exists() and dest.stat().st_size > 15_000:
         return dest
-    raw_text = (story.get("title") or "") if "wide" in angle else (story.get("brief") or story.get("title") or "")
-    headline = re.sub(r"[^A-Za-z0-9 ,'-]+", " ", raw_text).strip()[:140]
-    if headline:
-        import urllib.parse
-        import urllib.request
-
-        prompt = (
-            f"editorial cinematic illustration, {angle}, representing: {headline}, "
-            "news documentary style, dramatic lighting, rich depth, vertical 9:16 composition, "
-            "no text, no words, no letters, no watermark, no newsroom logo"
-        )
+    if scene_text and _beat_kind(scene_text) == "map":
+        place = _named_place(scene_text) or _named_place(story.get("title") or "")
+        if place:
+            _draw_map(place, dest)
+            return dest
+    prompt = _beat_prompt(scene_text, story) if scene_text else ""
+    if not prompt:
+        raw_text = (story.get("title") or "") if "wide" in angle else (story.get("brief") or story.get("title") or "")
+        headline = re.sub(r"[^A-Za-z0-9 ,'-]+", " ", raw_text).strip()[:140]
+        if headline:
+            prompt = (
+                f"editorial cinematic illustration, {angle}, representing: {headline}, "
+                "news documentary style, dramatic lighting, rich depth, vertical 9:16 composition, "
+                "no text, no words, no letters, no watermark, no newsroom logo"
+            )
+    if prompt:
+        seed = int(hashlib.sha1(stem.encode()).hexdigest()[:8], 16) % 1_000_000
         url = (
             "https://image.pollinations.ai/prompt/"
             + urllib.parse.quote(prompt)
-            + "?width=768&height=1344&nologo=true&model=flux"
+            + f"?width=768&height=1344&nologo=true&model=flux&seed={seed}"
         )
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 us-daily/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                data = resp.read()
-            if len(data) > 15_000:
-                img = Image.open(BytesIO(data)).convert("RGB")
-                if img.width >= 640 and img.height >= 900:
-                    img.save(dest, "JPEG", quality=90)
-                    return dest
-        except Exception:
-            pass
+        for attempt in range(5):
+            _wait_image_slot()
+            try:
+                with urllib.request.urlopen(req, timeout=70) as resp:
+                    data = resp.read()
+                if len(data) > 15_000:
+                    img = Image.open(BytesIO(data)).convert("RGB")
+                    _mark_image_slot()
+                    # Gói miễn phí trả khoảng 580x1015 dù đã xin 768x1344.
+                    if img.width >= 512 and img.height >= 900:
+                        img = _hide_mark(img)
+                        if img.width < 768:
+                            img = img.resize((768, int(img.height * 768 / img.width)), Image.Resampling.LANCZOS)
+                        img.save(dest, "JPEG", quality=90)
+                        return dest
+                    print(f"Ảnh cảnh {stem} quá nhỏ: {img.width}x{img.height}")
+            except urllib.error.HTTPError as exc:
+                print(f"Ảnh cảnh {stem} chưa tạo được: HTTP {exc.code}")
+                if exc.code == 402:
+                    time.sleep(_retry_after(exc))
+                    continue
+            except Exception as exc:
+                print(f"Ảnh cảnh {stem} chưa tạo được: {exc}")
+            time.sleep(2 + attempt)
+    if scene_text and _beat_kind(scene_text) == "map":
+        place = _named_place(scene_text) or _named_place(story.get("title") or "")
+        if place:
+            _draw_map(place, dest)
+            return dest
     return _scene_path(story)
+
+
+_IMAGE_GAP = 46.0
+_last_image_at = 0.0
+
+
+def _wait_image_slot() -> None:
+    global _last_image_at
+    wait = _IMAGE_GAP - (time.time() - _last_image_at)
+    if _last_image_at and wait > 0:
+        time.sleep(wait)
+
+
+def _mark_image_slot() -> None:
+    global _last_image_at
+    _last_image_at = time.time()
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> float:
+    try:
+        body = exc.read().decode("utf-8", "replace")
+        match = re.search(r"Retry after (\d+)s", body)
+        if match:
+            return max(4.0, float(match.group(1)) + 2.0)
+    except Exception:
+        pass
+    return 46.0
+
+
+MAP_SHAPES = {
+    "cuba": [(0.06, 0.46), (0.18, 0.36), (0.34, 0.34), (0.50, 0.40), (0.66, 0.46), (0.82, 0.50), (0.94, 0.46), (0.90, 0.56), (0.74, 0.60), (0.56, 0.54), (0.38, 0.50), (0.22, 0.52), (0.10, 0.54)],
+    "china": [(0.22, 0.20), (0.40, 0.10), (0.62, 0.14), (0.78, 0.22), (0.86, 0.36), (0.80, 0.48), (0.70, 0.46), (0.74, 0.58), (0.62, 0.72), (0.48, 0.78), (0.36, 0.68), (0.28, 0.52), (0.18, 0.40), (0.16, 0.28)],
+    "taiwan": [(0.46, 0.18), (0.58, 0.26), (0.60, 0.48), (0.54, 0.70), (0.44, 0.80), (0.36, 0.62), (0.38, 0.36)],
+    "singapore": [
+        (0.02, 0.50), (0.08, 0.36), (0.20, 0.26), (0.36, 0.20), (0.52, 0.18),
+        (0.68, 0.22), (0.82, 0.30), (0.94, 0.40), (0.99, 0.50), (0.90, 0.56),
+        (0.76, 0.60), (0.64, 0.68), (0.50, 0.74), (0.36, 0.68), (0.22, 0.60),
+        (0.10, 0.54),
+    ],
+}
+
+PENINSULA = [(0.28, 0.02), (0.62, 0.00), (0.70, 0.12), (0.58, 0.20), (0.42, 0.18), (0.30, 0.10)]
+
+
+def _draw_pen(draw: ImageDraw.ImageDraw, tip: tuple[int, int]) -> None:
+    x, y = tip
+    draw.polygon([(x, y), (x + 10, y + 6), (x + 36, y + 48), (x + 26, y + 56)], fill=(32, 28, 26))
+    draw.polygon([(x + 2, y + 1), (x + 9, y + 5), (x + 16, y + 16), (x + 10, y + 20)], fill=(196, 168, 92))
+    draw.polygon([(x + 26, y + 56), (x + 36, y + 48), (x + 46, y + 64), (x + 36, y + 72)], fill=(168, 36, 42))
+
+
+def _draw_map(place: str, dest: Path) -> None:
+    """Vẽ bản đồ bằng bút trên giấy, để hình đất nước đúng và không có chữ giả."""
+    canvas = Image.new("RGB", (768, 1344), (238, 228, 206))
+    draw = ImageDraw.Draw(canvas)
+    grain = random.Random(place)
+    for _ in range(2200):
+        x, y = grain.randrange(768), grain.randrange(1344)
+        shade = grain.randrange(214, 246)
+        draw.point((x, y), fill=(shade, shade - 6, shade - 16))
+    for y in range(160, 1240, 48):
+        draw.line((64, y, 710, y), fill=(216, 198, 168), width=1)
+    draw.line((112, 70, 112, 1280), fill=(188, 78, 74), width=3)
+    shape = MAP_SHAPES.get(place)
+    if not shape:
+        shape = [(0.28, 0.30), (0.58, 0.22), (0.76, 0.40), (0.68, 0.68), (0.40, 0.74), (0.22, 0.52)]
+    if place == "singapore":
+        land = [(int(170 + x * 420), int(590 + y * 260)) for x, y in PENINSULA]
+        draw.polygon(land, fill=(232, 220, 196))
+        draw.line(land + [land[0]], fill=(120, 104, 82), width=4, joint="curve")
+        points = [(int(155 + x * 440), int(655 + y * 105)) for x, y in shape]
+    else:
+        points = [(int(150 + x * 500), int(360 + y * 560)) for x, y in shape]
+    draw.polygon(points, fill=(226, 206, 164))
+    ink = points + [points[0]]
+    draw.line(ink, fill=(36, 32, 28), width=8, joint="curve")
+    draw.line([(x + 2, y + 1) for x, y in ink], fill=(72, 58, 42), width=3, joint="curve")
+    if place == "singapore":
+        for cx, cy, rx, ry in ((360, 754, 13, 6), (394, 764, 9, 4), (330, 760, 8, 4)):
+            draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=(36, 32, 28), width=4)
+        _draw_pen(draw, (points[9][0] - 4, points[9][1] - 28))
+    else:
+        _draw_pen(draw, (points[-2][0] - 6, points[-2][1] + 4))
+    canvas.save(dest, "JPEG", quality=92)
+
+
+def _crop_margin(image: Image.Image) -> Image.Image:
+    """Cắt viền trắng hoặc viền xám nhạt nếu ảnh minh họa không phủ kín khung."""
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    pixels = rgb.load()
+
+    def col_stats(x: int) -> tuple[float, float]:
+        vals = [sum(pixels[x, y]) / 3 for y in range(0, height, 3)]
+        mean = sum(vals) / len(vals)
+        std = (sum((value - mean) ** 2 for value in vals) / len(vals)) ** 0.5
+        return mean, std
+
+    def row_stats(y: int) -> tuple[float, float]:
+        vals = [sum(pixels[x, y]) / 3 for x in range(0, width, 3)]
+        mean = sum(vals) / len(vals)
+        std = (sum((value - mean) ** 2 for value in vals) / len(vals)) ** 0.5
+        return mean, std
+
+    interior = []
+    for y in range(height // 4, height * 3 // 4, 6):
+        for x in range(width // 4, width * 3 // 4, 6):
+            interior.append(sum(pixels[x, y]) / 3)
+    interior.sort()
+    mid = interior[len(interior) // 2] if interior else 80
+
+    def pale_bar(mean: float, std: float) -> bool:
+        del std
+        return mean >= 110 and mean >= mid + 50
+
+    top = 0
+    while top < height // 6 and pale_bar(*row_stats(top)):
+        top += 1
+    bottom = height - 1
+    while bottom > height * 5 // 6 and pale_bar(*row_stats(bottom)):
+        bottom -= 1
+    left = 0
+    while left < width // 6 and pale_bar(*col_stats(left)):
+        left += 1
+    right = width - 1
+    while right > width * 5 // 6 and pale_bar(*col_stats(right)):
+        right -= 1
+    if right - left < width * 0.7 or bottom - top < height * 0.7:
+        return image
+    if (left, top, right, bottom) == (0, 0, width - 1, height - 1):
+        return image
+    cropped = rgb.crop((left, top, right + 1, bottom + 1))
+    return _cover(cropped, width, height)
+
+
+def _hide_mark(image: Image.Image) -> Image.Image:
+    """Cắt viền nhạt và dải logo ở đáy ảnh, rồi phủ lại kín khung."""
+    clean = _crop_margin(image).convert("RGB")
+    width, height = clean.size
+    trimmed = clean.crop((0, 0, width, max(1, height - 56)))
+    return _cover(trimmed, width, height)
 
 
 HOT_WORDS = (
@@ -549,7 +855,7 @@ HOT_WORDS = (
     "evacuate", "bomb", "threat", "spacex", "rocket", "nvidia", "g20", "hormuz",
     "immigrant", "immigration", "deport", "border", "refugee",
     "vote", "votes", "chip", "chips", "ai", "a.i.", "taiwan", "chinese",
-    "nvidia", "pentagon", "military",
+    "nvidia", "pentagon", "military", "cuba", "havana", "airstrike", "airstrikes",
 )
 WIN_WORDS = (
     "trump", "china", "chinese", "chip", "chips", "nvidia", "iran", "taiwan",
@@ -560,6 +866,7 @@ BEATS = (
     ("iran", "hormuz", "kuwait", "tehran"),
     ("ukraine", "crimea", "russia"),
     ("taiwan",),
+    ("cuba", "havana"),
 )
 COLD_STARTS = ("why is ", "what is ", "how is ")
 UNSAFE = (
@@ -588,16 +895,176 @@ def _mentions(text: str, words: tuple[str, ...]) -> bool:
     return False
 
 
+def _split_summary(summary: str) -> list[str]:
+    clean = " ".join((summary or "").split())
+    if not clean:
+        return []
+    protected = clean
+    for abbr in ("U.S.", "U.K.", "U.N.", "A.I.", "D.C.", "N.Y."):
+        protected = protected.replace(abbr, abbr.replace(".", "_"))
+    protected = re.sub(r"\b(Mr|Mrs|Ms|Dr|Sen|Rep|Gen|Jr|Sr|St)\.", r"\1_", protected)
+    sentences = []
+    for part in re.split(r"(?<=[.!?])\s+", protected):
+        sentence = part
+        for abbr in ("U.S.", "U.K.", "U.N.", "A.I.", "D.C.", "N.Y."):
+            sentence = sentence.replace(abbr.replace(".", "_"), abbr)
+        sentence = re.sub(r"\b(Mr|Mrs|Ms|Dr|Sen|Rep|Gen|Jr|Sr|St)_", r"\1.", sentence).strip()
+        if len(sentence.split()) < 5:
+            continue
+        if sentence[-1] not in ".!?":
+            sentence += "."
+        sentences.append(sentence)
+    return sentences
+
+
+def _fact_beats(item: dict) -> list[str]:
+    """Các câu tóm tắt RSS, mỗi câu thành một nhịp nói và một cảnh."""
+    headline = item["title"].strip().lower().rstrip(".")
+    beats = []
+    for sentence in _split_summary(item.get("summary") or ""):
+        if sentence.lower().rstrip(".") == headline:
+            continue
+        beats.append(sentence)
+        if len(beats) == 5:
+            break
+    return beats
+
+
+def _article_sentences(url: str, limit: int = 3) -> list[str]:
+    """Lấy thêm câu từ đúng trang báo RSS đã chọn. Trang chặn thì bỏ qua."""
+    if not url:
+        return []
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 us-daily/1.0"})
+        page = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+    except Exception:
+        return []
+    page = re.sub(r"(?is)<script[^>]*>.*?</script>", " ", page)
+    page = re.sub(r"(?is)<style[^>]*>.*?</style>", " ", page)
+    skip = (
+        "subscribe", "newsletter", "cookie", "sign up", "all rights reserved", "read more",
+        "your gift", "transcripts are", "close menu",
+    )
+    sentences = []
+    for para in re.findall(r"(?is)<p[^>]*>(.*?)</p>", page):
+        line = html.unescape(re.sub(r"<[^>]+>", " ", para))
+        line = " ".join(line.split())
+        if len(line.split()) < 12 or "{" in line or any(word in line.lower() for word in skip):
+            continue
+        for sentence in _split_summary(line):
+            if sentence not in sentences:
+                sentences.append(sentence)
+            if len(sentences) == limit:
+                return sentences
+    return sentences
+
+
+def _clean_fact(sentence: str) -> str:
+    text = " ".join(sentence.split())
+    text = re.sub(r"^[A-Z][A-Za-z .'-]+,\s*[A-Z]{2}\.\s*\((?:AP|Reuters|AFP)\)\s*[—–-]\s*", "", text)
+    text = re.sub(r"^\((?:AP|Reuters|AFP)\)\s*[—–-]\s*", "", text)
+    return text.strip()
+
+
+def _same_story(left: dict, right: dict) -> bool:
+    left_blob = f"{left.get('title', '')} {left.get('summary', '')}".lower()
+    right_blob = f"{right.get('title', '')} {right.get('summary', '')}".lower()
+    place = _named_place(left.get("title") or "") or _named_place(left_blob)
+    if not place or place not in right_blob:
+        return False
+    if _mentions(left.get("title") or "", ACTION_WORDS):
+        return _mentions(right_blob, ACTION_WORDS) or _mentions(right.get("title") or "", ACTION_WORDS)
+    stop = {"that", "this", "with", "from", "after", "about", "their", "trump", "president", "could", "would"}
+    left_words = {word for word in re.findall(r"[a-z]{4,}", (left.get("title") or "").lower()) if word not in stop}
+    right_words = {word for word in re.findall(r"[a-z]{4,}", right_blob) if word not in stop}
+    if len(left_words & right_words) >= 2:
+        return True
+    common = {
+        "american", "president", "united", "states", "china", "chinese", "nvidia",
+        "chips", "after", "about", "their", "trump",
+    }
+    names = {
+        word.lower()
+        for word in re.findall(r"[A-Za-z]{7,}", left.get("title") or "")
+        if word.lower() not in common
+    }
+    return any(name in right_blob for name in names)
+
+
+def _fact_rank(sentence: str, lead: dict) -> int:
+    score = 0
+    place = _named_place(lead.get("title") or "")
+    if _covers_place(sentence, place):
+        score += 3
+    if _mentions(lead.get("title") or "", ACTION_WORDS) and _mentions(sentence, ACTION_WORDS):
+        score += 4
+    if _mentions(sentence, ("shipyard", "warehouse", "harbor", "port", "base")):
+        score += 2
+    return score
+
+
+def _enrich_beats(item: dict, ready: list[dict]) -> list[str]:
+    """Thêm câu từ bài đã dẫn và từ báo được phép khác cùng một tin. Luôn ghi tên báo."""
+    beats = list(item.get("fact_beats") or _fact_beats(item))
+    seen = {beat.lower().rstrip(".") for beat in beats}
+    seen.add(item["title"].strip().lower().rstrip("."))
+
+    def _add(sentence: str, outlet: str, lead_outlet: str) -> None:
+        key = sentence.lower().rstrip(".")
+        if not sentence or key in seen or len(beats) >= 5:
+            return
+        words = set(re.findall(r"[a-z0-9]{3,}", key))
+        for old in seen:
+            old_words = set(re.findall(r"[a-z0-9]{3,}", old))
+            if words and old_words and len(words & old_words) / len(words | old_words) > 0.72:
+                return
+        seen.add(key)
+        if outlet and outlet != lead_outlet:
+            beats.append(f"{outlet} reported: {sentence}")
+        else:
+            beats.append(sentence)
+
+    lead_outlet = item.get("outlet") or ""
+    extras: list[tuple[int, str, str]] = []
+    for sentence in _article_sentences(item.get("link") or "", 4):
+        extras.append((_fact_rank(sentence, item), _clean_fact(sentence), lead_outlet))
+    for other in ready:
+        if other.get("link") == item.get("link") or not _same_story(item, other):
+            continue
+        other_outlet = other.get("outlet") or "Another newsroom"
+        other_title = (other.get("title") or "").strip().rstrip(".")
+        for sentence in _split_summary(other.get("summary") or "")[:2]:
+            clean = _clean_fact(sentence)
+            if other_title and other_title.lower() not in clean.lower():
+                clean = f"{other_title}. {clean}"
+            extras.append((_fact_rank(clean, item), clean, other_outlet))
+        for sentence in _article_sentences(other.get("link") or "", 8):
+            extras.append((_fact_rank(sentence, item), _clean_fact(sentence), other_outlet))
+    extras.sort(key=lambda row: row[0], reverse=True)
+    for score, sentence, outlet in extras:
+        need = 6 if _mentions(item.get("title") or "", ACTION_WORDS) else 2
+        if score < need:
+            continue
+        _add(sentence, outlet, lead_outlet)
+        if len(beats) >= 5:
+            break
+    return beats[:5]
+
+
 def _story_words(item: dict) -> tuple[str, str]:
     headline = item["title"].strip().rstrip(".") + "."
-    spoken = item["spoken"]
-    if spoken.startswith(headline):
-        spoken = spoken[len(headline):]
-    spoken = re.sub(r"That is [^.]+\.", "", spoken)
-    spoken = re.sub(r"[A-Z][A-Za-z ]+ is also reporting this\.", "", spoken)
-    brief = " ".join(spoken.split())
-    if len(brief.split()) > 48:
-        brief = " ".join(brief.split()[:48]).rstrip(",;") + "."
+    beats = item.get("fact_beats") or _fact_beats(item)
+    if beats:
+        brief = " ".join(beats)
+    else:
+        spoken = item["spoken"]
+        if spoken.startswith(headline):
+            spoken = spoken[len(headline):]
+        spoken = re.sub(r"That is [^.]+\.", "", spoken)
+        spoken = re.sub(r"[A-Z][A-Za-z ]+ is also reporting this\.", "", spoken)
+        brief = " ".join(spoken.split())
+    if len(brief.split()) > 90:
+        brief = " ".join(brief.split()[:90]).rstrip(",;") + "."
     return headline, brief
 
 
@@ -648,6 +1115,8 @@ def _story_score(item: dict) -> float:
         score += 4
     if _mentions(blob, ("jobs", "job", "hiring", "unemployment")) and not _mentions(title, WIN_WORDS):
         score -= 2
+    if _mentions(blob, ("cuba", "havana")) and _mentions(blob, ("strike", "strikes", "airstrike", "airstrikes", "attack", "military")):
+        score += 6
     return score
 
 
@@ -681,6 +1150,19 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
     run = _load("run")
     groups, _errors = run._load_news()
     _text, ready = run.news_script(when, groups, folder)
+    pool = list(ready)
+    seen_links = {item.get("link") for item in ready}
+    for group in groups:
+        for story in group:
+            if story.link in seen_links:
+                continue
+            seen_links.add(story.link)
+            pool.append({
+                "title": story.title,
+                "summary": story.summary,
+                "link": story.link,
+                "outlet": run._family(story.outlet),
+            })
     ranked = sorted((item for item in ready if not _unsafe(item)), key=_story_score, reverse=True)
     stories = []
     for item in ranked:
@@ -689,8 +1171,10 @@ def news_parts(when: datetime, folder: Path, limit: int = 2) -> tuple[list[dict]
             continue
         if stories and _same_beat(stories[0], item):
             continue
-        headline, brief = _story_words(item)
-        packed = {**item, "headline": headline, "brief": brief, "score": score}
+        packed = {**item, "fact_beats": _fact_beats(item)}
+        packed["fact_beats"] = _enrich_beats(packed, pool)
+        headline, brief = _story_words(packed)
+        packed = {**packed, "headline": headline, "brief": brief, "score": score}
         stories.append(packed)
         if len(stories) == limit:
             break
@@ -731,11 +1215,23 @@ def _cite_description(story: dict) -> list[str]:
 
 
 def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
-    """Hook → re-hook → một câu chuyện → đóng vòng. Chỉ dùng chữ của báo."""
+    """Hook → từng câu tóm tắt của báo → ghi nguồn → đóng vòng. Chỉ dùng chữ của báo."""
     story = stories[0]
-    hook = _hook_line(stories)
-    rehook = _why_line(story)
-    texts = [hook, rehook]
+    outlet = story.get("outlet") or "the newsroom"
+    texts = [_hook_line(stories)]
+    beats = story.get("fact_beats")
+    if beats is None:
+        beats = _fact_beats(story)
+        story["fact_beats"] = beats
+    if beats:
+        first = beats[0]
+        if first.lower().startswith("according to "):
+            texts.append(first)
+        else:
+            texts.append(f"According to {outlet}: {first}")
+        texts.extend(beats[1:])
+    else:
+        texts.append(_why_line(story))
     body = " ".join(part for part in (_cite_spoken(story), _also_spoken(story)) if part)
     texts.append(body)
     close = (
@@ -747,6 +1243,65 @@ def _news_texts(stories: list[dict], lead: bool = True) -> list[str]:
     return texts
 
 
+def _beat_board(text: str, story: dict, index: int, last: int) -> str:
+    if index == 0:
+        return _ahead_words(_display_title(story), 12).upper()
+    if index == last:
+        return ""
+    if text.lower().startswith("that is "):
+        return (story.get("outlet") or "SOURCE").upper()
+    clean = re.sub(r"^According to [^:]+:\s*", "", text)
+    clean = re.sub(r"^[A-Za-z0-9 .'-]+ reported:\s*", "", clean).strip()
+    scene = _scene_text_for(text, story, index, last)
+    clause = scene
+    lead_place = _named_place(story.get("title") or "")
+    for part in re.split(r"\s+[—–-]\s+|;\s+|,\s+and\s+", scene):
+        if lead_place and _covers_place(part, lead_place) and _mentions(part, ACTION_WORDS):
+            clause = part
+            break
+    phrase = (clause or clean or _display_title(story)).strip()
+    protected = re.sub(r"\b(Mr|Mrs|Ms|Dr)\.", r"\1<dot>", phrase)
+    first = re.split(r"(?<=[.!?])\s+", protected)[0].replace("<dot>", ".")
+    if _beat_kind(scene) == "map":
+        return _ahead_words(first, 8).rstrip(" ,;:").upper()
+    return _fit_board(first)
+
+
+def _fit_board(text: str) -> str:
+    """Giữ cụm chữ đủ dài để đọc, nhưng không để khung chữ bị cắt bằng dấu …."""
+    words = text.rstrip(".").split()
+    width = TOP_ZONE[2] - TOP_ZONE[0] - 44
+
+    def fits(phrase: str) -> bool:
+        layout = Layout()
+        fit(phrase.upper(), "black", 92, 56, width, 5, stroke=5, layout=layout)
+        return bool(phrase) and not layout.warnings
+
+    comma = text.find(",")
+    if comma > 0:
+        clause = text[:comma].strip()
+        if len(clause.split()) >= 6 and fits(clause):
+            return clause.upper()
+    full = _ahead_words(" ".join(words), len(words)).rstrip(" ,;:")
+    if fits(full):
+        return full.upper()
+    for limit in range(min(16, len(words)), 3, -1):
+        phrase = _ahead_words(" ".join(words[:limit]), limit).rstrip(" ,;:")
+        if fits(phrase):
+            return phrase.upper()
+    return _ahead_words(text, 6).rstrip(" ,;:").upper()
+
+
+def _scene_text_for(text: str, story: dict, index: int, last: int) -> str:
+    if index == 0:
+        return story.get("title") or text
+    if index >= last - 1:
+        return story.get("title") or text
+    clean = re.sub(r"^According to [^:]+:\s*", "", text)
+    clean = re.sub(r"^[A-Za-z0-9 .'-]+ reported:\s*", "", clean).strip()
+    return clean or text
+
+
 def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, stem: str = "short-tin", lead: bool = True) -> dict:
     work = folder / "anh"
     work.mkdir(parents=True, exist_ok=True)
@@ -754,30 +1309,44 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
         stories, _ready = news_parts(when, folder, limit=1)
     if len(stories) < 1:
         raise RuntimeError("không có bài tin nào kèm ảnh")
+    story = stories[0]
+    if story.get("fact_beats") is None:
+        story["fact_beats"] = _fact_beats(story)
     while True:
         texts = _news_texts(stories, lead=lead)
         parts = speak(texts, work, stem)
         seconds = sum(part["seconds"] for part in parts) + GAP * (len(parts) - 1) + TAIL
         if seconds <= MAX_SECONDS:
             break
-        longest = max(stories, key=lambda story: len(story["brief"].split()))
-        words = longest["brief"].split()
-        if len(words) > 8:
-            longest["brief"] = " ".join(words[: max(8, len(words) - 8)]).rstrip(",;") + "."
-        else:
-            raise RuntimeError(f"Short tin vẫn dài {seconds:.1f}s sau khi rút gọn")
+        beats = story.get("fact_beats") or []
+        if len(beats) > 1:
+            drop = min(range(1, len(beats)), key=lambda index: _fact_rank(beats[index], story))
+            story["fact_beats"] = [beat for index, beat in enumerate(beats) if index != drop]
+            story["brief"] = " ".join(story["fact_beats"])
+            continue
+        if beats:
+            words = beats[0].split()
+            if len(words) > 8:
+                story["fact_beats"] = [" ".join(words[: max(8, len(words) - 8)]).rstrip(",;") + "."]
+                story["brief"] = story["fact_beats"][0]
+                continue
+        raise RuntimeError(f"Short tin vẫn dài {seconds:.1f}s sau khi rút gọn")
     audio = work / f"{stem}.wav"
     spans = join_audio(parts, audio)
     seconds = spans[-1][1]
     chunks = caption_chunks(parts, spans)
-    photos = [Photo(_generate_scene(story, work, f"{stem}-{idx}", "wide cinematic establishing shot")) for idx, story in enumerate(stories)]
-    rehook_photo = Photo(_generate_scene(stories[0], work, f"{stem}-rehook", "dramatic close-up detail shot, contrasting lighting"))
+    last = len(texts) - 1
+    boards = [_beat_board(text, story, index, last) for index, text in enumerate(texts)]
+    scene_paths = []
+    photos = []
+    for index, text in enumerate(texts):
+        scene_text = _scene_text_for(text, story, index, last)
+        path = _generate_scene(story, work, f"{stem}-beat{index}", scene_text=scene_text)
+        scene_paths.append(path)
+        photos.append(Photo(path))
     layout = Layout()
     day = f"{when.strftime('%b').upper()} {when.day}"
-    total = len(stories)
     head = font("bold", 34)
-    hook_board = _ahead_words(_display_title(stories[0]), 9).upper()
-    why_board = _ahead_words(stories[0].get("brief") or _display_title(stories[0]), 10).upper()
 
     def frames():
         previous = None
@@ -787,50 +1356,31 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
             scene = next(index for index, span in enumerate(spans) if second < span[1] or index == len(spans) - 1)
             start, end = spans[scene]
             share = (second - start) / max(0.01, end - start)
-            story_index = scene - 2
-            if scene <= 1:
-                # Hook / re-hook: đổi cảnh ở giây 6-8 để giữ chân người xem + chữ lớn cho người xem tắt tiếng.
-                photo = photos[0] if scene == 0 else rehook_photo
-                canvas = photo.frame(share, scene == 1)
-                draw = ImageDraw.Draw(canvas, "RGBA")
-                pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD, NAVY, layout, "badge", right=TOP_ZONE[2])
-                board = hook_board if scene == 0 else why_board
-                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4, stroke=5, layout=layout)
-                plate_h = len(lines) * (face.size + 14) + 34
-                draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
-                draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=RED if scene == 0 else GOLD)
-                block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
-                face, lines = fit(f"SOURCE: {stories[0]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
-                block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
-            elif 0 <= story_index < total:
-                photo = photos[story_index]
-                canvas = photo.frame(share, bool(story_index % 2))
-                draw = ImageDraw.Draw(canvas, "RGBA")
-                pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
-                label = "TOP STORY" if lead else "NEXT STORY"
-                pill(draw, label, head, 0, 240, (0, 0, 0, 170), WHITE, layout, "counter", right=TOP_ZONE[2])
-                face, lines = fit(hook_board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4, stroke=5, layout=layout)
-                plate_h = len(lines) * (face.size + 14) + 34
-                draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
-                draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=GOLD)
-                block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW, stroke=5)
-                face, lines = fit(f"SOURCE: {stories[story_index]['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
-                block(draw, lines, face, LOW_ZONE[0], 1138, layout, "credit", fill=GREY, stroke=3)
-            else:
-                canvas = ImageEnhance.Brightness(photos[-1].backdrop).enhance(0.7)
+            photo = photos[min(scene, len(photos) - 1)]
+            if scene == last:
+                canvas = ImageEnhance.Brightness(photo.backdrop).enhance(0.7)
                 draw = ImageDraw.Draw(canvas, "RGBA")
                 pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
                 face, lines = fit("Today's top U.S. story" if lead else "The next U.S. story", "black", 96, 64, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], 400, layout, "end-title", stroke=4)
-                outlets = []
-                for story in stories:
-                    if story["outlet"] not in outlets:
-                        outlets.append(story["outlet"])
-                face, lines = fit("Sources: " + " · ".join(outlets), "bold", 40, 30, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
+                face, lines = fit("Sources: " + story["outlet"], "bold", 40, 30, TOP_ZONE[2] - TOP_ZONE[0], 2, layout=layout)
                 y = block(draw, lines, face, TOP_ZONE[0], y + 30, layout, "end-sources", fill=GREY)
                 face, lines = fit("Subscribe for tomorrow's top story", "black", 60, 44, LOW_ZONE[2] - LOW_ZONE[0], 2, layout=layout)
                 block(draw, lines, face, LOW_ZONE[0], 900, layout, "end-follow", fill=YELLOW, stroke=4)
+            else:
+                canvas = photo.frame(share, bool(scene % 2))
+                draw = ImageDraw.Draw(canvas, "RGBA")
+                pill(draw, f"U.S. NEWS · {day}", head, TOP_ZONE[0], 240, RED, WHITE, layout, "header")
+                pill(draw, "TOP STORY" if lead else "NEXT STORY", head, 0, 240, GOLD if scene == 0 else (0, 0, 0, 170), NAVY if scene == 0 else WHITE, layout, "badge", right=TOP_ZONE[2])
+                board = boards[scene]
+                map_beat = _beat_kind(_scene_text_for(texts[scene], story, scene, last)) == "map"
+                face, lines = fit(board, "black", 92, 56, TOP_ZONE[2] - TOP_ZONE[0] - 44, 4 if map_beat else 5, stroke=5, layout=layout)
+                plate_h = len(lines) * (face.size + 14) + 34
+                draw.rounded_rectangle((TOP_ZONE[0] - 12, 344, TOP_ZONE[2] + 12, min(1100, 344 + plate_h)), radius=22, fill=(10, 16, 30, 168))
+                draw.rectangle((TOP_ZONE[0] - 12, 356, TOP_ZONE[0], min(1088, 344 + plate_h - 12)), fill=RED if scene == 0 else GOLD)
+                block(draw, lines, face, TOP_ZONE[0] + 16, 360, layout, "hook-board", fill=YELLOW if scene == 0 else WHITE, stroke=5)
+                face, lines = fit(f"SOURCE: {story['outlet'].upper()}  ·  ART: CHANNEL", "bold", 34, 26, LOW_ZONE[2] - LOW_ZONE[0], 1, layout=layout)
+                block(draw, lines, face, LOW_ZONE[0], 1162 if map_beat else 1138, layout, "credit", fill=GREY, stroke=3)
             draw_caption(draw, chunks, second, layout)
             progress(draw, second, seconds)
             if scene != last_scene:
@@ -851,8 +1401,16 @@ def build_news(when: datetime, folder: Path, stories: list[dict] | None = None, 
         {
             "seconds": seconds,
             "scenes": [
-                {"outlet": story["outlet"], "full_screen": photo.full, "low_res": photo.low_res, "headline": story["headline"]}
-                for story, photo in zip(stories, photos)
+                {
+                    "outlet": story["outlet"],
+                    "full_screen": photo.full,
+                    "low_res": photo.low_res,
+                    "headline": story["headline"],
+                    "file": path.name,
+                    "digest": hashlib.sha1(path.read_bytes()).hexdigest()[:12],
+                    "beat": texts[index],
+                }
+                for index, (photo, path) in enumerate(zip(photos, scene_paths))
             ],
         },
     )
