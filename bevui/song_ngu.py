@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VOICES = ROOT / "output" / "bevui" / "giong"
 SR = 44100
 FPS = 30
-VOICE = {"en": ("en-US-AriaNeural", "-6%", "+12Hz"), "vi": ("vi-VN-HoaiMyNeural", "+0%", "+6Hz")}
+VOICE = {"en": ("en-US-AriaNeural", "-6%", "+12Hz"), "vi": ("vi-VN-HoaiMyNeural", "-12%", "+0Hz")}
 FORMAT = "song-ngu"
 
 
@@ -140,7 +140,7 @@ def music(sec, seed=0):
     out = np.tile(bar, int(sec * SR / loop) + 1)[:int(sec * SR)]
     fade = min(len(out), SR)
     out[-fade:] *= np.linspace(1, 0, fade)
-    return out * 0.07
+    return out * 0.055
 
 
 # ---------- dòng thời gian ----------
