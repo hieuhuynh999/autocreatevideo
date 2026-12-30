@@ -28,3 +28,9 @@ Giữ người xem Short lâu hơn và dẫn họ sang video dài, vì giờ xem
 - Việc 1: hook Short gọn hơn và mỗi nhịp chỉ đọc tên nhãn một lần. Nhãn trên Short được phóng to cạnh board.
 - Việc 2: cảnh cuối Short hiện thẻ có tên bài dài và đọc đúng tên đó.
 - Việc 3: vẫn chờ chủ kênh xác minh.
+
+### Đã làm ngày 30/12/2026
+
+- Short ADC sau gần 24 giờ: 14 lượt xem, 53,3% ở lại xem, tỷ lệ đã xem trung bình 23,2%. Mẫu còn rất nhỏ. Bài dài ADC có 2 lượt xem.
+- Short LEDC: cảnh đầu chỉ đọc hook, dài khoảng 6,3 giây. Cả Short dài 28 giây và có thêm dòng code.
+- Cả hai video LEDC có xung PWM minh họa đổi theo độ sáng đèn.

@@ -2,9 +2,11 @@
   "titles": [
     "ESP32 bật tắt LED và đọc nút nhấn",
     "ESP32 chờ WL_CONNECTED rồi in địa chỉ IP",
+    "ESP32 gắn chân LED vào ledcAttach",
     "ESP32 gửi dữ liệu lên ThingSpeak từng bước",
     "ESP32 gửi số đo lên ThingSpeak trong 15 giây",
     "ESP32 kết nối Wi-Fi ở chế độ STA",
+    "ESP32 làm mờ LED bằng PWM",
     "ESP32 lấy tên mạng và RSSI sau khi quét",
     "ESP32 quét mạng Wi-Fi xung quanh",
     "ESP32 đọc cảm biến analog bằng ADC",
