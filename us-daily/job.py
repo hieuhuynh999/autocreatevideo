@@ -1,4 +1,4 @@
-"""Dựng một Short tin Mỹ (một câu chuyện), thứ Tư và Chủ nhật thêm video dài, kiểm định local, rồi đăng công khai ngay.
+"""Dựng Short tin Mỹ mỗi ngày. Chủ nhật thêm video tổng kết tuần dài hơn 9 phút, kiểm định local, rồi đăng công khai ngay.
 
 Cloud đăng từ 6:00 sáng New York. Lịch GitHub chạy lại nhiều lần vì hay bị trễ.
 Luôn kiểm định local trước. Cờ --dang mới mở Studio sau khi ĐẠT — đăng Công khai ngay, không lên lịch.
@@ -191,7 +191,7 @@ def main() -> int:
     done = folder / "da-dang.txt"
     posted_before = set(done.read_text(encoding="utf-8").splitlines()) if done.exists() else set()
     needed = {"short-tin.mp4", "short-tin-2.mp4"}
-    if when.weekday() in {2, 6}:
+    if when.weekday() == 6:
         needed.add("dai-tuan.mp4")
     if needed <= posted_before:
         print(f"Ngày {day} đã đăng đủ. Không dựng lại.")
@@ -209,7 +209,7 @@ def main() -> int:
                 print(f"Kiểm định chưa đạt (lần {attempt}). Dựng lại Short...")
                 time.sleep(20 * attempt)
             code = _run("lam_short.py", day)
-            if when.weekday() in {2, 6}:
+            if when.weekday() == 6:
                 long_code = _run("lam_dai.py", day)
                 code = code or long_code
             with log.open("a", encoding="utf-8") as handle:

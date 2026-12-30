@@ -734,7 +734,11 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
 MAP_SHAPES = {
     "cuba": [(0.06, 0.46), (0.18, 0.36), (0.34, 0.34), (0.50, 0.40), (0.66, 0.46), (0.82, 0.50), (0.94, 0.46), (0.90, 0.56), (0.74, 0.60), (0.56, 0.54), (0.38, 0.50), (0.22, 0.52), (0.10, 0.54)],
     "china": [(0.22, 0.20), (0.40, 0.10), (0.62, 0.14), (0.78, 0.22), (0.86, 0.36), (0.80, 0.48), (0.70, 0.46), (0.74, 0.58), (0.62, 0.72), (0.48, 0.78), (0.36, 0.68), (0.28, 0.52), (0.18, 0.40), (0.16, 0.28)],
-    "taiwan": [(0.46, 0.18), (0.58, 0.26), (0.60, 0.48), (0.54, 0.70), (0.44, 0.80), (0.36, 0.62), (0.38, 0.36)],
+    "taiwan": [
+        (0.48, 0.06), (0.60, 0.12), (0.64, 0.26), (0.62, 0.42), (0.58, 0.58),
+        (0.52, 0.76), (0.44, 0.92), (0.36, 0.78), (0.32, 0.58), (0.34, 0.38),
+        (0.40, 0.20),
+    ],
     "singapore": [
         (0.02, 0.50), (0.08, 0.36), (0.20, 0.26), (0.36, 0.20), (0.52, 0.18),
         (0.68, 0.22), (0.82, 0.30), (0.94, 0.40), (0.99, 0.50), (0.90, 0.56),
@@ -1715,7 +1719,7 @@ def write_posts(folder: Path, when: datetime, news: dict | None, money: dict | N
     items = []
     blocks = [
         f"Ngày New York: {when.strftime('%Y-%m-%d')}",
-        "Mỗi ngày 2 Short tin Mỹ, mỗi Short một câu chuyện. Thứ Tư và Chủ nhật thêm video dài. Đăng công khai ngay.",
+        "Mỗi ngày 2 Short tin Mỹ, mỗi Short một câu chuyện. Chủ nhật thêm video tổng kết tuần dài hơn 9 phút. Đăng công khai ngay.",
         "",
     ]
     if news:
@@ -1810,6 +1814,18 @@ def main() -> int:
             else:
                 for leftover in folder.glob("short-tin-2.*"):
                     leftover.unlink()
+            notes = []
+            for story in ranked[:2]:
+                notes.append({
+                    "title": story.get("title"),
+                    "summary": story.get("summary"),
+                    "link": story.get("link"),
+                    "outlet": story.get("outlet"),
+                    "author": story.get("author"),
+                    "fact_beats": story.get("fact_beats") or [],
+                    "day": when.strftime("%Y-%m-%d"),
+                })
+            (folder / "tin-tuan.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
             failed += 1
             print(f"Chưa dựng được Short tin: {exc}")
