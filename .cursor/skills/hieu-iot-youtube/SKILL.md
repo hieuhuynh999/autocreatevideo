@@ -15,6 +15,10 @@ This channel is Hiếu IoT only. Do not mix AMERICAN DATA DAILY into this work.
 
 The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-skill` under the MIT license in `kenh-hieu/youtube-agent/LICENSE`. Read `kenh-hieu/youtube-agent/voice.md` before writing a script.
 
+## Cách dựng đã duyệt
+
+Ngày 30/12/2026 chủ kênh duyệt cách dựng video trên nhánh `cursor/video-ung-dung-31e7`: một giọng tiếng Việt, bốn phần nội dung, mô phỏng riêng cho từng chức năng, và Short tóm tắt bài dài. Mọi lượt dựng hằng ngày và mọi bài mới giữ cách này. Các cải tiến hằng ngày và hướng tuần mới làm bên trong khung đó. Chỉ đổi khung khi chủ kênh yêu cầu.
+
 ## Before a video
 
 1. Write five hooks, score them with `python kenh-hieu/ky_nang.py --hook "..."`, keep the best one that is at least WORKABLE.
@@ -42,6 +46,7 @@ The skill pack is copied from `https://github.com/Jakeschincariol/youtube-agent-
 
 - 07:00 mỗi ngày: dựng video của ngày đó, chạy `python3 kenh-hieu/kiem_dinh.py`, và chỉ đăng ngay sau khi cổng in `ĐẠT`. Nếu chưa đạt thì dựng lại, không đăng.
 - 19:00 Chủ nhật: review kênh của tuần. Đọc YouTube Studio, trang Kiếm tiền, và đối thủ cùng ngách. Đánh giá tuần vừa rồi và chọn hướng tuần mới để tiến tới doanh thu.
+- Khi kho còn dưới 2 bài chưa đăng, soạn thêm bài mới theo cách dựng đã duyệt để lịch không bị ngắt.
 - Không đăng bài trước ngày đã xếp. Không merge vào `main`.
 - Chỉ tự chạy theo hai lịch trên. Làm xong một lượt thì dừng và chờ lịch kế tiếp. Không tạo mục tiêu chạy liên tục.
 

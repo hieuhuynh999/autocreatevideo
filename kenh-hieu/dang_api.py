@@ -39,7 +39,7 @@ def video_tags(item: dict) -> list[str]:
         if tag not in tags:
             tags.append(tag)
     for part in (item.get("description") or "").split():
-        if part.startswith("#"):
+        if part.startswith("#") and part != "#include":
             tag = part.lstrip("#").strip(".,")
             if tag and tag not in tags:
                 tags.append(tag)

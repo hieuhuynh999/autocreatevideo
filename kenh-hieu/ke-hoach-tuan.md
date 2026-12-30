@@ -43,3 +43,12 @@ Theo góp ý của chủ kênh, từ bài kế tiếp:
 - Mỗi bài dài có bốn phần: làm được gì, code thế nào, ứng dụng thực tế và gợi ý đồ án. Mỗi hàm có mô phỏng riêng chạy theo dòng code.
 - Short tóm tắt bài dài cùng ngày và kết bằng thẻ có tên bài dài.
 - Số chấm vào Chủ nhật: tỷ lệ ở lại xem và tỷ lệ đã xem trung bình của Short, cùng lượt xem của video dài.
+- Chủ kênh đã duyệt cách dựng này. Áp dụng từ lượt đăng 07:00 ngày 31/12/2026.
+
+### Lịch đăng dự kiến
+
+- 31/12/2026: ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay
+- 01/01/2027: ESP32 tự phát Wi-Fi: điều khiển đèn không cần Internet
+- 02/01/2027: Ngắt GPIO trên ESP32: phản ứng ngay khi nhấn nút
+- 03/01/2027: I2C trên ESP32: 2 dây nối nhiều cảm biến và màn hình
+- 04/01/2027: Cảm ứng chạm trên ESP32: làm nút bấm không cần nút
