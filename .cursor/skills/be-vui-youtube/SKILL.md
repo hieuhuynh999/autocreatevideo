@@ -20,9 +20,9 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 - `/yt-shorts`: video Chủ nhật dài có thể cắt thành Short một từ. Mỗi Short vẫn phải tự đứng được.
 - `/yt-retention`: khi Studio xuất được file giữ chân, tìm giây bé thoát. Kênh mới thường chưa đủ dữ liệu. Không bịa số.
 - `/yt-viral`: so kênh cùng ngách bằng mức vượt trung vị của chính kênh đó. Chỉ xem trang công khai. Không lấy hình, nhạc, nhân vật.
-- `/yt-audit`: mỗi lần chỉ chọn một việc sửa trước. Với kênh này, việc đó là 2 giây đầu phải thấy từ và nhân vật đang diễn.
+- `/yt-audit`: mỗi lần chỉ chọn một việc sửa trước. Với kênh này, việc đó là 2 giây đầu phải thấy từ và nhân vật đang diễn đúng từ đó. Hình của từ không được biến mất khi chữ bay.
 - `/yt-plan`: giữ nhịp đăng đều lúc 19:00 giờ Việt Nam. Không đổi sang lịch người lớn nếu chưa có số liệu kênh.
-- `/yt-seo`: hai dòng đầu mô tả nêu từ tiếng Anh và nghĩa. Tag chỉ để phụ huynh gõ đúng từ. Không nhồi tag.
+- `/yt-seo`: hai dòng đầu mô tả nêu từ tiếng Anh và nghĩa, rồi mới tới câu bé nhắc lại. Tag chỉ để phụ huynh gõ đúng từ. Không nhồi tag. Video để tiếng Anh, tiêu đề để tiếng Việt, danh mục Giáo dục.
 - `/yt-chapters`: chỉ dùng cho video dài Chủ nhật, và chỉ khi đủ luật chương của YouTube.
 - `/yt-comment`: kênh trẻ em tắt bình luận. Không trả lời, không ghim, không thả tim.
 
