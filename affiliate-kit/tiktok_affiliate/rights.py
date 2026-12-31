@@ -140,5 +140,8 @@ def usable_clips(record: dict, manifest: Manifest, now: datetime) -> tuple[list[
             entry.pop("focus_x", None)
             if "focus_x" in clip:
                 entry["focus_x"] = clip["focus_x"]
+            shows = clip.get("shows")
+            if isinstance(shows, list) and all(isinstance(x, str) and x.strip() for x in shows):
+                entry["shows"] = [x.strip() for x in shows]
             clips.append(entry)
     return clips, problems

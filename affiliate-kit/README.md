@@ -87,6 +87,12 @@ Video được dựng toàn màn hình dọc, chữ nằm gọn ở phía dướ
 - `fill`: mọi clip đều phủ kín màn hình.
 - `fit`: luôn giữ trọn khung hình.
 
+Mỗi clip có thể ghi `"shows"` là danh sách những gì nhìn thấy trong clip, ví dụ `"shows": ["áo khoác màu kem"]`. Khi lập kịch bản phối đồ, hệ thống ưu tiên clip có `shows` chứa món đồ đang được nhắc tới, để lời đọc khớp với hình. Clip không có `shows` được xem là hợp với mọi câu.
+
+### Gắn sản phẩm vào giỏ hàng
+
+Hệ thống không tự gắn sản phẩm lên TikTok. Mỗi gói chờ duyệt có `product.json` ghi `product_id` và `sku`. Khi đăng, bạn chọn đúng sản phẩm đó trong phần thêm liên kết sản phẩm của TikTok. Nếu catalog có `product_url`, địa chỉ này được chép vào `product.json` và `caption.txt` để bạn đối chiếu. TikTok không biến đường link trong mô tả thành giỏ hàng.
+
 Với clip ngang, thêm `"focus_x"` vào clip trong catalog để chỉ vị trí người mẫu theo chiều ngang (0 là mép trái, 0.5 là giữa, 1 là mép phải). Clip đó sẽ được cắt quanh vị trí này để phủ kín màn hình.
 
 ### Duyệt manifest

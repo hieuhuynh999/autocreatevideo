@@ -143,6 +143,23 @@ class ScriptTest(Tmp):
             with self.assertRaises(Blocked):
                 script.verify_plan(plan, p)
 
+    def test_outfit_line_needs_a_clip_that_shows_it(self):
+        p = product()
+        clips = clips_for(p)
+        for clip in clips:
+            clip["shows"] = ["mũ"]
+        with self.assertRaises(Blocked):
+            script.make_plan(p, clips, self.s, self.none)
+        clips[0]["shows"] = ["quần jean xanh đậm"]
+        clips[1]["shows"] = ["quần kaki be"]
+        plan = script.make_plan(p, clips, self.s, self.none)
+        by_hash = {c["sha256"]: c["shows"] for c in clips}
+        for scene in plan["scenes"]:
+            if "quần kaki be" in scene["text"]:
+                self.assertIn("quần kaki be", by_hash[scene["sha256"]])
+            if "quần jean xanh đậm" in scene["text"]:
+                self.assertIn("quần jean xanh đậm", by_hash[scene["sha256"]])
+
     def test_no_size_without_chart_and_no_invented_material(self):
         p = product()
         del p["facts"]["material"]

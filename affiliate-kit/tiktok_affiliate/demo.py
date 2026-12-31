@@ -15,7 +15,7 @@ from .render import ENCODE, check_disk, run
 
 FIXTURES = KIT_ROOT / "fixtures"
 DEMO_DAY = "2026-12-31"
-VERSION = 2
+VERSION = 3
 
 
 def demo_settings(home: Path | None = None, voice: bool = False):

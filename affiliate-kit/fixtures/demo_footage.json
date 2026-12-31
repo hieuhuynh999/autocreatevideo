@@ -23,8 +23,7 @@
           }
         ],
         "pair_with": [
-          "áo khoác màu kem",
-          "quần tối màu"
+          "áo khoác màu kem"
         ]
       },
       "clips": [
@@ -32,19 +31,28 @@
           "path": "clips/demo1_0.mp4",
           "color": "đỏ cam",
           "focus_x": 0.46,
-          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-standing-near-a-skyscraper-1614/1080p.mp4"
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-standing-near-a-skyscraper-1614/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
         },
         {
           "path": "clips/demo1_1.mp4",
           "color": "đỏ cam",
           "focus_x": 0.46,
-          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-posing-on-the-street-in-the-city-4526/1080p.mp4"
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-posing-on-the-street-in-the-city-4526/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
         },
         {
           "path": "clips/demo1_2.mp4",
           "color": "đỏ cam",
           "focus_x": 0.5,
-          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-texting-on-his-smartphone-8075/1080p.mp4"
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-texting-on-his-smartphone-8075/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
         }
       ]
     },

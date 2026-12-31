@@ -146,6 +146,30 @@ def allocate(lengths: list[float], video: dict) -> list[int] | None:
     return frames
 
 
+def _pair_item(line: dict) -> str:
+    text = line["text"]
+    for prefix in ("Gợi ý phối ", "Hoặc thử phối cùng "):
+        if text.startswith(prefix):
+            return text.split(" cùng ", 1)[-1] if prefix.startswith("Gợi") else text[len(prefix):]
+    return ""
+
+
+def align_shows(pairs: list[tuple[dict, dict]]) -> list[tuple[dict, dict]]:
+    """Gán clip có 'shows' khớp món đồ đang được nói tới. Clip không khai báo thì dùng được cho mọi câu."""
+    if not any(c.get("shows") for c, _ in pairs):
+        return pairs
+    left, out = list(pairs), []
+    for _, line in pairs:
+        want = norm(_pair_item(line))
+        pick = next((i for i, (c, _) in enumerate(left)
+                     if not want or not c.get("shows") or any(want in norm(x) or norm(x) in want for x in c["shows"])), None)
+        if pick is None:
+            raise Blocked(f"không có clip nào cho thấy {_pair_item(line)}")
+        clip, _ = left.pop(pick)
+        out.append((clip, line))
+    return out
+
+
 def clip_set(clips: list[dict]) -> str:
     return digest(sorted(c["sha256"] for c in clips))
 
@@ -174,6 +198,12 @@ def make_plan(record: dict, clips: list[dict], settings, used, fits=lambda text:
                 problem = "câu mở đầu quá dài"
             else:
                 pairs = [(c, line) for c, line in pairs if fits(line["text"])]
+                if angle == "outfit":
+                    try:
+                        pairs = align_shows(pairs)
+                    except Blocked as exc:
+                        problem = str(exc)
+                        pairs = []
                 if len(pairs) >= video["min_clips"]:
                     frames = allocate([c["duration"] for c, _ in pairs], video)
                 key = clip_set([c for c, _ in pairs])

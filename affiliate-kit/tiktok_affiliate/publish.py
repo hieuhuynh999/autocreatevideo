@@ -53,13 +53,21 @@ class ExportPublisher:
             _copy(preview, folder / "preview.jpg")
         prefix = "[DEMO - KHÔNG ĐĂNG] " if self.settings.demo else ""
         body = "\n".join(s["text"] for s in plan["scenes"])
+        product = {k: current.get(k) for k in ("product_id", "sku", "name", "price_vnd", "stock", "commission_rate", "updated_at")}
+        url = current.get("product_url")
+        if isinstance(url, str) and url.startswith("https://") and " " not in url:
+            product["product_url"] = url
         write_text(folder / "caption.txt",
                    f"{prefix}{plan['title']}: {current['name']}\n{body}\n"
                    "Video có gắn liên kết tiếp thị liên kết, mình có thể nhận hoa hồng.\n"
-                   + ("Giọng đọc trong video do AI tạo.\n" if plan.get("tts") else "") + "#thoitrangnam\n")
+                   + ("Giọng đọc trong video do AI tạo.\n" if plan.get("tts") else "")
+                   + (f"Sản phẩm: {product['product_url']}\n" if product.get("product_url") else "")
+                   + "#thoitrangnam\n")
         if plan.get("tts"):
             write_text(folder / "luu-y-khi-dang.txt", plan["tts"]["disclosure"] + "\n")
-        product = {k: current.get(k) for k in ("product_id", "sku", "name", "price_vnd", "stock", "commission_rate", "updated_at")}
+        url = current.get("product_url")
+        if isinstance(url, str) and url.startswith("https://") and " " not in url:
+            product["product_url"] = url
         write_json(folder / "product.json", {
             "status": STATUS, "demo": self.settings.demo, "channel": self.settings.channel,
             "slot": job["slot"], "slot_time": slot_time, "angle": plan["angle"], **product,
