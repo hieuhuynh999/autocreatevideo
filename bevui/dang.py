@@ -34,7 +34,7 @@ LIMIT = re.compile(
 PUBLIC_MOTION = {
     "Hello": "https://youtube.com/shorts/J8M8aIxC7vE",
     "Goodbye": "https://youtube.com/shorts/1LVjKSV0Ft8",
-    "Apple": "https://youtube.com/shorts/6vuWEEZiTLk",
+    "Apple": "https://youtube.com/shorts/-_Oa81pnYNU",
     "Banana": "https://youtube.com/shorts/ujmqc6e35wg",
     "Orange": "https://youtube.com/shorts/DZ7OD6ztIBQ",
     "Cat": "https://youtube.com/shorts/CLxK9XScWXE",
