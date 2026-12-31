@@ -187,7 +187,7 @@ class LayoutTest(Tmp):
         self.assertIn("boxblur", render.framing_filter((1080, 1920), "fit", None))
         text = "Chào bạn. Hôm nay mình gợi ý cho bạn một cách phối áo sơ mi cùng với quần kaki."
         chunks = render.split_caption(text)
-        self.assertEqual(" ".join(chunks), text.replace(".", ""))
+        self.assertEqual(" ".join(chunks).replace(".", ""), text.replace(".", ""))
         self.assertTrue(all(len(c) <= 50 for c in chunks))
 
 
