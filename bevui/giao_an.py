@@ -251,7 +251,7 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
 
 
 def title_for(lesson: dict) -> str:
-    title = f"{lesson['word']} | {lesson['meaning']} | Bé học tiếng Anh | Bé Vui English"
+    title = f"{lesson['word']} | {lesson['meaning']} | {lesson['meaning']} tiếng Anh | Bé Vui English"
     return title[:100]
 
 
