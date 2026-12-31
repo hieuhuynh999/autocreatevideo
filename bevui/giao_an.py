@@ -117,6 +117,48 @@ LESSONS = (
     ("eat", "hanh-dong", "Eat", "Ăn", "Eat. Eat.", (255, 228, 196)),
     ("pencil", "do-dung", "Pencil", "Bút chì", "This is a pencil.", (255, 236, 180)),
     ("bag", "do-dung", "Bag", "Cái cặp", "This is a bag.", (226, 232, 248)),
+    ("n", "chu-cai", "N", "Chữ N", "N. N is for nest.", (255, 236, 210)),
+    ("o", "chu-cai", "O", "Chữ O", "O. O is for orange.", (255, 220, 170)),
+    ("lion", "con-vat", "Lion", "Con sư tử", "This is a lion.", (255, 228, 180)),
+    ("elephant", "con-vat", "Elephant", "Con voi", "This is an elephant.", (226, 232, 240)),
+    ("nest", "thien-nhien", "Nest", "Tổ chim", "This is a nest.", (244, 228, 196)),
+    ("spoon", "do-dung", "Spoon", "Cái thìa", "This is a spoon.", (230, 236, 248)),
+    ("soup", "do-an", "Soup", "Súp", "This is soup.", (255, 232, 196)),
+    ("mango", "trai-cay", "Mango", "Quả xoài", "This is a mango.", (255, 236, 160)),
+    ("monkey", "con-vat", "Monkey", "Con khỉ", "This is a monkey.", (244, 220, 196)),
+    ("frog", "con-vat", "Frog", "Con ếch", "This is a frog.", (214, 242, 210)),
+    ("gray", "mau-sac", "Gray", "Màu xám", "Gray. This is gray.", (226, 228, 232)),
+    ("arm", "co-the", "Arm", "Cánh tay", "This is my arm.", (255, 236, 214)),
+    ("stand", "hanh-dong", "Stand", "Đứng", "Stand! Stand!", (226, 242, 214)),
+    ("door", "do-dung", "Door", "Cái cửa", "This is a door.", (244, 228, 206)),
+    ("p", "chu-cai", "P", "Chữ P", "P. P is for pig.", (255, 228, 232)),
+    ("q", "chu-cai", "Q", "Chữ Q", "Q. Q is for queen.", (255, 236, 210)),
+    ("bear", "con-vat", "Bear", "Con gấu", "This is a bear.", (244, 228, 206)),
+    ("turtle", "con-vat", "Turtle", "Con rùa", "This is a turtle.", (214, 236, 210)),
+    ("bed", "do-dung", "Bed", "Cái giường", "This is a bed.", (226, 232, 255)),
+    ("window", "do-dung", "Window", "Cửa sổ", "This is a window.", (220, 236, 250)),
+    ("noodles", "do-an", "Noodles", "Mì", "I see noodles.", (255, 236, 190)),
+    ("cheese", "do-an", "Cheese", "Phô mai", "This is cheese.", (255, 244, 180)),
+    ("grass", "thien-nhien", "Grass", "Cỏ", "This is grass.", (214, 236, 196)),
+    ("bee", "con-vat", "Bee", "Con ong", "This is a bee.", (255, 244, 170)),
+    ("open", "hanh-dong", "Open", "Mở", "Open! Open!", (226, 242, 230)),
+    ("close", "hanh-dong", "Close", "Đóng", "Close! Close!", (255, 232, 214)),
+    ("car", "xe-co", "Car", "Xe hơi", "This is a car.", (255, 220, 210)),
+    ("bus", "xe-co", "Bus", "Xe buýt", "This is a bus.", (255, 236, 170)),
+    ("r", "chu-cai", "R", "Chữ R", "R. R is for rabbit.", (255, 230, 240)),
+    ("s", "chu-cai", "S", "Chữ S", "S. S is for sun.", (255, 244, 196)),
+    ("ant", "con-vat", "Ant", "Con kiến", "This is an ant.", (244, 228, 206)),
+    ("snake", "con-vat", "Snake", "Con rắn", "This is a snake.", (214, 236, 196)),
+    ("chair", "do-dung", "Chair", "Cái ghế", "This is a chair.", (244, 228, 206)),
+    ("table", "do-dung", "Table", "Cái bàn", "This is a table.", (236, 228, 214)),
+    ("cookie", "do-an", "Cookie", "Bánh quy", "This is a cookie.", (255, 232, 196)),
+    ("rock", "thien-nhien", "Rock", "Hòn đá", "This is a rock.", (226, 228, 232)),
+    ("hill", "thien-nhien", "Hill", "Ngọn đồi", "This is a hill.", (214, 236, 196)),
+    ("wash", "hanh-dong", "Wash", "Rửa", "Wash! Wash!", (214, 236, 255)),
+    ("tooth", "co-the", "Tooth", "Răng", "This is my tooth.", (240, 246, 255)),
+    ("train", "xe-co", "Train", "Tàu hỏa", "This is a train.", (220, 232, 248)),
+    ("bike", "xe-co", "Bike", "Xe đạp", "This is a bike.", (226, 242, 214)),
+    ("plane", "xe-co", "Plane", "Máy bay", "This is a plane.", (214, 232, 255)),
 )
 
 
@@ -167,17 +209,17 @@ def speak_beats(lesson: dict) -> tuple[tuple[str, str, str, str], ...]:
     meaning = lesson["meaning"]
     if slug in {"hello", "bye", "please", "thankyou"}:
         show = f"{word}!"
-    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown", "purple"}:
+    elif slug in {"red", "blue", "yellow", "green", "pink", "black", "white", "brown", "purple", "gray"}:
         show = f"This is {word.lower()}."
     elif slug in {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}:
         show = f"I see {word.lower()}."
     elif slug in {
-        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
-        "grapes", "milk", "water", "bread", "rice", "juice", "corn",
-        "nose", "ears", "mouth", "feet", "hair", "shoes",
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s",
+        "grapes", "milk", "water", "bread", "rice", "juice", "corn", "soup", "noodles", "cheese",
+        "nose", "ears", "mouth", "feet", "hair", "shoes", "arm", "tooth",
         "mom", "dad", "grandma", "grandpa", "brother", "sister",
-        "sun", "moon", "rain", "cloud", "sky",
-        "jump", "run", "happy", "sad", "sleep", "sit", "walk", "drink", "clap", "eat",
+        "sun", "moon", "rain", "cloud", "sky", "grass",
+        "jump", "run", "happy", "sad", "sleep", "sit", "walk", "drink", "clap", "eat", "stand", "open", "close", "wash",
     }:
         show = lesson["sentence"]
     else:
