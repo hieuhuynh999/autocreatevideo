@@ -1,0 +1,259 @@
+{
+  "products": [
+    {
+      "product_id": "DEMO-1",
+      "sku": "SKU-DEMO-1",
+      "name": "Áo sơ mi Oxford",
+      "category": "men_fashion",
+      "price_vnd": 350000,
+      "stock": 100,
+      "commission_rate": 0.18,
+      "rating": 4.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "xanh nhạt"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "xanh nhạt"
+          }
+        ],
+        "pair_with": [
+          "quần kaki be",
+          "quần jean xanh đậm"
+        ],
+        "material": "cotton Oxford"
+      },
+      "clips": [
+        {
+          "path": "clips/demo1_0.mp4",
+          "color": "xanh nhạt"
+        },
+        {
+          "path": "clips/demo1_1.mp4",
+          "color": "xanh nhạt"
+        },
+        {
+          "path": "clips/demo1_2.mp4",
+          "color": "xanh nhạt"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-2",
+      "sku": "SKU-DEMO-2",
+      "name": "Áo polo dệt kim",
+      "category": "men_fashion",
+      "price_vnd": 290000,
+      "stock": 120,
+      "commission_rate": 0.15,
+      "rating": 4.8,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "xanh rêu"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "xanh rêu"
+          }
+        ],
+        "size_chart": [
+          {
+            "size": "M",
+            "chest_cm": 104,
+            "length_cm": 70
+          },
+          {
+            "size": "L",
+            "chest_cm": 108,
+            "length_cm": 72
+          },
+          {
+            "size": "XL",
+            "chest_cm": 112,
+            "length_cm": 74
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo2_0.mp4",
+          "color": "xanh rêu"
+        },
+        {
+          "path": "clips/demo2_1.mp4",
+          "color": "xanh rêu"
+        },
+        {
+          "path": "clips/demo2_2.mp4",
+          "color": "xanh rêu"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-3",
+      "sku": "SKU-DEMO-3",
+      "name": "Áo thun cổ tròn",
+      "category": "men_fashion",
+      "price_vnd": 199000,
+      "stock": 140,
+      "commission_rate": 0.12,
+      "rating": 4.8,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "trắng",
+          "đen",
+          "xám"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "trắng, đen, xám"
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo3_0.mp4",
+          "color": "trắng"
+        },
+        {
+          "path": "clips/demo3_1.mp4",
+          "color": "đen"
+        },
+        {
+          "path": "clips/demo3_2.mp4",
+          "color": "xám"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-4",
+      "sku": "SKU-DEMO-4",
+      "name": "Áo khoác bomber",
+      "category": "men_fashion",
+      "price_vnd": 590000,
+      "stock": 160,
+      "commission_rate": 0.1,
+      "rating": 4.7,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "nâu",
+          "đen"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "nâu, đen"
+          }
+        ],
+        "pair_with": [
+          "quần âu đen"
+        ],
+        "fit": "regular"
+      },
+      "clips": [
+        {
+          "path": "clips/demo4_0.mp4",
+          "color": "nâu"
+        },
+        {
+          "path": "clips/demo4_1.mp4",
+          "color": "đen"
+        },
+        {
+          "path": "clips/demo4_2.mp4",
+          "color": "nâu"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-5",
+      "sku": "SKU-DEMO-5",
+      "name": "Áo len cổ lọ",
+      "category": "men_fashion",
+      "price_vnd": 420000,
+      "stock": 180,
+      "commission_rate": 0.2,
+      "rating": 4.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "kem"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "kem"
+          }
+        ],
+        "pair_with": [
+          "quần âu"
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo5_0.mp4",
+          "color": "kem",
+          "licensed": true
+        },
+        {
+          "path": "clips/demo5_1.mp4",
+          "color": "kem",
+          "licensed": true
+        }
+      ],
+      "rights_approved": true
+    },
+    {
+      "product_id": "DEMO-6",
+      "sku": "SKU-DEMO-6",
+      "name": "Áo ba lỗ",
+      "category": "men_fashion",
+      "price_vnd": 150000,
+      "stock": 200,
+      "commission_rate": 0.2,
+      "rating": 3.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "đen"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "đen"
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo6_0.mp4",
+          "color": "đen"
+        },
+        {
+          "path": "clips/demo6_1.mp4",
+          "color": "đen"
+        }
+      ]
+    }
+  ]
+}

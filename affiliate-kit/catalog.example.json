@@ -1,0 +1,61 @@
+{
+  "products": [
+    {
+      "product_id": "P1001",
+      "sku": "SM-OXFORD-01",
+      "name": "Áo sơ mi Oxford",
+      "category": "men_fashion",
+      "price_vnd": 350000,
+      "stock": 100,
+      "commission_rate": 0.18,
+      "rating": 4.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Phiếu thông số của nhà cung cấp (ví dụ)",
+        "colors": [
+          "xanh nhạt"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "xanh nhạt"
+          }
+        ],
+        "pair_with": [
+          "quần kaki be",
+          "quần jean xanh đậm"
+        ],
+        "material": "cotton Oxford",
+        "size_chart": [
+          {
+            "size": "M",
+            "chest_cm": 104,
+            "length_cm": 70
+          },
+          {
+            "size": "L",
+            "chest_cm": 108,
+            "length_cm": 72
+          },
+          {
+            "size": "XL",
+            "chest_cm": 112,
+            "length_cm": 74
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/sm-oxford-01-a.mp4",
+          "color": "xanh nhạt"
+        },
+        {
+          "path": "clips/sm-oxford-01-b.mp4",
+          "color": "xanh nhạt"
+        }
+      ],
+      "updated_at": "2026-01-01T00:30:00+07:00"
+    }
+  ]
+}

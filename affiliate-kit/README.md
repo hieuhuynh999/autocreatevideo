@@ -1,0 +1,133 @@
+# affiliate-kit: chuẩn bị video TikTok Affiliate thời trang nam
+
+Bộ công cụ chạy offline trên máy của bạn. Nó chọn sản phẩm từ dữ liệu shop gửi, kiểm tra quyền dùng clip, viết kịch bản, dựng video dọc, kiểm tra kỹ thuật rồi xuất gói chờ duyệt.
+
+**Hệ thống không đăng bài, không mở LIVE, không gọi mạng và không cần token.** Trạng thái cuối là `READY_FOR_REVIEW`. Bạn tự xem lại, đăng và gắn sản phẩm trên TikTok.
+
+## Cài đặt (Windows, Python 3.11 trở lên)
+
+```bat
+cd affiliate-kit
+py -3 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Trên Linux dùng `python3 -m venv .venv` và `source .venv/bin/activate`.
+
+## Chạy thử
+
+```bat
+python -m unittest discover -v
+python -m tiktok_affiliate doctor
+python -m tiktok_affiliate demo
+```
+
+`demo` dùng dữ liệu giả lập trong `fixtures/`, clip thử do FFmpeg tạo và đồng hồ giả lập chạy hết 13 mốc của ngày 31/12/2026. Kết quả nằm riêng trong `demo-run/output/2026-12-31/`. Mở `report.html` để xem toàn bộ. Chạy lại lần hai sẽ không tạo job trùng. Muốn làm lại từ đầu thì xóa thư mục `demo-run`.
+
+## Lịch hằng ngày (giờ Việt Nam)
+
+| Giờ | Việc | Hệ thống làm gì |
+|---|---|---|
+| 00:00 | Tổng hợp doanh thu | Nhập `inputs/metrics.csv` nếu có |
+| 01:00 | Đồng bộ sản phẩm | Đọc `inputs/catalog.json` |
+| 02:00 | Đồng bộ video | Đối chiếu clip với `inputs/manifest.json` |
+| 03:00 | Lựa chọn sản phẩm | Chấm điểm và gán slot |
+| 04:00 | Tạo kịch bản | Kiểm tra lại và ghi `script.json` |
+| 05:00 | Render | Dựng lần lượt từng video |
+| 06:30 | Kiểm tra chất lượng | Giải mã toàn bộ, đo kích thước, thời lượng, cảnh tối, chữ tràn, quyền |
+| 08:00, 11:30, 17:30 | Khung đăng | Kiểm tra lại giá, tồn, quyền rồi xuất gói chờ duyệt |
+| 19:00 | Chuẩn bị LIVE | Ghi `live-plan.txt` cho người dẫn |
+| 20:00 | Khung video tối | Xuất gói slot 4 |
+| 23:00 | Báo cáo và tối ưu | Cập nhật doanh thu, ghi `report.html` kèm gợi ý |
+
+`run-daily` chạy mọi bước đã tới giờ trong hôm nay và bỏ qua bước đã xong. Nó không chạy bù ngày trước. Khung đăng trễ quá 90 phút bị bỏ. Nếu feed chưa tới, lần chạy sau trong cùng ngày sẽ thử lại.
+
+Mặc định tối đa 4 video/ngày. Nếu tài khoản của bạn đang bị giới hạn số video gắn giỏ, hãy giảm `max_videos_per_day`. Khi giảm, các khung muộn được giữ lại.
+
+## Lệnh
+
+| Lệnh | Tác dụng |
+|---|---|
+| `doctor` | Kiểm tra môi trường |
+| `demo` | Chạy bản demo |
+| `plan` | Đồng bộ, chọn hàng, tạo kịch bản ngay |
+| `render` | Render và kiểm tra chất lượng ngay |
+| `run-daily` | Chạy theo lịch, gồm cả xuất gói ở khung đăng |
+| `report` | Xuất báo cáo |
+| `live-plan` | Soạn nội dung LIVE |
+| `hash <file>` | Tính SHA256 để điền manifest |
+
+## Dùng dữ liệu thật
+
+Chép `settings.toml` thành `settings.local.toml` rồi sửa trên bản đó. Đặt dữ liệu như sau:
+
+```
+inputs/
+  catalog.json     dữ liệu shop gửi, cập nhật mỗi ngày
+  manifest.json    danh sách quyền do bạn duyệt
+  metrics.csv      tùy chọn
+  clips/           video gốc
+  evidence/        văn bản cho phép dùng clip
+```
+
+### Catalog
+
+Xem `catalog.example.json`. `updated_at` phải có múi giờ và không cũ quá 24 giờ. `commission_rate` ghi dạng 0.15 cho 15%. Chỉ đặt `facts.verified = true` sau khi đã đối chiếu với nguồn ghi ở `facts.source`.
+
+Kịch bản có ba góc: phối đồ (cần `pair_with`), chọn size (cần `size_chart`) và phân biệt màu (cần clip của ít nhất hai màu). Mỗi câu chỉ dùng dữ kiện có sẵn. Cùng một sản phẩm với cùng một góc, hoặc cùng một bộ clip, sẽ không được dùng lại. Clip không bị lặp để kéo dài.
+
+### Duyệt manifest
+
+1. Xin shop văn bản cho phép (mẫu ở dưới) và lưu vào `inputs/evidence/`.
+2. Chép `manifest.example.json` thành `inputs/manifest.json`.
+3. Điền từng clip. Lấy `sha256` bằng `python -m tiktok_affiliate hash inputs\clips\ten.mp4`.
+4. Xem clip để xác nhận đúng `sku` và `color`.
+5. Điền `owner`, `approved_by`, `expires_at`, đặt `tiktok_commercial` và `edit_allowed` là `true`.
+6. `model_scope`: `none` nếu không có người mẫu, `allowed` nếu có quyền. `audio_scope`: `none`, `allowed` hoặc `denied`. Âm thanh gốc của clip luôn bị tắt.
+
+Cờ tự khai trong catalog bị bỏ qua. Clip bị thay nội dung sẽ lệch SHA256 và bị chặn.
+
+### Giọng đọc (tùy chọn)
+
+Thêm vào sản phẩm `"voices": {"outfit": "voice/a.wav"}` và thêm một mục manifest có `"kind": "voice"`, `"angle": "outfit"`, `"audio_scope": "allowed"`. File phải ngắn hơn video. Không có giọng đọc thì video chỉ có phụ đề.
+
+### Mẫu xin quyền dùng clip
+
+> Chào [tên shop], mình là [tên], chủ kênh TikTok [tên kênh]. Mình xin phép dùng các video [liệt kê file] của sản phẩm [tên, SKU, màu] để làm video tiếp thị liên kết trên TikTok. Mong shop xác nhận bằng văn bản: (1) shop sở hữu hoặc có quyền cấp phép các video này; (2) cho phép dùng thương mại trên TikTok; (3) cho phép cắt, ghép và chèn chữ; (4) người mẫu trong video đã đồng ý cho mục đích này; (5) phạm vi sử dụng âm thanh; (6) thời hạn cho phép đến ngày [ngày]. Cảm ơn shop.
+
+### Thay nguồn feed
+
+Viết một script chuyển dữ liệu của nhà cung cấp sang cấu trúc `catalog.example.json`, giữ nguyên thời điểm cập nhật gốc, rồi ghi đè `inputs/catalog.json`. Không cần sửa code trong `tiktok_affiliate/`.
+
+### Số liệu
+
+`inputs/metrics.csv` có các cột `date,product_id,views,clicks,settled_commission_vnd`. Để trống ô chưa có số liệu. Hoa hồng trên 1.000 lượt xem = tổng hoa hồng đã quyết toán × 1000 / tổng lượt xem, chỉ tính các dòng có đủ hai số. Hệ thống chỉ gợi ý và không tự đổi trọng số.
+
+### LIVE
+
+Đặt `host_available = true` khi có người dẫn thật. Nếu không có, phiên LIVE bị bỏ và sản phẩm tốt nhất được xếp vào khung tối trước.
+
+## Hẹn giờ trên Windows
+
+```bat
+powershell -ExecutionPolicy Bypass -File scripts\install_task.ps1
+powershell -ExecutionPolicy Bypass -File scripts\uninstall_task.ps1
+```
+
+Task chạy dưới tài khoản đang đăng nhập, không cần quyền admin. Máy phải bật và đặt múi giờ UTC+7. Sau khi sửa giờ trong cấu hình, chạy lại `install_task.ps1`.
+
+## Kết quả và xử lý lỗi
+
+- Gói chờ duyệt: `output/YYYY-MM-DD/slot-N/` gồm `video.mp4`, `caption.txt`, `product.json`, `qc.json`, `preview.jpg`.
+- File trung gian: `data/work/`. Bạn tự dọn khi cần. Hệ thống không xóa clip gốc.
+- Log xoay vòng: `logs/run.log`.
+- Lỗi tạm thời được thử lại tối đa 2 lần. Lỗi quyền, SKU, giá, tồn kho chuyển sang `BLOCKED` ngay.
+- Nếu máy tắt giữa lúc render, job được thu hồi sau khi hết 30 phút giữ chỗ.
+- Ổ đĩa còn dưới 10 GB thì dừng render.
+
+Kiểm tra tự động không xác nhận được hình trong video có đúng mẫu áo hay không. Hãy xem lại từng video trước khi đăng.
+
+## Nguồn tham khảo
+
+Cách gọi FFmpeg, đọc thông tin video, ngắt dòng chữ, vùng an toàn và phát hiện cảnh tối được chuyển thể từ `us-daily/cat_short.py`, `us-daily/lam_short.py` và `us-daily/kiem_dinh.py`.
