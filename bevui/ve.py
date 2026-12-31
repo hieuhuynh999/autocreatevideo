@@ -273,15 +273,41 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
             draw.line((cx + int(18 * s * dx), cy + int(22 * s), cx + int(78 * s * dx), cy + int(8 * s)), fill=INK, width=3)
             draw.line((cx + int(18 * s * dx), cy + int(30 * s), cx + int(82 * s * dx), cy + int(34 * s)), fill=INK, width=3)
     elif slug == "dog":
-        draw.ellipse(box(-86, -48, 86, 92), fill=(206, 146, 78), outline=INK, width=5)
+        wag = int(math.sin(phase / 1.7) * 16)
+        draw.arc(box(48, 8, 148, 96 + wag), 200, 30, fill=(168, 104, 52), width=14)
+        draw.ellipse(box(-78, 18, 86, 118), fill=(206, 146, 78), outline=INK, width=5)
+        draw.ellipse(box(-70, -78, 70, 58), fill=(214, 156, 86), outline=INK, width=5)
         flap = int(math.sin(phase / 2) * 8)
-        draw.ellipse(box(-124, -18 + flap, -52, 58 + flap), fill=(168, 104, 52), outline=INK, width=4)
-        draw.ellipse(box(52, -18 - flap, 124, 58 - flap), fill=(168, 104, 52), outline=INK, width=4)
-        draw.ellipse(box(-28, -8, -8, 14), fill=INK)
-        draw.ellipse(box(8, -8, 28, 14), fill=INK)
-        draw.ellipse(box(-16, 22, 16, 48), fill=(70, 42, 32))
+        draw.ellipse(box(-118, -48 + flap, -48, 36 + flap), fill=(168, 104, 52), outline=INK, width=4)
+        draw.ellipse(box(48, -48 - flap, 118, 36 - flap), fill=(168, 104, 52), outline=INK, width=4)
+        draw.ellipse(box(-32, -28, -8, 0), fill=INK)
+        draw.ellipse(box(8, -28, 32, 0), fill=INK)
+        draw.ellipse(box(-26, -24, -16, -12), fill=WHITE)
+        draw.ellipse(box(16, -24, 26, -12), fill=WHITE)
+        draw.ellipse(box(-18, 6, 18, 36), fill=(70, 42, 32))
+        draw.ellipse(box(-8, 12, 4, 22), fill=(120, 78, 64))
+        draw.arc(box(-22, 28, 22, 52), 20, 160, fill=INK, width=3)
     elif slug == "rabbit":
-        rabbit(draw, cx, cy + 10, 1.05 * s, "hop", phase)
+        hop = -int(abs(math.sin(phase / 2.2)) * 16 * s)
+        cy = cy + hop
+        draw.ellipse(box(-78, 8, 78, 108), fill=(214, 168, 122), outline=INK, width=5)
+        draw.ellipse(box(58, 48, 104, 92), fill=(236, 214, 196), outline=INK, width=4)
+        draw.ellipse(box(-62, -58, 62, 52), fill=(226, 184, 140), outline=INK, width=5)
+        draw.ellipse(box(-48, -128, -16, -36), fill=(226, 184, 140), outline=INK, width=4)
+        draw.ellipse(box(16, -128, 48, -36), fill=(226, 184, 140), outline=INK, width=4)
+        draw.ellipse(box(-40, -112, -24, -48), fill=PINK)
+        draw.ellipse(box(24, -112, 40, -48), fill=PINK)
+        blink = phase % 14 < 2
+        if blink:
+            draw.arc(box(-34, -18, -8, 6), 200, 340, fill=INK, width=4)
+            draw.arc(box(8, -18, 34, 6), 200, 340, fill=INK, width=4)
+        else:
+            draw.ellipse(box(-32, -20, -10, 6), fill=INK)
+            draw.ellipse(box(10, -20, 32, 6), fill=INK)
+            draw.ellipse(box(-26, -16, -16, -6), fill=WHITE)
+            draw.ellipse(box(16, -16, 26, -6), fill=WHITE)
+        draw.ellipse(box(-10, 8, 10, 24), fill=(214, 110, 120))
+        draw.arc(box(-18, 18, 18, 40), 20, 160, fill=INK, width=3)
     elif slug in {"hello", "bye", "please", "thankyou"}:
         wave = int(math.sin(phase / 1.6) * 18)
         draw.rounded_rectangle(box(-70, -10, 78, 108), radius=36, fill=(255, 214, 170), outline=INK, width=5)
@@ -292,13 +318,23 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.ellipse(box(-78, 18, -28, 78), fill=(255, 214, 170), outline=INK, width=4)
     elif slug in {"red", "blue", "yellow", "green"}:
         color = {"red": (220, 48, 58), "blue": (50, 110, 220), "yellow": (250, 210, 40), "green": (50, 170, 80)}[slug]
-        draw.rounded_rectangle(box(-108, -96, 108, 96), radius=36, fill=color, outline=INK, width=5)
+        shine = {"red": (255, 150, 150), "blue": (160, 200, 255), "yellow": (255, 244, 160), "green": (160, 230, 170)}[slug]
+        draw.ellipse(box(-112, -112, 112, 112), fill=color, outline=INK, width=6)
+        draw.ellipse(box(-62, -68, -12, -18), fill=shine)
     elif slug in {"one", "two", "three"}:
-        draw.ellipse(box(-108, -108, 108, 108), fill=WHITE, outline=BLUE, width=10)
-        label = {"one": "1", "two": "2", "three": "3"}[slug]
-        face = font(int(120 * s))
+        count = {"one": 1, "two": 2, "three": 3}[slug]
+        label = str(count)
+        face = font(int(110 * s))
         box_t = draw.textbbox((0, 0), label, font=face)
-        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(78 * s)), label, font=face, fill=INK)
+        draw.text((cx - (box_t[2] - box_t[0]) // 2, cy - int(168 * s)), label, font=face, fill=INK)
+        radius = 78 if count == 1 else 58
+        span = 0 if count == 1 else 108
+        start = -((count - 1) * span) // 2
+        for index in range(count):
+            ax = start + index * span
+            draw.ellipse(box(ax - radius, -8, ax + radius, radius * 2 - 8), fill=(228, 42, 54), outline=INK, width=5)
+            draw.ellipse(box(ax - radius // 2, 8, ax - radius // 6, 8 + radius // 2), fill=(255, 150, 150))
+            draw.rectangle(box(ax - 6, -28, ax + 6, 0), fill=(90, 60, 30))
     elif slug == "b":
         draw.ellipse(box(-96, -96, 96, 96), fill=(255, 120, 70), outline=INK, width=5)
         draw.arc(box(-70, -20, 70, 70), 200, 340, fill=WHITE, width=8)
