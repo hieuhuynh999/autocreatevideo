@@ -13,6 +13,8 @@
     "ESP32 đọc cảm biến analog bằng ADC",
     "ESP32 đọc nút nhấn bằng INPUT_PULLUP",
     "ESP32 đổi số analogRead sang millivolt",
-    "Tóm tắt nhanh: ESP32 làm được gì và code ra sao"
+    "STM32 là gì? Cách lập trình và 4 đồ án cho người mới",
+    "Tóm tắt nhanh: ESP32 làm được gì và code ra sao",
+    "Tóm tắt nhanh: STM32 mạnh ở đâu, code thế nào"
   ]
 }
