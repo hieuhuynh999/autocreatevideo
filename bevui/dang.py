@@ -520,7 +520,8 @@ def upload_one(page, folder: Path, item: dict) -> str:
     click_upload(page)
     page.wait_for_timeout(1500)
     stop_if_limited(page)
-    page.locator("input[type=file]").first.set_input_files(str(video))
+    # File video dài gần 50 MB cần hơn 30 giây mặc định để chuyển vào trình duyệt.
+    page.locator("input[type=file]").first.set_input_files(str(video), timeout=300_000)
     title = page.locator("#title-textarea #textbox").first
     for _ in range(60):
         stop_if_limited(page)
