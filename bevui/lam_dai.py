@@ -31,7 +31,11 @@ def render_clip(work: Path, name: str, lesson: dict, line: str, pose: str, speec
     mp3 = work / f"{name}.mp3"
     mp4 = work / f"{name}.mp4"
     if not mp3.exists() or mp3.stat().st_size < 500:
-        dung.speak(speech, mp3)
+        raw_voice = work / f"{name}-raw.mp3"
+        dung.speak(speech, raw_voice)
+        keep = 1.05 if speech.startswith("Say ") else 0.45
+        dung.trim_pause(raw_voice, mp3, keep=keep)
+        raw_voice.unlink(missing_ok=True)
     dung.frames_clip(work / f"{name}-%d.png", mp3, mp4, (1280, 720), fps=10)
     return boxes
 
@@ -80,7 +84,8 @@ def build(day: str) -> Path:
     clips = []
     layout = []
     intro_lesson = lessons[0]
-    boxes = render_clip(work, "intro", intro_lesson, "Ôn lại cùng Thỏ thầy", "wave", "Hello! Let's learn English with Bunny Teacher.")
+    first = intro_lesson["word"]
+    boxes = render_clip(work, "intro", intro_lesson, "Ôn lại cùng Thỏ thầy", "wave", f"Look! {first}!")
     clips.append(work / "intro.mp4")
     layout.append({"beat": "intro", "boxes": boxes})
     step = 1
