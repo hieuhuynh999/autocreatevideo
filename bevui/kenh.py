@@ -21,7 +21,7 @@ CLEANUP = (
     "Giữ công khai các Short chữ chuyển động. Không lấy view từ video đã chuyển riêng tư.",
     "Đăng đều lúc 19:00 giờ Việt Nam. Nếu từ trong ngày đã công khai thì đăng gói kế tiếp đã kiểm đạt.",
     "Tiêu đề mở đầu bằng từ tiếng Anh để phụ huynh tìm thấy.",
-    "Giữ playlist Chào hỏi, Trái cây, Con vật. Thêm Màu sắc và Số đếm khi các từ đó đã công khai.",
+    "Giữ playlist Chào hỏi, Trái cây, Con vật. Tạo sẵn playlist chủ đề còn thiếu trước ngày từ đó được đăng.",
     "Short mới đăng lúc 19:00 phải được gắn vào playlist đúng chủ đề.",
 )
 
