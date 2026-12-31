@@ -61,7 +61,7 @@ def _extra(record: dict) -> list[dict]:
                            say=f"Theo thông tin của cửa hàng, chất liệu của sản phẩm là {material}."))
     if shape:
         lines.append(_line(f"Form dáng theo shop: {shape}", record, "facts.fit",
-                           say=f"Về form dáng, cửa hàng ghi là {shape}."))
+                           say=f"Còn về form dáng của mẫu này, thông tin cửa hàng cung cấp là {shape}."))
     if colors:
         lines.append(_line(f"Màu theo thông tin shop: {', '.join(colors)}", record, "facts.colors",
                            say=f"Theo thông tin của cửa hàng, mẫu này có màu {_join(colors)}."))
@@ -94,8 +94,9 @@ def _build(record: dict, clips: list[dict], angle: str, limit: int) -> list[tupl
         for i, clip in enumerate(chosen):
             color = clean(clip["color"])
             text = f"{name}: màu {color}" if i == 0 else f"Cùng mẫu, màu {color}"
-            say = (f"Đây là {name}, phiên bản màu {color}. Mình cùng xem qua các màu khác nhé." if i == 0
-                   else (f"Vẫn là mẫu đó, nhưng lần này là màu {color}." if i == 1 else f"Tiếp theo là màu {color}."))
+            say = (f"Chào bạn. Đây là {name}, phiên bản màu {color}. Mình cùng xem qua các màu khác nhé." if i == 0
+                   else (f"Vẫn là mẫu đó, nhưng lần này là phiên bản màu {color}. Bạn xem kỹ màu trong video nhé." if i == 1
+                         else f"Tiếp theo là phiên bản màu {color} của cùng mẫu này."))
             line = _line(text, record, *(("name", "facts.colors") if i == 0 else ("facts.colors",)), say=say)
             line["evidence"].append({"field": "manifest.color", "value": clip["color"], "source": clip["evidence"]})
             pairs.append((clip, line))
@@ -106,15 +107,15 @@ def _build(record: dict, clips: list[dict], angle: str, limit: int) -> list[tupl
         if not items:
             return []
         lines = [_line(f"Gợi ý phối {name} cùng {items[0]}", record, "name", "facts.pair_with",
-                       say=f"Hôm nay mình gợi ý cách phối {name} cùng {items[0]}.")]
+                       say=f"Chào bạn. Hôm nay mình gợi ý cho bạn một cách phối {name} cùng với {items[0]}.")]
         lines += [_line(f"Hoặc thử phối cùng {item}", record, "facts.pair_with",
-                        say=f"Nếu muốn đổi kiểu, bạn có thể thử phối cùng {item}.") for item in items[1:]]
+                        say=f"Còn nếu muốn đổi sang một kiểu khác, bạn có thể thử phối mẫu này cùng với {item}.") for item in items[1:]]
     elif angle == "size":
         rows = size_rows(facts)
         if not rows:
             return []
         lines = [_line(f"Chọn size {name} theo bảng của shop", record, "name", "facts.size_chart",
-                       say=f"Cùng xem bảng size của {name} do cửa hàng cung cấp nhé.")]
+                       say=f"Chào bạn. Trước khi đặt {name}, mình cùng xem qua bảng size do cửa hàng cung cấp nhé.")]
         for i in range(0, len(rows), 2):
             group = rows[i:i + 2]
             text = "\n".join(f"{r['size']}: ngực {_num(r['chest_cm'])}, dài {_num(r['length_cm'])} cm" for r in group)
@@ -213,5 +214,7 @@ def speech_lines(plan: dict, record: dict) -> list[str]:
     clips = [{"color": s["color"], "evidence": s["evidence"][-1]["source"]} for s in plan["scenes"]]
     table = {line["text"]: line["say"] for _, line in build(record, clips, plan["angle"], len(clips), speech=True)}
     lines = [table[s["text"]] for s in plan["scenes"]]
+    if plan["angle"] != "color":
+        lines[0] += f" Mẫu trong video có màu {clean(plan['scenes'][0]['color'])}."
     lines[-1] += " Bạn bấm vào giỏ hàng để xem chi tiết nhé."
     return lines
