@@ -167,6 +167,8 @@ def _new_long_errors(folder: Path) -> list[str]:
     errors = _common_errors(name, video, meta, (1280, 720), NEW_LONG)
     if not (folder / "thumbnail-dai.png").exists():
         errors.append(f"{name}: thiếu ảnh thu nhỏ")
+    if video.stat().st_size > 47_000_000:
+        errors.append(f"{name}: file {video.stat().st_size / 1e6:.1f} MB vượt mức 47 MB để tải lên")
     chapter = meta.get("chapter")
     if not chu_de.chapter_parts(chapter):
         return errors + [f"{name}: chặng không có trong bevui/ke_hoach.txt"]

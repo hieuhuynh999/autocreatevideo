@@ -257,6 +257,20 @@ def draw(args):
     return dest
 
 
+UPLOAD_MAX = 47_000_000  # Chrome qua CDP không nhận file trên 50 MB
+
+
+def fit_upload(dest):
+    """Hạ dần chất lượng hình tới khi file đủ nhỏ để tải lên. Tiếng giữ nguyên."""
+    for crf in (22, 25, 28, 31):
+        if dest.stat().st_size <= UPLOAD_MAX:
+            return
+        tmp = dest.with_name("nen.mp4")
+        _ff("-i", dest, "-map", "0:v", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp)
+        tmp.replace(dest)
+
+
 def _ff(*args):
     subprocess.run([dung.ffmpeg(), "-y", "-loglevel", "error", *map(str, args)], check=True)
 
@@ -329,6 +343,7 @@ def build_day(folder, chapter):
     _ff("-i", work / "hinh.mp4", "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
         "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", SR, "-ac", 2, "-c:a", "aac", "-b:a", "160k",
         "-t", f"{total:.3f}", "-movflags", "+faststart", final)
+    fit_upload(final)
 
     # Cắt tiếng trực tiếp từ video dài; hình là cùng đoạn đó xếp lại theo khung dọc.
     length = cut["end"] - cut["start"]
