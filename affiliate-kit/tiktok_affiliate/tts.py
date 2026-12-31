@@ -148,7 +148,8 @@ def narrate(plan: dict, lines: list[str], lengths: list[float], dest: Path, sett
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(rate)
-        w.writeframes(bytes(track))
+        # Bớt 20 ms im lặng cuối để số đo làm tròn của FFmpeg không vượt độ dài video.
+        w.writeframes(bytes(track[:-(rate // 50) * 2]))
     os.replace(part, dest)
     timed = copy.deepcopy(plan)
     for scene, count, line in zip(timed["scenes"], frames, lines):

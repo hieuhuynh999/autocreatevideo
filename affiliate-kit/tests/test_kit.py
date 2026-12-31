@@ -274,6 +274,17 @@ class TTSTest(Tmp):
         with self.assertRaises(Blocked):
             tts.retime([20, 3], [12, 12], video)
 
+    def test_track_fits_rounded_duration(self):
+        p = product()
+        plan = script.make_plan(p, clips_for(p), self.s, (set(), set(), set()))
+        lines = script.speech_lines(plan, p)
+        dest = self.tmp / "v.wav"
+        with mock.patch.object(tts, "_worker", side_effect=fake_worker(6.75)):
+            timed = tts.narrate(plan, lines, [12.0] * len(lines), dest, self.s)
+        total = sum(s["frames"] for s in timed["scenes"]) / 24
+        self.assertGreater(total, 20)
+        self.assertLessEqual(render.probe(dest)["duration"], total)
+
     def test_missing_library(self):
         with mock.patch.object(tts, "installed", return_value=False), self.assertRaises(tts.TTSUnavailable):
             tts.setup(self.s)
