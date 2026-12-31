@@ -1,0 +1,286 @@
+{
+  "products": [
+    {
+      "product_id": "DEMO-1",
+      "sku": "SKU-DEMO-1",
+      "name": "Áo sơ mi đỏ cam",
+      "category": "men_fashion",
+      "price_vnd": 350000,
+      "stock": 100,
+      "commission_rate": 0.18,
+      "rating": 4.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "đỏ cam"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có màu gì?",
+            "a": "đỏ cam"
+          }
+        ],
+        "pair_with": [
+          "áo khoác màu kem"
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo1_0.mp4",
+          "color": "đỏ cam",
+          "focus_x": 0.46,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-standing-near-a-skyscraper-1614/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
+        },
+        {
+          "path": "clips/demo1_1.mp4",
+          "color": "đỏ cam",
+          "focus_x": 0.46,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-posing-on-the-street-in-the-city-4526/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
+        },
+        {
+          "path": "clips/demo1_2.mp4",
+          "color": "đỏ cam",
+          "focus_x": 0.5,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-young-man-texting-on-his-smartphone-8075/1080p.mp4",
+          "shows": [
+            "áo khoác màu kem"
+          ]
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-2",
+      "sku": "SKU-DEMO-2",
+      "name": "Áo gile xanh navy",
+      "category": "men_fashion",
+      "price_vnd": 290000,
+      "stock": 120,
+      "commission_rate": 0.15,
+      "rating": 4.8,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "xanh navy"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có màu gì?",
+            "a": "xanh navy"
+          }
+        ],
+        "size_chart": [
+          {
+            "size": "M",
+            "chest_cm": 104,
+            "length_cm": 70
+          },
+          {
+            "size": "L",
+            "chest_cm": 108,
+            "length_cm": 72
+          },
+          {
+            "size": "XL",
+            "chest_cm": 112,
+            "length_cm": 74
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo2_0.mp4",
+          "color": "xanh navy",
+          "focus_x": 0.6,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-man-walks-into-a-street-and-looks-around-confidently-492/1080p.mp4"
+        },
+        {
+          "path": "clips/demo2_1.mp4",
+          "color": "xanh navy",
+          "focus_x": 0.57,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-man-calling-his-friend-while-standing-in-the-street-9762/1080p.mp4"
+        },
+        {
+          "path": "clips/demo2_2.mp4",
+          "color": "xanh navy",
+          "focus_x": 0.42,
+          "source_url": "https://cdn.coverr.co/videos/coverr-a-man-looking-at-his-phone-while-walking-around-the-city-5529/1080p.mp4"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-3",
+      "sku": "SKU-DEMO-3",
+      "name": "Áo sơ mi caro",
+      "category": "men_fashion",
+      "price_vnd": 199000,
+      "stock": 140,
+      "commission_rate": 0.12,
+      "rating": 4.8,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "xám caro"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có màu gì?",
+            "a": "xám caro"
+          }
+        ],
+        "pair_with": [
+          "quần jean xanh"
+        ],
+        "fit": "rộng vừa"
+      },
+      "clips": [
+        {
+          "path": "clips/demo3_0.mp4",
+          "color": "xám caro",
+          "focus_x": 0.6,
+          "source_url": "https://cdn.coverr.co/videos/coverr-man-standing-on-a-field-9569/1080p.mp4"
+        },
+        {
+          "path": "clips/demo3_1.mp4",
+          "color": "xám caro",
+          "focus_x": 0.62,
+          "source_url": "https://cdn.coverr.co/videos/coverr-man-putting-his-hands-behind-his-head-5487/1080p.mp4"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-4",
+      "sku": "SKU-DEMO-4",
+      "name": "Áo sơ mi khoác ngoài",
+      "category": "men_fashion",
+      "price_vnd": 590000,
+      "stock": 160,
+      "commission_rate": 0.1,
+      "rating": 4.7,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "kem"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có màu gì?",
+            "a": "kem"
+          }
+        ],
+        "pair_with": [
+          "quần sáng màu",
+          "áo thun trắng"
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo4_1.mp4",
+          "color": "kem",
+          "focus_x": 0.63,
+          "source_url": "https://cdn.coverr.co/videos/coverr-man-on-a-rooftop-terrace-1059/1080p.mp4"
+        },
+        {
+          "path": "clips/demo4_0.mp4",
+          "color": "kem",
+          "focus_x": 0.62,
+          "source_url": "https://cdn.coverr.co/videos/coverr-man-enjoying-a-rooftop-view-4498/1080p.mp4"
+        },
+        {
+          "path": "clips/demo4_2.mp4",
+          "color": "kem",
+          "focus_x": 0.55,
+          "source_url": "https://cdn.coverr.co/videos/coverr-man-looking-in-his-bag-2842/1080p.mp4"
+        }
+      ]
+    },
+    {
+      "product_id": "DEMO-5",
+      "sku": "SKU-DEMO-5",
+      "name": "Áo len cổ lọ",
+      "category": "men_fashion",
+      "price_vnd": 420000,
+      "stock": 180,
+      "commission_rate": 0.2,
+      "rating": 4.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "kem"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "kem"
+          }
+        ],
+        "pair_with": [
+          "quần âu"
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo5_0.mp4",
+          "color": "kem",
+          "licensed": true
+        },
+        {
+          "path": "clips/demo5_1.mp4",
+          "color": "kem",
+          "licensed": true
+        }
+      ],
+      "rights_approved": true
+    },
+    {
+      "product_id": "DEMO-6",
+      "sku": "SKU-DEMO-6",
+      "name": "Áo ba lỗ",
+      "category": "men_fashion",
+      "price_vnd": 150000,
+      "stock": 200,
+      "commission_rate": 0.2,
+      "rating": 3.9,
+      "shop_rating": 4.8,
+      "facts": {
+        "verified": true,
+        "source": "Dữ liệu giả lập cho bản demo",
+        "colors": [
+          "đen"
+        ],
+        "faq": [
+          {
+            "q": "Mẫu này có những màu nào?",
+            "a": "đen"
+          }
+        ]
+      },
+      "clips": [
+        {
+          "path": "clips/demo6_0.mp4",
+          "color": "đen"
+        },
+        {
+          "path": "clips/demo6_1.mp4",
+          "color": "đen"
+        }
+      ]
+    }
+  ],
+  "credit": "Video minh họa từ Coverr (https://coverr.co), giấy phép https://coverr.co/license"
+}

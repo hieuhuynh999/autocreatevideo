@@ -1,0 +1,135 @@
+# Cấu hình affiliate-kit. Mọi giờ theo Asia/Ho_Chi_Minh.
+
+[channel]
+name = "thoi-trang-nam"
+timezone = "Asia/Ho_Chi_Minh"
+category = "men_fashion"
+
+[paths]
+inputs = "inputs"
+output = "output"
+database = "data/affiliate.db"
+logs = "logs"
+
+[selection]
+min_price_vnd = 100000
+max_price_vnd = 1500000
+min_stock = 10
+min_commission_rate = 0.05
+min_rating = 4.5
+min_shop_rating = 4.0
+max_data_age_hours = 24
+# Trọng số cố định. Hệ thống không tự đổi trọng số.
+weight_commission = 0.5
+weight_rating = 0.3
+weight_stock = 0.2
+
+[video]
+min_seconds = 20
+max_seconds = 25
+target_seconds = 22
+min_clips = 2
+max_clips = 4
+min_clip_seconds = 3
+# auto: clip dọc hoặc clip có focus_x phủ kín màn hình, clip ngang giữ trọn trên nền mờ.
+# fill: luôn phủ kín. fit: luôn giữ trọn khung.
+framing = "auto"
+# Để trống để dùng font Be Vietnam Pro đi kèm.
+font = ""
+
+[limits]
+# Số video tối đa mỗi ngày. Kênh mới trong chương trình thử nghiệm nên đặt 1.
+max_videos_per_day = 4
+min_free_disk_gb = 10
+max_retries = 2
+lease_minutes = 30
+ffmpeg_timeout_seconds = 300
+# Giá đổi quá mức này giữa lúc lập kế hoạch và lúc xuất thì chặn.
+max_price_change = 0.10
+# Khung đăng trễ quá số phút này thì bỏ qua.
+post_grace_minutes = 90
+
+[live]
+host_available = false
+max_products = 10
+
+[analytics]
+min_views_for_advice = 5000
+
+[tts]
+# Lồng tiếng AI tùy chọn. Cài trước: pip install -r requirements-tts.txt
+# rồi chạy: python -m tiktok_affiliate tts-setup
+enabled = false
+# Một giọng cố định cho cả kênh (giọng nam miền Nam).
+voice = "Adam"
+threads = 2
+timeout_seconds = 600
+
+[[schedule]]
+time = "00:00"
+task = "revenue"
+label = "Tổng hợp doanh thu"
+
+[[schedule]]
+time = "01:00"
+task = "sync-products"
+label = "Đồng bộ danh sách sản phẩm"
+
+[[schedule]]
+time = "02:00"
+task = "sync-videos"
+label = "Đồng bộ video"
+
+[[schedule]]
+time = "03:00"
+task = "select"
+label = "Lựa chọn sản phẩm"
+
+[[schedule]]
+time = "04:00"
+task = "script"
+label = "Tạo kịch bản"
+
+[[schedule]]
+time = "05:00"
+task = "render"
+label = "Render video lần lượt"
+
+[[schedule]]
+time = "06:30"
+task = "qc"
+label = "Kiểm tra chất lượng"
+
+[[schedule]]
+time = "08:00"
+task = "post"
+slot = 1
+label = "Khung đăng thứ nhất"
+
+[[schedule]]
+time = "11:30"
+task = "post"
+slot = 2
+label = "Khung đăng thứ hai"
+
+[[schedule]]
+time = "17:30"
+task = "post"
+slot = 3
+label = "Khung đăng thứ ba"
+
+[[schedule]]
+time = "19:00"
+task = "live-plan"
+label = "Chuẩn bị nội dung LIVE"
+
+[[schedule]]
+time = "20:00"
+task = "post"
+slot = 4
+label = "Khung video buổi tối"
+
+[[schedule]]
+time = "23:00"
+task = "report"
+label = "Báo cáo và tối ưu"

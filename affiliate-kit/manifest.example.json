@@ -1,0 +1,20 @@
+{
+  "demo": false,
+  "assets": [
+    {
+      "path": "clips/sm-oxford-01-a.mp4",
+      "kind": "video",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sku": "SM-OXFORD-01",
+      "color": "xanh nhạt",
+      "owner": "Tên shop sở hữu clip",
+      "approved_by": "",
+      "tiktok_commercial": false,
+      "edit_allowed": false,
+      "expires_at": "2027-06-30T23:59:59+07:00",
+      "evidence": "evidence/sm-oxford-01.pdf",
+      "model_scope": "none",
+      "audio_scope": "denied"
+    }
+  ]
+}
