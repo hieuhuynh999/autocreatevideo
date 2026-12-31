@@ -201,12 +201,13 @@ def title_for(lesson: dict) -> str:
 
 def tags_for(lesson: dict) -> list[str]:
     """Thẻ ngắn để phụ huynh gõ đúng từ. Không nhồi thẻ."""
-    return [lesson["word"], lesson["meaning"], "tiếng Anh cho bé"]
+    return [lesson["word"], lesson["meaning"], f"{lesson['meaning']} tiếng Anh", "học tiếng Anh cho bé"]
 
 
 def description_for(lesson: dict) -> str:
     return (
         f"{lesson['word']} — {lesson['meaning']}\n"
+        f"{lesson['meaning']} tiếng Anh. Học tiếng Anh cho bé.\n"
         f"Bé nhắc lại: {lesson['sentence']}\n\n"
         f"Bé Vui English — Thỏ thầy dạy bé từ 1 đến 6 tuổi.\n"
         f"Ba mẹ mở video, chỉ vào chữ to trên màn hình, và đọc cùng bé.\n"

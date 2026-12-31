@@ -29,3 +29,5 @@ Giọng kênh: `bevui/voice.md`. Lời nói full tiếng Anh. Nghĩa tiếng Vi�
 ## Cổng
 
 Kiểm định `bevui/kiem_dinh.py` và `bevui/so_sanh.py` vẫn phải đạt trước khi đăng. Skill này không tự đăng.
+
+Sau khi đăng, mở playlist chủ đề và đếm video. Chỉ báo đã gắn playlist khi Short mới nằm trong danh sách đó. Video dài Chủ nhật vào playlist Ôn tuần, tiêu đề mở đầu bằng "Học tiếng Anh cho bé" rồi nêu từ đầu và từ cuối của tuần, ảnh thu nhỏ ghi Ôn cả tuần. Câu tìm rộng "học tiếng anh cho bé" đang do video dài khoảng 5 phút đứng đầu, nên video Chủ nhật phải mang đúng câu đó. Thẻ Trang chủ của kênh trẻ em đang để trống, nên giữ thẻ này tắt để người vào kênh thấy ngay video. Phần lớn lượt xem Short đến từ tìm kiếm YouTube, nên tiêu đề vẫn mở đầu bằng từ tiếng Anh và nghĩa tiếng Việt.
