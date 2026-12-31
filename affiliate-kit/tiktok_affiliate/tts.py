@@ -110,7 +110,8 @@ def retime(speech: list[float], lengths: list[float], video: dict) -> tuple[list
         speed = round(speed + 0.02, 2)
         if speed > MAX_SPEEDUP:
             raise Blocked("lời đọc dài hơn clip hoặc vượt thời lượng tối đa")
-    target = max(sum(frames), min(int(video["target_seconds"] * FPS), sum(caps)))
+    # Giữ video vừa đủ lời đọc để bớt khoảng trống, nhưng không ngắn hơn mức tối thiểu.
+    target = max(sum(frames), math.ceil(video["min_seconds"] * FPS))
     left = target - sum(frames)
     while left > 0:  # bù dần cho cảnh ngắn nhất
         i = min((i for i in range(len(frames)) if frames[i] < caps[i]), key=lambda i: frames[i])

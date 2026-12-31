@@ -95,7 +95,7 @@ def _build(record: dict, clips: list[dict], angle: str, limit: int) -> list[tupl
             color = clean(clip["color"])
             text = f"{name}: màu {color}" if i == 0 else f"Cùng mẫu, màu {color}"
             say = (f"Đây là {name}, phiên bản màu {color}. Mình cùng xem qua các màu khác nhé." if i == 0
-                   else f"Vẫn là mẫu đó, nhưng lần này là màu {color}.")
+                   else (f"Vẫn là mẫu đó, nhưng lần này là màu {color}." if i == 1 else f"Tiếp theo là màu {color}."))
             line = _line(text, record, *(("name", "facts.colors") if i == 0 else ("facts.colors",)), say=say)
             line["evidence"].append({"field": "manifest.color", "value": clip["color"], "source": clip["evidence"]})
             pairs.append((clip, line))

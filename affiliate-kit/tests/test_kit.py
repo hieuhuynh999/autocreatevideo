@@ -267,7 +267,7 @@ class TTSTest(Tmp):
     def test_retime(self):
         video = self.s["video"]
         frames, speed = tts.retime([9, 2, 3], [12, 12, 12], video)
-        self.assertEqual((sum(frames), speed), (22 * 24, 1.0))
+        self.assertEqual((sum(frames), speed), (20 * 24, 1.0))
         self.assertGreaterEqual(frames[0] / 24, 9.6)
         frames, speed = tts.retime([8], [8], video | {"min_seconds": 5, "target_seconds": 6})
         self.assertGreater(speed, 1.0)

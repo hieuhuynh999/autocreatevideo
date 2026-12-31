@@ -63,12 +63,38 @@ def _peak_mb(proc: subprocess.Popen) -> float | None:
         return None
 
 
+def _communicate_sampled(proc, timeout):
+    """Đo RAM riêng của tiến trình này trên Linux."""
+    deadline, peak = time.monotonic() + timeout, 0.0
+    while True:
+        try:
+            with open(f"/proc/{proc.pid}/status") as status:
+                m = re.search(r"VmHWM:\s+(\d+)", status.read())
+            if m:
+                peak = max(peak, round(int(m[1]) / 1024, 1))
+        except OSError:
+            pass
+        left = deadline - time.monotonic()
+        try:
+            out, err = proc.communicate(timeout=max(0.01, min(0.1, left)))
+            return out, err, peak
+        except subprocess.TimeoutExpired:
+            if left <= 0.1:
+                raise
+
+
 def run(args: list, timeout: float = 300, cwd: Path | None = None, stats: dict | None = None, check: bool = True):
     """Chạy một tiến trình FFmpeg, không qua shell."""
     argv = [ffmpeg(), "-hide_banner", "-nostdin", "-filter_threads", "1", "-filter_complex_threads", "1", *map(str, args)]
     proc = subprocess.Popen(argv, shell=False, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        out, err = proc.communicate(timeout=timeout)
+        if stats is not None and os.path.isdir("/proc/self"):
+            out, err, peak = _communicate_sampled(proc, timeout)
+            if peak:
+                stats["peak_memory_mb"] = max(peak, stats.get("peak_memory_mb") or 0)
+            stats = None
+        else:
+            out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()
