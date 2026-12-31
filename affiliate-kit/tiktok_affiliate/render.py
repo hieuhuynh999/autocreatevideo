@@ -157,6 +157,8 @@ def _width(text, face) -> int:
 
 
 def wrap(text: str, face, width: int) -> list[str]:
+    if "\n" in text:
+        return [line for part in text.split("\n") for line in wrap(part, face, width)]
     lines, current = [], ""
     for word in text.split():
         trial = f"{current} {word}".strip()
@@ -182,7 +184,7 @@ def caption_layout(text: str, custom: str = ""):
     width = TEXT_BOX[2] - TEXT_BOX[0]
     face, lines = fit(text, "bold", 40, 28, width, 3, custom)
     # Thu hẹp dần để các dòng cân đối, tránh một từ lẻ ở dòng cuối.
-    while len(lines) > 1 and width > 200:
+    while len(lines) > 1 and "\n" not in text and width > 200:
         width -= 12
         trial = wrap(text, face, width)
         if len(trial) != len(lines) or any(_width(ln, face) > width for ln in trial):

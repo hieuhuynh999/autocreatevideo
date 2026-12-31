@@ -95,7 +95,7 @@ def build(record: dict, clips: list[dict], angle: str, limit: int) -> list[tuple
             return []
         lines = [_line(f"Chọn size {name} theo bảng của shop", record, "name", "facts.size_chart")]
         for i in range(0, len(rows), 2):
-            text = " · ".join(f"{r['size']}: ngực {_num(r['chest_cm'])}, dài {_num(r['length_cm'])} cm" for r in rows[i:i + 2])
+            text = "\n".join(f"{r['size']}: ngực {_num(r['chest_cm'])}, dài {_num(r['length_cm'])} cm" for r in rows[i:i + 2])
             lines.append(_line(text, record, "facts.size_chart"))
     else:
         raise ValueError(angle)
