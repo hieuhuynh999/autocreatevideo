@@ -231,23 +231,35 @@ def fits(text: str, custom: str = "") -> bool:
         return False
 
 
-def split_caption(text: str, limit: int = 40) -> list[str]:
-    """Chia lời đọc thành các đoạn phụ đề ngắn."""
-    chunks = []
-    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        words = sentence.split()
-        if not words:
-            continue
-        parts = max(1, -(-len(sentence) // limit))
-        goal, current = len(sentence) / parts, ""
-        for word in words:
-            if current and len(current) + len(word) > goal + 6:
-                chunks.append(current)
-                current = word
-            else:
-                current = f"{current} {word}".strip()
-        chunks.append(current)
-    return [c.rstrip(".") for c in chunks]
+BREAKS = {"cùng", "với", "do", "nhưng", "để", "và", "mình", "bạn", "thông", "một"}
+
+
+def split_caption(text: str, limit: int = 50, keep: str = "") -> list[str]:
+    """Chia lời đọc thành các đoạn phụ đề ngắn, ưu tiên ngắt ở dấu câu."""
+    glue = "\u00a0"
+    if keep:
+        text = text.replace(keep, keep.replace(" ", glue))
+
+    def cut(part: str) -> list[str]:
+        words = part.split(" ")
+        if len(part) <= limit or len(words) < 2:
+            return [part]
+        best, score = 1, 1e9
+        for i in range(1, len(words)):
+            left = len(" ".join(words[:i]))
+            cost = abs(left - len(part) / 2)
+            if words[i - 1].endswith(","):
+                cost -= len(part) * 0.3
+            elif words[i].lower() in BREAKS and words[i - 1].lower() not in ("cho", "cùng", "với", "của"):
+                cost -= len(part) * 0.15
+            if cost < score:
+                best, score = i, cost
+        return cut(" ".join(words[:best])) + cut(" ".join(words[best:]))
+
+    sentences = [x for x in re.split(r"(?<=[.!?]) +", " ".join(text.split(" ")).strip()) if x]
+    if len(sentences) > 1 and len(sentences[0]) < 14:
+        sentences[:2] = [" ".join(sentences[:2])]
+    return [c.replace(glue, " ").rstrip(".,") for x in sentences for c in cut(x)]
 
 
 def _draw(draw, items, text, face, x, y, fill, center=False, stroke=0):
@@ -354,11 +366,11 @@ def framing_filter(size, mode: str, focus: float | None) -> str:
             "[bg][fg]overlay=(W-w)/2:(H-h)/2[v0]")
 
 
-def _cues(scene: dict, custom: str) -> list[tuple[str, float]]:
+def _cues(scene: dict, custom: str, keep: str = "") -> list[tuple[str, float]]:
     """Danh sách (phụ đề, thời điểm bắt đầu) trong một cảnh."""
     if not scene.get("caption"):
         return [(scene["text"], 0.0)]
-    chunks = split_caption(scene["caption"])
+    chunks = split_caption(scene["caption"], keep=keep)
     if not all(fits(c, custom) for c in chunks):
         return [(scene["text"], 0.0)]
     total, spoken_for = sum(len(c) for c in chunks), scene["speech_seconds"]
@@ -395,7 +407,7 @@ def render(plan: dict, sources: list[Path], dest: Path, settings, voice: Path | 
             for i, (scene, source) in enumerate(zip(scenes, sources)):
                 last = i == len(scenes) - 1
                 rows = scene_rows(scene)
-                cues = [(scene["text"], 0.0)] if rows else _cues(scene, custom)
+                cues = [(scene["text"], 0.0)] if rows else _cues(scene, custom, plan["product"]["name"])
                 graph = [framing_filter(probe(source)["size"], mode, scene.get("focus_x"))]
                 inputs = ["-y", "-threads", "2", "-i", Path(source).resolve()]
                 for k, (text, start) in enumerate(cues):
