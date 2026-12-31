@@ -53,7 +53,7 @@ WORD_ACTION = {
     "a": "eat",
     "cat": "hold",
     "dog": "hold",
-    "rabbit": "hop",
+    "rabbit": "hold",
     "bird": "wave",
     "c": "hold",
     "red": "point",
