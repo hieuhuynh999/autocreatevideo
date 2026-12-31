@@ -1596,35 +1596,59 @@ def _paste_letter(image: Image.Image, char: str, cx: int, cy: int, size: int, co
 
 
 def _letter_row(image: Image.Image, word: str, phase: int, beat: int) -> list[list[int]]:
-    """Chữ trong bong bóng bay vào, nhảy, rồi chụm lại hóa thành hình."""
+    """Chữ trong bong bóng bay vào, nhảy, rồi chụm lại hóa thành hình.
+
+    Mặt trời nằm bên phải, từ x=790. Hàng chữ phải kết thúc trước mép đó
+    để chữ cái cuối không đè lên mặt trời.
+    """
     letters = [char for char in word if char != " "]
-    count = max(1, len(letters))
-    bubble = 108 if count <= 5 else 92
-    gap = 10
-    total = count * bubble + (count - 1) * gap
-    start = max(56, (1080 - total) // 2)
+    # Từ dài xếp hai hàng bên phải Thỏ thầy, để chữ không đè tai và không đè mặt trời.
+    if len(letters) >= 7:
+        split = (len(letters) + 1) // 2
+        rows = ((letters[:split], 0, 430), (letters[split:], split, 545))
+        left_limit = 300
+    else:
+        rows = ((letters, 0, 500),)
+        left_limit = 78
+    right_limit = 724
+    pad = 64
     boxes = []
     morph = beat == 3
-    for index, char in enumerate(letters):
-        base_x = start + index * (bubble + gap) + bubble // 2
-        hop = int(math.sin((phase + index * 1.4) / 1.35) * 42)
-        fly = 0
-        if beat == 1:
-            fly = max(0, 70 - max(0, phase - index) * 12)
-        x = base_x
-        y = 500 + hop - fly
-        size = 72 if count <= 5 else 60
-        angle = math.sin((phase + index) / 2.2) * 14
-        if morph and phase >= 8:
-            pull = min(1.0, (phase - 7) / 8)
-            x = int(base_x + (760 - base_x) * pull)
-            y = int(y + (790 - y) * pull)
-            size = max(28, int(size * (1 - pull * 0.72)))
-            angle = angle + pull * 40
-        if morph and phase >= 16:
-            continue
-        color = LETTER_COLORS[index % len(LETTER_COLORS)]
-        boxes.append(_paste_letter(image, char, x, y, size, color, angle))
+    for row_letters, index_base, base_y in rows:
+        count = max(1, len(row_letters))
+        bubble = 108 if count <= 4 else 96 if count <= 6 else 80
+        gap = 10 if count <= 6 else 6
+        span = right_limit - left_limit
+        while count * bubble + (count - 1) * gap + pad > span and bubble > 64:
+            bubble -= 2
+            if bubble < 88:
+                gap = max(4, gap - 1)
+        total = count * bubble + (count - 1) * gap
+        start = (1080 - total) // 2
+        if start + total + pad // 2 > right_limit:
+            start = right_limit - total - pad // 2
+        start = max(left_limit, start)
+        for index, char in enumerate(row_letters):
+            letter_index = index_base + index
+            base_x = start + index * (bubble + gap) + bubble // 2
+            hop = int(math.sin((phase + letter_index * 1.4) / 1.35) * 42)
+            fly = 0
+            if beat == 1:
+                fly = max(0, 42 - max(0, phase - letter_index) * 8)
+            x = base_x
+            y = base_y + hop - fly
+            size = max(48, bubble - 36)
+            angle = math.sin((phase + letter_index) / 2.2) * 14
+            if morph and phase >= 8:
+                pull = min(1.0, (phase - 7) / 8)
+                x = int(base_x + (700 - base_x) * pull)
+                y = int(y + (790 - y) * pull)
+                size = max(28, int(size * (1 - pull * 0.72)))
+                angle = angle + pull * 40
+            if morph and phase >= 16:
+                continue
+            color = LETTER_COLORS[letter_index % len(LETTER_COLORS)]
+            boxes.append(_paste_letter(image, char, x, y, size, color, angle))
     return boxes
 
 
