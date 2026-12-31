@@ -88,6 +88,29 @@ def pose_for(lesson: dict, beat: int) -> str:
     }.get(beat, "idle")
 
 
+def _hold_hands(
+    draw: ImageDraw.ImageDraw,
+    icon_x: int,
+    icon_y: int,
+    phase: int,
+    scale: float,
+) -> None:
+    """Hai tay đặt lên hình đang cầm. Không che mặt con vật."""
+    bob = int(math.sin(phase / 2.2) * 10 * scale)
+    squeeze = 5 if phase % 6 < 3 else 0
+    cy = icon_y + bob + int(58 * scale)
+    radius = max(22, int(28 * scale))
+    left = icon_x - int(62 * scale) + squeeze
+    right = icon_x + int(58 * scale) - squeeze
+    for hand_x in (left, right):
+        draw.ellipse(
+            (hand_x - radius, cy - radius, hand_x + radius, cy + radius),
+            fill=WHITE,
+            outline=INK,
+            width=3,
+        )
+
+
 def _eat_hand(
     draw: ImageDraw.ImageDraw,
     cx: int,
@@ -148,8 +171,10 @@ def rabbit(
         draw.ellipse(box(28, 50, 96 + reach, 80), fill=WHITE, outline=INK, width=3)
         draw.ellipse(box(-78, 58, -36, 96), fill=WHITE, outline=INK, width=3)
     elif pose == "hold":
-        draw.ellipse(box(24, 62, 74, 100), fill=WHITE, outline=INK, width=3)
-        draw.ellipse(box(-74, 62, -24, 100), fill=WHITE, outline=INK, width=3)
+        reach = 8 if phase % 6 < 3 else 0
+        # Hai tay đưa sang phải để ôm hình đang cầm. Mặt vẫn hiện.
+        draw.ellipse(box(18, 42, 108 + reach, 84), fill=WHITE, outline=INK, width=3)
+        draw.ellipse(box(6, 68, 98 + reach, 110), fill=WHITE, outline=INK, width=3)
     elif pose == "clap":
         gap = 6 if phase % 4 < 2 else 26
         draw.ellipse(box(-18 - gap, 46, 10 - gap, 84), fill=WHITE, outline=INK, width=3)
@@ -482,8 +507,8 @@ def short_frame(
         icon_x = 500 + walk
         icon_y = 830
     elif action == "hold":
-        icon_x = 640 + walk
-        icon_y = 830
+        icon_x = 548 + walk
+        icon_y = 848
     elif beat == 5:
         icon_x = 620 + walk
         icon_y = 820
@@ -491,6 +516,8 @@ def short_frame(
     icon(draw, lesson, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
     if action == "eat":
         _eat_hand(draw, 230 + walk, 760, 1.72, phase, icon_x - int(78 * scale))
+    elif action == "hold":
+        _hold_hands(draw, icon_x, icon_y + int((1.18 - pop) * 30), phase, scale)
     if beat == 3 and phase >= 16:
         _spark(draw, icon_x, icon_y, phase)
     draw.rounded_rectangle((48, 1088, 1032, 1492), radius=42, fill=CREAM)
@@ -522,7 +549,12 @@ def long_frame(
     rabbit(draw, 230 + walk, 390, 1.2, pose, phase, talking=True)
     icon_x = 1040
     icon_y = 400 - abs(int(math.sin(phase / 2) * 16))
+    if pose == "hold":
+        icon_x = 430 + walk
+        icon_y = 468
     icon(draw, lesson, icon_x, icon_y, phase, 0.82)
+    if pose == "hold":
+        _hold_hands(draw, icon_x, icon_y, phase, 0.82)
     face = font(96)
     box = draw.textbbox((0, 0), lesson["word"], font=face)
     x = 520
