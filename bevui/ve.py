@@ -369,11 +369,20 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.line((cx, cy - int(104 * s), cx, cy + int(104 * s)), fill=INK, width=5)
         draw.ellipse(box(-58, -62, -18, -22), fill=(255, 186, 120))
     elif slug == "circle":
-        draw.ellipse(box(-104, -104, 104, 104), outline=BLUE, width=18)
+        draw.ellipse(box(-112, -112, 112, 112), fill=(132, 78, 214), outline=INK, width=6)
+        draw.ellipse(box(-62, -68, -16, -22), fill=(206, 176, 255))
     elif slug == "square":
-        draw.rectangle(box(-96, -96, 96, 96), outline=(40, 150, 90), width=18)
+        draw.rounded_rectangle(box(-104, -104, 104, 104), radius=int(10 * s), fill=(36, 156, 92), outline=INK, width=6)
+        draw.ellipse(box(-62, -68, -16, -22), fill=(150, 220, 176))
     elif slug == "star":
-        draw.regular_polygon((cx, cy, int(112 * s)), 5, rotation=90 + phase * 4, fill=(255, 200, 40), outline=INK)
+        spin = phase * 4
+        points = []
+        for index in range(10):
+            angle = math.radians(-90 + spin + index * 36)
+            radius = (118 if index % 2 == 0 else 48) * s
+            points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+        draw.polygon(points, fill=(255, 200, 40), outline=INK)
+        draw.line(points + [points[0]], fill=INK, width=5)
     elif slug == "bird":
         wing = int(math.sin(phase / 1.5) * 16)
         draw.ellipse(box(-84, -36, 70, 58), fill=(70, 156, 230), outline=INK, width=5)
