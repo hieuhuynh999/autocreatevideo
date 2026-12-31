@@ -15,22 +15,23 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from .config import Blocked, LowDisk, Transient, sha256_file, write_json
+from .config import KIT_ROOT, Blocked, LowDisk, Transient, sha256_file, write_json
 
 W, H, FPS = 720, 1280, 24
-# Vùng an toàn thu nhỏ 2/3 từ bố cục 1080x1920 của lam_short.py.
-TOP_ZONE = (40, 150, 680, 566)
-LOW_ZONE = (40, 566, 600, 1000)
-VIDEO_BOX = (0, 240, 720, 800)  # vùng đặt clip
-TEXT_BOX = (56, 820, 584, 990)
-BG = (24, 28, 36)
-ACCENT = (242, 193, 78)
+# Vùng an toàn cho màn hình TikTok: chừa thanh trên, cột nút bên phải và phần mô tả bên dưới.
+TOP_ZONE = (40, 120, 680, 566)
+LOW_ZONE = (40, 566, 610, 1040)
+LEFT, RIGHT, BOTTOM = 48, 604, 1028
+TEXT_WIDTH = RIGHT - LEFT - 8
+ACCENT = (255, 206, 84)
 
-FONT_DIRS = (Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts", Path("/usr/share/fonts/truetype/dejavu"))
-FACES = {"bold": ("segoeuib.ttf", "arialbd.ttf", "tahomabd.ttf", "DejaVuSans-Bold.ttf"),
-         "regular": ("segoeui.ttf", "arial.ttf", "tahoma.ttf", "DejaVuSans.ttf")}
+FONT_DIRS = (KIT_ROOT / "fonts", Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+             Path("/usr/share/fonts/truetype/dejavu"))
+FACES = {"heavy": ("BeVietnamPro-ExtraBold.ttf", "seguibl.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"),
+         "bold": ("BeVietnamPro-Bold.ttf", "segoeuib.ttf", "arialbd.ttf", "tahomabd.ttf", "DejaVuSans-Bold.ttf"),
+         "regular": ("BeVietnamPro-Medium.ttf", "segoeui.ttf", "arial.ttf", "tahoma.ttf", "DejaVuSans.ttf")}
 
 ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "2", "-r", str(FPS)]
 
@@ -131,6 +132,9 @@ def probe(path: Path) -> dict:
     info["fps"] = float(m[1]) if m else None
     m = re.search(r", (yuv\w+|rgb\w*|gbr\w*|nv12|gray\w*)", line)
     info["pix_fmt"] = m[1] if m else None
+    m = re.search(r"rotat(?:e\s*:|ion of)\s*(-?\d+)", text)
+    if m and info["size"] and abs(int(m[1])) % 180 == 90:
+        info["size"] = info["size"][::-1]
     return info
 
 
@@ -207,8 +211,8 @@ def fit(text: str, kind: str, largest: int, smallest: int, width: int, max_lines
 
 
 def caption_layout(text: str, custom: str = ""):
-    width = TEXT_BOX[2] - TEXT_BOX[0]
-    face, lines = fit(text, "bold", 40, 28, width, 3, custom)
+    width = TEXT_WIDTH
+    face, lines = fit(text, "heavy", 38, 28, width, 3, custom)
     # Thu hẹp dần để các dòng cân đối, tránh một từ lẻ ở dòng cuối.
     while len(lines) > 1 and "\n" not in text and width > 200:
         width -= 12
@@ -227,79 +231,195 @@ def fits(text: str, custom: str = "") -> bool:
         return False
 
 
-def _draw(draw, items, text, face, x, y, fill, center=False):
+def split_caption(text: str, limit: int = 40) -> list[str]:
+    """Chia lời đọc thành các đoạn phụ đề ngắn."""
+    chunks = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        words = sentence.split()
+        if not words:
+            continue
+        parts = max(1, -(-len(sentence) // limit))
+        goal, current = len(sentence) / parts, ""
+        for word in words:
+            if current and len(current) + len(word) > goal + 6:
+                chunks.append(current)
+                current = word
+            else:
+                current = f"{current} {word}".strip()
+        chunks.append(current)
+    return [c.rstrip(".") for c in chunks]
+
+
+def _draw(draw, items, text, face, x, y, fill, center=False, stroke=0):
     x0, _, x1, _ = face.getbbox(text)
     left = x - (x1 - x0) / 2 if center else x
     origin = (round(left - x0), round(y))
-    draw.text(origin, text, font=face, fill=fill)
-    items.append({"text": text, "size": face.size, "box": list(draw.textbbox(origin, text, font=face))})
+    draw.text(origin, text, font=face, fill=fill, stroke_width=stroke, stroke_fill=(0, 0, 0, 200))
+    items.append({"text": text, "size": face.size, "box": list(draw.textbbox(origin, text, font=face, stroke_width=stroke))})
 
 
-def overlay(title: str, text: str, dest: Path, demo: bool, custom: str = "") -> list[dict]:
-    image = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
+@lru_cache(maxsize=1)
+def _shade() -> Image.Image:
+    mask = Image.new("L", (1, H))
+    for y in range(H):
+        low = min(1.0, max(0.0, (y - 700) / 420)) ** 1.2 * 220
+        mask.putpixel((0, y), int(low))
+    shade = Image.new("RGBA", (W, H), (8, 8, 12, 0))
+    shade.putalpha(mask.resize((W, H)))
+    return shade
+
+
+def _pill(draw, items, text, face, x, y, bg, fg):
+    width, height = _width(text, face) + 32, face.size + 20
+    draw.rounded_rectangle((x, y, x + width, y + height), height // 2, fill=bg)
+    _, y0, _, y1 = face.getbbox("Ấg")
+    _draw(draw, items, text, face, x + 16, y + (height - (y1 - y0)) / 2 - y0, fg)
+    return width
+
+
+def _table(draw, items, rows, bottom, custom):
+    head, cell = font("regular", 22, custom), font("bold", 30, custom)
+    height = 62 + 50 * len(rows)
+    top = bottom - height
+    draw.rounded_rectangle((LEFT, top, RIGHT, bottom), 20, fill=(15, 15, 20, 175))
+    cols = (LEFT + 90, LEFT + 270, LEFT + 450)
+    for x, label in zip(cols, ("Size", "Ngực (cm)", "Dài (cm)")):
+        _draw(draw, items, label, head, x, top + 14, (210, 210, 215), center=True)
+    draw.line((LEFT + 24, top + 50, RIGHT - 24, top + 50), fill=(255, 255, 255, 70), width=2)
+    for i, row in enumerate(rows):
+        y = top + 60 + i * 50
+        for x, value, color in zip(cols, (row["size"], f"{row['chest_cm']:g}", f"{row['length_cm']:g}"),
+                                   (ACCENT, "white", "white")):
+            _draw(draw, items, value, cell, x, y, color, center=True)
+    return top
+
+
+def overlay(title: str, text: str, dest: Path, demo: bool, custom: str = "", *, product: str = "",
+            rows: list | None = None, cta: bool = False) -> list[dict]:
+    """Lớp chữ trong suốt đặt trên video toàn màn hình."""
+    image = _shade().copy()
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
     items: list[dict] = []
-    draw.rectangle((40, 168, 48, 212), fill=ACCENT)
-    face, lines = fit(title, "bold", 36, 28, 400, 1, custom)
-    _draw(draw, items, lines[0], face, 64, 168, ACCENT)
+
+    y = BOTTOM
+    if cta:
+        face = font("bold", 26, custom)
+        y -= face.size + 20
+        _pill(draw, items, "Xem chi tiết trong giỏ hàng", face, LEFT, y, (254, 44, 85, 255), "white")
+        y -= 18
+    if rows and all(len(r["size"]) <= 5 for r in rows):
+        y = _table(draw, items, rows, y, custom) - 20
+    elif text:
+        face, lines = caption_layout(text, custom)
+        step = round(face.size * 1.32)
+        y -= step * len(lines)
+        shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(shadow)
+        for i, line in enumerate(lines):
+            _draw(sdraw, [], line, face, LEFT + 4, y + i * step + 3, (0, 0, 0, 230), stroke=3)
+            _draw(draw, items, line, face, LEFT + 4, y + i * step, "white", stroke=1)
+        image = Image.alpha_composite(image, shadow.filter(ImageFilter.GaussianBlur(5)))
+        y -= 14
+    if product and not text:
+        try:
+            face, lines = fit(product, "bold", 30, 22, TEXT_WIDTH, 1, custom)
+            y -= face.size + 12
+            _draw(draw, items, lines[0], face, LEFT + 2, y, "white", stroke=1)
+            y -= 14
+        except Blocked:
+            pass
+    face, lines = fit(title.upper(), "bold", 20, 18, TEXT_WIDTH - 160, 1, custom)
+    y -= face.size + 20
+    width = _pill(draw, items, lines[0], face, LEFT, y, (*ACCENT, 255), (25, 20, 10))
     if demo:
-        face = font("bold", 30, custom)
-        draw.rounded_rectangle((540, 164, 676, 216), 8, fill=(200, 40, 40))
-        _draw(draw, items, "DEMO", face, 608, 172, "white", center=True)
-        mark = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        _draw(ImageDraw.Draw(mark), items, "DEMO", font("bold", 120, custom), W / 2, 400, (255, 255, 255, 110), center=True)
-        image = Image.alpha_composite(image, mark)
-        draw = ImageDraw.Draw(image)
-    face, lines = caption_layout(text, custom)
-    step = round(face.size * 1.35)
-    top = TEXT_BOX[1] + (TEXT_BOX[3] - TEXT_BOX[1] - step * len(lines)) / 2
-    for i, line in enumerate(lines):
-        _draw(draw, items, line, face, (TEXT_BOX[0] + TEXT_BOX[2]) / 2, top + i * step, "white", center=True)
-    image.save(dest)
+        _pill(draw, items, "DEMO", face, LEFT + width + 10, y, (214, 48, 49, 230), "white")
+    Image.alpha_composite(image, layer).save(dest, compress_level=1)
     return items
+
+
+def framing_filter(size, mode: str, focus: float | None) -> str:
+    """fill: phủ kín màn hình. fit: giữ trọn khung trên nền mờ. auto: tự chọn."""
+    w, h = size or (W, H)
+    if mode == "auto":
+        mode = "fill" if focus is not None or w / h <= 0.8 else "fit"
+    if mode == "fill":
+        fx = 0.5 if focus is None else focus
+        return (f"[0:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase:force_divisible_by=2:flags=lanczos,"
+                f"crop={W}:{H}:'max(0,min(iw-ow,iw*{fx:.3f}-ow/2))':'(ih-oh)/2',setsar=1[v0]")
+    return (f"[0:v]fps={FPS},split[a][b];"
+            f"[a]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=10:2,"
+            f"eq=brightness=-0.12,scale={W}:{H},setsar=1[bg];"
+            f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg];"
+            "[bg][fg]overlay=(W-w)/2:(H-h)/2[v0]")
+
+
+def _cues(scene: dict, custom: str) -> list[tuple[str, float]]:
+    """Danh sách (phụ đề, thời điểm bắt đầu) trong một cảnh."""
+    if not scene.get("caption"):
+        return [(scene["text"], 0.0)]
+    chunks = split_caption(scene["caption"])
+    if not all(fits(c, custom) for c in chunks):
+        return [(scene["text"], 0.0)]
+    total, spoken_for = sum(len(c) for c in chunks), scene["speech_seconds"]
+    cues, t = [], 0.0
+    for c in chunks:
+        cues.append((c, t))
+        t += spoken_for * len(c) / total
+    return cues
 
 
 def render(plan: dict, sources: list[Path], dest: Path, settings, voice: Path | None = None) -> dict:
     """Dựng từng cảnh, ghép vào .part.mp4 rồi thay thế nguyên tử."""
+    from .script import CLOSING, scene_rows
+
     check_disk(dest.parent, settings)
     dest.parent.mkdir(parents=True, exist_ok=True)
     timeout = settings["limits"]["ffmpeg_timeout_seconds"]
     custom = settings["video"]["font"]
+    mode = settings["video"].get("framing", "auto")
     started = time.monotonic()
     stats: dict = {"peak_memory_mb": None}
-    total = sum(s["frames"] for s in plan["scenes"]) / FPS
+    scenes = plan["scenes"]
+    total = sum(s["frames"] for s in scenes) / FPS
     if voice is not None:
         length = probe(voice)["duration"]
         if not length or length > total:
             raise Blocked("file giọng đọc hỏng hoặc dài hơn video")
-    x0, y0, x1, y1 = VIDEO_BOX
-    bw, bh = x1 - x0, y1 - y0
-    color = "0x%02x%02x%02x" % BG
-    graph = (
-        f"[0:v]fps={FPS},scale={bw}:{bh}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,"
-        f"pad={W}:{H}:{x0}+({bw}-iw)/2:{y0}+({bh}-ih)/2:color={color}[v];"
-        "[v][1:v]overlay=0:0,format=yuv420p[out]"
-    )
     part = dest.with_name(dest.stem + ".part.mp4")
     layout = []
     try:
         with tempfile.TemporaryDirectory(dir=dest.parent, prefix="scenes-", ignore_cleanup_errors=True) as tmp:
             work = Path(tmp)
             names = []
-            for i, (scene, source) in enumerate(zip(plan["scenes"], sources)):
-                png, name = f"s{i}.png", f"s{i}.mp4"
-                layout += overlay(plan["title"], scene["text"], work / png, settings.demo, custom)
-                run(["-y", "-threads", "2", "-i", Path(source).resolve(), "-i", png, "-filter_complex", graph,
-                     "-map", "[out]", "-an", "-sn", "-dn", "-frames:v", scene["frames"], *ENCODE, name],
-                    timeout, work, stats)
+            for i, (scene, source) in enumerate(zip(scenes, sources)):
+                last = i == len(scenes) - 1
+                rows = scene_rows(scene)
+                cues = [(scene["text"], 0.0)] if rows else _cues(scene, custom)
+                graph = [framing_filter(probe(source)["size"], mode, scene.get("focus_x"))]
+                inputs = ["-y", "-threads", "2", "-i", Path(source).resolve()]
+                for k, (text, start) in enumerate(cues):
+                    png = f"s{i}_{k}.png"
+                    is_cta = last and (k == len(cues) - 1 or (bool(scene.get("caption")) and text in CLOSING))
+                    show = "" if is_cta and text in CLOSING else text
+                    layout += overlay(plan["title"], show, work / png, settings.demo, custom,
+                                      product=plan["product"]["name"], rows=rows, cta=is_cta)
+                    end = cues[k + 1][1] if k + 1 < len(cues) else 1e6
+                    inputs += ["-i", png]
+                    graph.append(f"[v{k}][{k + 1}:v]overlay=0:0:enable='gte(t,{start:.3f})*lt(t,{end:.3f})'[v{k + 1}]")
+                graph.append(f"[v{len(cues)}]format=yuv420p[out]")
+                name = f"s{i}.mp4"
+                run([*inputs, "-filter_complex", ";".join(graph), "-map", "[out]", "-an", "-sn", "-dn",
+                     "-frames:v", scene["frames"], *ENCODE, name], timeout, work, stats)
                 names.append(f"file '{name}'")
             (work / "list.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
             args = ["-y", "-f", "concat", "-safe", "1", "-i", "list.txt"]
             if voice is None:
                 args += ["-map", "0:v", "-c:v", "copy", "-an"]
             else:
+                audio = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,apad" if plan.get("tts") else "apad"
                 args += ["-i", Path(voice).resolve(), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,apad" if plan.get("tts") else "apad", "-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"]
+                         "-af", audio, "-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"]
             run([*args, "-map_metadata", "-1", "-movflags", "+faststart", part.resolve()], timeout, work, stats)
         stats.update(render_seconds=round(time.monotonic() - started, 2), bytes=part.stat().st_size,
                      sha256=sha256_file(part), clip_set=plan["clip_set"], layout=layout)

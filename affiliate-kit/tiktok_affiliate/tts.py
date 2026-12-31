@@ -123,6 +123,7 @@ def retime(speech: list[float], lengths: list[float], video: dict) -> tuple[list
 def narrate(plan: dict, lines: list[str], lengths: list[float], dest: Path, settings) -> dict:
     """Tạo file WAV khớp từng cảnh và trả về bản kế hoạch đã canh lại thời lượng."""
     cfg = config(settings)
+    shown_lines = lines
     lines = [spoken(line) for line in lines]
     started = time.monotonic()
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -152,8 +153,8 @@ def narrate(plan: dict, lines: list[str], lengths: list[float], dest: Path, sett
         w.writeframes(bytes(track[:-(rate // 50) * 2]))
     os.replace(part, dest)
     timed = copy.deepcopy(plan)
-    for scene, count, line in zip(timed["scenes"], frames, lines):
-        scene["frames"], scene["speech"] = count, line
+    for scene, count, line, shown, (_, pcm) in zip(timed["scenes"], frames, lines, shown_lines, clips):
+        scene.update(frames=count, speech=line, caption=shown, speech_seconds=round(LEAD + len(pcm) / 2 / rate, 2))
     info = {"engine": "VieNeu-TTS v3 Turbo", "voice": cfg["voice"], "speed": speed, "takes": result["takes"],
             "seconds": round(time.monotonic() - started, 2), "peak_memory_mb": result.get("peak_memory_mb"),
             "ai_generated": True, "disclosure": DISCLOSURE}

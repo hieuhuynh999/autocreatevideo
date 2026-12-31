@@ -137,5 +137,8 @@ def usable_clips(record: dict, manifest: Manifest, now: datetime) -> tuple[list[
             continue
         if entry["sha256"] not in seen:
             seen.add(entry["sha256"])
+            entry.pop("focus_x", None)
+            if "focus_x" in clip:
+                entry["focus_x"] = clip["focus_x"]
             clips.append(entry)
     return clips, problems

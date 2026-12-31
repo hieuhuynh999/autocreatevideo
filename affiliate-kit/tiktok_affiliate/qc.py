@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageStat
 
 from .config import Blocked, Transient, sha256_file
-from .render import FPS, H, VIDEO_BOX, W, inside_safe, probe, run
+from .render import FPS, H, W, inside_safe, probe, run
 
 DISCLAIMER = ("QC tự động chỉ kiểm tra kỹ thuật và hồ sơ quyền. Máy không chứng minh hình đúng mẫu áo; "
               "người duyệt phải xem lại trước khi đăng.")
@@ -25,7 +25,8 @@ def frame_at(path: Path, second: float) -> Image.Image | None:
 
 
 def is_dark(image: Image.Image) -> bool:
-    stat = ImageStat.Stat(image.crop(VIDEO_BOX).convert("L"))
+    # Chỉ đo phần giữa khung, nơi ít bị lớp chữ che.
+    stat = ImageStat.Stat(image.crop((0, 200, W, 640)).convert("L"))
     return stat.mean[0] < 12 or stat.stddev[0] < 4
 
 

@@ -192,7 +192,8 @@ def make_plan(record: dict, clips: list[dict], settings, used, fits=lambda text:
             "clip_set": key,
             "product": {k: record[k] for k in ("product_id", "sku", "name", "price_vnd", "stock", "updated_at")},
             "scenes": [
-                {"path": c["path"], "sha256": c["sha256"], "color": c["color"], "frames": f, **line}
+                {"path": c["path"], "sha256": c["sha256"], "color": c["color"], "frames": f, **line,
+                 **({"focus_x": c["focus_x"]} if finite(c.get("focus_x")) and 0 <= c["focus_x"] <= 1 else {})}
                 for (c, line), f in zip(pairs, frames)
             ],
         }
@@ -216,5 +217,17 @@ def speech_lines(plan: dict, record: dict) -> list[str]:
     lines = [table[s["text"]] for s in plan["scenes"]]
     if plan["angle"] != "color":
         lines[0] += f" Mẫu trong video có màu {clean(plan['scenes'][0]['color'])}."
-    lines[-1] += " Bạn bấm vào giỏ hàng để xem chi tiết nhé."
+    lines[-1] += " " + CLOSING
     return lines
+
+
+CLOSING = "Bạn bấm vào giỏ hàng để xem chi tiết nhé."
+
+
+def scene_rows(scene: dict) -> list[dict]:
+    """Các dòng bảng size mà cảnh này đang nói tới."""
+    for ev in scene["evidence"]:
+        if ev["field"] == "facts.size_chart":
+            rows = size_rows({"size_chart": ev["value"]})
+            return [r for r in rows if any(part.startswith(r["size"] + ":") for part in scene["text"].split("\n"))]
+    return []

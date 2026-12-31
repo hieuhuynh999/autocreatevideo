@@ -2,7 +2,7 @@
 
 Bộ công cụ chạy offline trên máy của bạn. Nó chọn sản phẩm từ dữ liệu shop gửi, kiểm tra quyền dùng clip, viết kịch bản, dựng video dọc, kiểm tra kỹ thuật rồi xuất gói chờ duyệt.
 
-**Hệ thống không đăng bài, không mở LIVE và không cần token.** Lần duy nhất cần mạng là khi tải mô hình giọng đọc tùy chọn. Trạng thái cuối là `READY_FOR_REVIEW`. Bạn tự xem lại, đăng và gắn sản phẩm trên TikTok.
+**Hệ thống không đăng bài, không mở LIVE và không cần token.** Chỉ cần mạng ở lần đầu tải clip minh họa cho bản demo và tải mô hình giọng đọc tùy chọn. Trạng thái cuối là `READY_FOR_REVIEW`. Bạn tự xem lại, đăng và gắn sản phẩm trên TikTok.
 
 ## Cài đặt (Windows, Python 3.11 trở lên)
 
@@ -23,7 +23,7 @@ python -m tiktok_affiliate doctor
 python -m tiktok_affiliate demo
 ```
 
-`demo` dùng dữ liệu giả lập trong `fixtures/`, clip thử do FFmpeg tạo và đồng hồ giả lập chạy hết 13 mốc của ngày 31/12/2026. Kết quả nằm riêng trong `demo-run/output/2026-12-31/`. Mở `report.html` để xem toàn bộ. Chạy lại lần hai sẽ không tạo job trùng. Muốn làm lại từ đầu thì xóa thư mục `demo-run`.
+`demo` dùng dữ liệu sản phẩm giả lập trong `fixtures/`, clip người thật minh họa tải từ [Coverr](https://coverr.co) và đồng hồ giả lập chạy hết 13 mốc của ngày 31/12/2026. Kết quả nằm riêng trong `demo-run/output/2026-12-31/`. Mở `report.html` để xem toàn bộ. Chạy lại lần hai sẽ không tạo job trùng. Muốn làm lại từ đầu thì xóa thư mục `demo-run`. Clip đã tải được giữ trong `demo-cache/`. Nếu không có mạng, chạy `demo --offline` để dùng hình thử do FFmpeg tạo. Các clip minh họa chỉ dành cho bản demo.
 
 ## Lịch hằng ngày (giờ Việt Nam)
 
@@ -78,6 +78,16 @@ inputs/
 Xem `catalog.example.json`. `updated_at` phải có múi giờ và không cũ quá 24 giờ. `commission_rate` ghi dạng 0.15 cho 15%. Chỉ đặt `facts.verified = true` sau khi đã đối chiếu với nguồn ghi ở `facts.source`.
 
 Kịch bản có ba góc: phối đồ (cần `pair_with`), chọn size (cần `size_chart`) và phân biệt màu (cần clip của ít nhất hai màu). Mỗi câu chỉ dùng dữ kiện có sẵn. Cùng một sản phẩm với cùng một góc, hoặc cùng một bộ clip, sẽ không được dùng lại. Clip không bị lặp để kéo dài.
+
+### Khung hình
+
+Video được dựng toàn màn hình dọc, chữ nằm gọn ở phía dưới và tránh các nút của TikTok. Khi có lồng tiếng, phụ đề chạy theo lời đọc. Chỉnh `framing` trong mục `[video]`:
+
+- `auto` (mặc định): clip dọc phủ kín màn hình. Clip ngang giữ trọn khung trên nền mờ để không cắt mất áo.
+- `fill`: mọi clip đều phủ kín màn hình.
+- `fit`: luôn giữ trọn khung hình.
+
+Với clip ngang, thêm `"focus_x"` vào clip trong catalog để chỉ vị trí người mẫu theo chiều ngang (0 là mép trái, 0.5 là giữa, 1 là mép phải). Clip đó sẽ được cắt quanh vị trí này để phủ kín màn hình.
 
 ### Duyệt manifest
 
@@ -151,5 +161,7 @@ Task chạy dưới tài khoản đang đăng nhập, không cần quyền admin
 Kiểm tra tự động không xác nhận được hình trong video có đúng mẫu áo hay không. Hãy xem lại từng video trước khi đăng.
 
 ## Nguồn tham khảo
+
+Font Be Vietnam Pro trong `fonts/` dùng giấy phép SIL Open Font License.
 
 Cách gọi FFmpeg, đọc thông tin video, ngắt dòng chữ, vùng an toàn và phát hiện cảnh tối được chuyển thể từ `us-daily/cat_short.py`, `us-daily/lam_short.py` và `us-daily/kiem_dinh.py`.

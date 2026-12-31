@@ -174,6 +174,22 @@ class LayoutTest(Tmp):
         self.assertFalse(render.fits("rất dài " * 60))
         self.assertFalse(render.fits("W" * 80))
 
+    def test_all_overlay_variants(self):
+        rows = [{"size": "XXL", "chest_cm": 112.5, "length_cm": 74}] * 2
+        for kw in ({"cta": True}, {"rows": rows, "cta": True}, {"product": "Áo sơ mi", "cta": True}):
+            text = "" if "product" in kw else "Gợi ý phối áo sơ mi trắng ngà cùng quần âu đen cho ngày đi làm"
+            self.assertEqual(qc.layout_problems(render.overlay("Phân biệt màu", text, self.tmp / "o.png", True, **kw)), [])
+
+    def test_framing_and_chunks(self):
+        self.assertIn("crop=720:1280", render.framing_filter((1080, 1920), "auto", None))
+        self.assertIn("boxblur", render.framing_filter((1920, 1080), "auto", None))
+        self.assertIn("iw*0.300", render.framing_filter((1920, 1080), "auto", 0.3))
+        self.assertIn("boxblur", render.framing_filter((1080, 1920), "fit", None))
+        text = "Chào bạn. Hôm nay mình gợi ý cho bạn một cách phối áo sơ mi cùng với quần kaki."
+        chunks = render.split_caption(text)
+        self.assertEqual(" ".join(chunks), text.replace(".", ""))
+        self.assertTrue(all(len(c) <= 50 for c in chunks))
+
 
 class StoreTest(Tmp):
     plan = {"angle": "outfit", "clip_set": "k", "scenes": []}
@@ -463,6 +479,8 @@ class DemoTest(Tmp):
         s = demo_settings(self.tmp)
         s["limits"].update(max_videos_per_day=1, min_free_disk_gb=0)
         lines = []
+        manifest = s.path("inputs") / "manifest.json"
+        write_json(manifest, {"demo": True, "assets": []})  # demo của phiên bản cũ được làm lại
         self.assertTrue(run_demo(s, lines.append))
         self.assertTrue(run_demo(s, lines.append))
         self.assertIn("Job mới: 1. Tổng job: 1.", lines)

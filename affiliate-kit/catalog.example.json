@@ -48,7 +48,8 @@
       "clips": [
         {
           "path": "clips/sm-oxford-01-a.mp4",
-          "color": "xanh nhạt"
+          "color": "xanh nhạt",
+          "focus_x": 0.5
         },
         {
           "path": "clips/sm-oxford-01-b.mp4",

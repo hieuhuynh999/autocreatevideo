@@ -89,6 +89,8 @@ def load_settings(path: Path | None = None, home: Path | None = None, demo: bool
             slots.add(item["slot"])
     if not 0 <= raw["limits"]["max_retries"] <= 2:
         raise ValueError("limits.max_retries phải từ 0 đến 2")
+    if video.get("framing", "auto") not in ("auto", "fill", "fit"):
+        raise ValueError("video.framing phải là auto, fill hoặc fit")
     tts = raw.get("tts", {})
     if not isinstance(tts.get("enabled", False), bool) or not isinstance(tts.get("voice", "Adam"), str):
         raise ValueError("tts: enabled phải là true/false và voice là một tên giọng")

@@ -52,13 +52,14 @@ def main(argv=None) -> int:
     parser.add_argument("--settings", type=Path, help="file TOML khác")
     parser.add_argument("--home", type=Path, help="thư mục làm việc khác")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("doctor", "kiểm tra môi trường"), ("demo", "chạy demo offline"),
+    for name, text in (("doctor", "kiểm tra môi trường"), ("demo", "chạy bản demo"),
                        ("plan", "đồng bộ, chọn hàng và tạo kịch bản"), ("render", "render và kiểm tra chất lượng"),
                        ("run-daily", "chạy các bước đã tới giờ hôm nay"), ("report", "xuất báo cáo"),
                        ("live-plan", "soạn nội dung LIVE")):
         cmd = sub.add_parser(name, help=text)
         if name == "demo":
             cmd.add_argument("--voice", action="store_true", help="demo có giọng đọc AI")
+            cmd.add_argument("--offline", action="store_true", help="dùng hình thử, không tải clip")
     sub.add_parser("tts-setup", help="tải mô hình giọng đọc và tạo câu nghe thử")
     sub.add_parser("hash", help="tính SHA256 để điền manifest").add_argument("file", type=Path)
     args = parser.parse_args(argv)
@@ -78,7 +79,7 @@ def main(argv=None) -> int:
                 print(f"Đã sẵn sàng. Câu nghe thử: {setup(s)}")
                 return 0
             if args.command == "demo":
-                return 0 if run_demo(demo_settings(args.home, args.voice)) else 1
+                return 0 if run_demo(demo_settings(args.home, args.voice), footage=not args.offline) else 1
             if s.home in (demo_settings().home, demo_settings(voice=True).home):
                 print("Không chạy lệnh thật trong thư mục demo.", file=sys.stderr)
                 return 1
