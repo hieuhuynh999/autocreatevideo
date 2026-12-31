@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
-from . import analytics, live_plan, qc, render, script
+from . import analytics, live_plan, qc, render, script, tts
 from .catalog import load_catalog
 from .config import Blocked, LowDisk, Transient, digest, read_json, sha256_file, write_json, write_text
 from .publish import STATUS, ExportPublisher, recheck_offer, write_report
@@ -238,6 +238,8 @@ class Pipeline:
                 intact = False
             if intact:
                 self.store.save_output(job["id"], str(path), meta["sha256"], {"render": meta})
+                if meta.get("timed_plan"):
+                    self.store.set_plan(job["id"], meta["timed_plan"])
                 self.store.finish(job["id"], job["lease_id"], "RENDERED")
             else:
                 state = "SCRIPTED" if job["attempts"] < self.max_attempts else "FAILED"
@@ -258,8 +260,16 @@ class Pipeline:
                     break
                 path = self.work(job)
                 try:
-                    _, sources, voice = self.verify(job)
-                    meta = render.render(job["plan"], sources, path, self.s, voice)
+                    current, sources, voice = self.verify(job)
+                    plan = job["plan"]
+                    if voice is None and tts.config(self.s)["enabled"] is True:
+                        lengths = [self.store.asset_duration(sc["sha256"]) for sc in plan["scenes"]]
+                        voice = path.with_name("voice.wav")
+                        plan = tts.narrate(plan, script.speech_lines(plan, current), lengths, voice, self.s)
+                    meta = render.render(plan, sources, path, self.s, voice)
+                except tts.TTSUnavailable as exc:
+                    self.store.finish(job["id"], token, "SCRIPTED", str(exc), refund=True)
+                    return "ERROR", {"summary": str(exc)}
                 except Blocked as exc:
                     self.store.finish(job["id"], token, "BLOCKED", str(exc))
                 except LowDisk as exc:
@@ -271,6 +281,8 @@ class Pipeline:
                     self.store.finish(job["id"], token, "SCRIPTED" if again else "FAILED", str(exc))
                 else:
                     self.store.save_output(job["id"], str(path), meta["sha256"], {"render": meta})
+                    if "tts" in plan:
+                        self.store.set_plan(job["id"], plan)
                     done += self.store.finish(job["id"], token, "RENDERED")
         waiting = [j for j in self.store.jobs(self.day) if j["state"] in ("SCRIPTED", "RENDERING")]
         if waiting:
@@ -359,6 +371,8 @@ class Pipeline:
         rejected = next((e["detail"]["rejected"] for e in reversed(self.store.events(self.day))
                          if e["step"] == "select" and "rejected" in e["detail"]), [])
         advice = [*notes, *money["advice"]]
+        if any("tts" in j["plan"] for j in self.store.jobs(self.day)):
+            advice.insert(0, tts.DISCLOSURE)
         empty = len(self.s.slots) - len(jobs)
         if empty > 0:
             advice.append(f"Còn {empty} slot trống. Cần thêm sản phẩm hoặc clip mới có quyền.")

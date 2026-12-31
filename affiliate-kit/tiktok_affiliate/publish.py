@@ -55,12 +55,15 @@ class ExportPublisher:
         body = "\n".join(s["text"] for s in plan["scenes"])
         write_text(folder / "caption.txt",
                    f"{prefix}{plan['title']}: {current['name']}\n{body}\n"
-                   "Video có gắn liên kết tiếp thị liên kết, mình có thể nhận hoa hồng.\n#thoitrangnam\n")
+                   "Video có gắn liên kết tiếp thị liên kết, mình có thể nhận hoa hồng.\n"
+                   + ("Giọng đọc trong video do AI tạo.\n" if plan.get("tts") else "") + "#thoitrangnam\n")
+        if plan.get("tts"):
+            write_text(folder / "luu-y-khi-dang.txt", plan["tts"]["disclosure"] + "\n")
         product = {k: current.get(k) for k in ("product_id", "sku", "name", "price_vnd", "stock", "commission_rate", "updated_at")}
         write_json(folder / "product.json", {
             "status": STATUS, "demo": self.settings.demo, "channel": self.settings.channel,
             "slot": job["slot"], "slot_time": slot_time, "angle": plan["angle"], **product,
-            "scenes": plan["scenes"],
+            "scenes": plan["scenes"], "ai_voice": plan.get("tts"),
         })
         write_json(folder / "qc.json", qc)
         return folder

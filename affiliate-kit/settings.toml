@@ -53,6 +53,15 @@ max_products = 10
 [analytics]
 min_views_for_advice = 5000
 
+[tts]
+# Lồng tiếng AI tùy chọn. Cài trước: pip install -r requirements-tts.txt
+# rồi chạy: python -m tiktok_affiliate tts-setup
+enabled = false
+# Một giọng cố định cho cả kênh (giọng nam miền Nam).
+voice = "Adam"
+threads = 2
+timeout_seconds = 600
+
 [[schedule]]
 time = "00:00"
 task = "revenue"

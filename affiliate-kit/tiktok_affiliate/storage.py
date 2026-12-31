@@ -135,6 +135,9 @@ class Store:
         )
         return cur.rowcount == 1
 
+    def set_plan(self, job_id: int, plan: dict):
+        self.db.execute("UPDATE jobs SET plan=? WHERE id=?", (_dump(plan), job_id))
+
     def claim(self, job_id: int, now: datetime, lease_minutes: float, max_attempts: int) -> str | None:
         """Nhận job để render. Chỉ một tiến trình nhận được."""
         token = uuid.uuid4().hex

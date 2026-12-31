@@ -2,7 +2,7 @@
 
 Bộ công cụ chạy offline trên máy của bạn. Nó chọn sản phẩm từ dữ liệu shop gửi, kiểm tra quyền dùng clip, viết kịch bản, dựng video dọc, kiểm tra kỹ thuật rồi xuất gói chờ duyệt.
 
-**Hệ thống không đăng bài, không mở LIVE, không gọi mạng và không cần token.** Trạng thái cuối là `READY_FOR_REVIEW`. Bạn tự xem lại, đăng và gắn sản phẩm trên TikTok.
+**Hệ thống không đăng bài, không mở LIVE và không cần token.** Lần duy nhất cần mạng là khi tải mô hình giọng đọc tùy chọn. Trạng thái cuối là `READY_FOR_REVIEW`. Bạn tự xem lại, đăng và gắn sản phẩm trên TikTok.
 
 ## Cài đặt (Windows, Python 3.11 trở lên)
 
@@ -56,6 +56,8 @@ Mặc định tối đa 4 video/ngày. Nếu tài khoản của bạn đang bị
 | `run-daily` | Chạy theo lịch, gồm cả xuất gói ở khung đăng |
 | `report` | Xuất báo cáo |
 | `live-plan` | Soạn nội dung LIVE |
+| `tts-setup` | Tải mô hình giọng đọc và tạo câu nghe thử |
+| `demo --voice` | Chạy demo có giọng đọc AI |
 | `hash <file>` | Tính SHA256 để điền manifest |
 
 ## Dùng dữ liệu thật
@@ -88,9 +90,29 @@ Kịch bản có ba góc: phối đồ (cần `pair_with`), chọn size (cần `
 
 Cờ tự khai trong catalog bị bỏ qua. Clip bị thay nội dung sẽ lệch SHA256 và bị chặn.
 
-### Giọng đọc (tùy chọn)
+### Giọng đọc AI (tùy chọn)
 
-Thêm vào sản phẩm `"voices": {"outfit": "voice/a.wav"}` và thêm một mục manifest có `"kind": "voice"`, `"angle": "outfit"`, `"audio_scope": "allowed"`. File phải ngắn hơn video. Không có giọng đọc thì video chỉ có phụ đề.
+`affiliate-kit` có thể lồng tiếng bằng [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) v3 Turbo. Mặc định dùng giọng nam miền Nam `Adam` cho mọi video.
+
+```bat
+pip install -r requirements-tts.txt
+python -m tiktok_affiliate tts-setup
+python -m tiktok_affiliate demo --voice
+```
+
+`tts-setup` tải khoảng 600 MB mô hình một lần. Sau đó giọng đọc được tạo hoàn toàn trên máy. Kết quả demo có tiếng nằm trong `demo-voice/`. Để bật cho dữ liệu thật, đặt `enabled = true` trong mục `[tts]` của `settings.local.toml`.
+
+- Lời đọc được dựng từ cùng dữ kiện với phụ đề. Mỗi câu được đọc riêng và kiểm tra độ dài, khoảng lặng. Câu lỗi được đọc lại tối đa 2 lần. Bước này không nhận dạng từng chữ, nên bạn vẫn cần nghe lại.
+- Độ dài cảnh tự canh theo lời đọc. Nếu cần, giọng được tăng tốc tối đa 1,2 lần. Clip vẫn quá ngắn thì job bị chặn, vì vậy nên chuẩn bị clip dài từ 10 giây.
+- Caption ghi rõ giọng đọc do AI tạo và gói xuất có thêm `luu-y-khi-dang.txt`. Khi đăng, hãy bật nhãn nội dung do AI tạo trên TikTok.
+- Mô hình chạy trong tiến trình riêng và giải phóng RAM trước khi dựng hình. Lúc thử nghiệm cần khoảng 1,5 GB RAM.
+- Theo [trang mô hình](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), mô hình và các giọng có sẵn dùng giấy phép Apache 2.0 và được phép dùng thương mại. Công cụ chỉ dùng giọng có sẵn và không nhân bản giọng.
+
+### Giọng đọc thu sẵn (tùy chọn)
+
+Nếu sản phẩm có file WAV thu sẵn hợp lệ, file đó được ưu tiên hơn giọng AI.
+
+Thêm vào sản phẩm `"voices": {"outfit": "voice/a.wav"}` và thêm một mục manifest có `"kind": "voice"`, `"angle": "outfit"`, `"audio_scope": "allowed"`. File phải ngắn hơn video. Không có giọng đọc nào thì video chỉ có phụ đề.
 
 ### Mẫu xin quyền dùng clip
 

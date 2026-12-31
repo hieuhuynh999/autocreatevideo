@@ -27,6 +27,10 @@ def doctor(s) -> bool:
         checks.append(("Font tiếng Việt", True, render.font_path("bold", s["video"]["font"])))
     except (ImportError, RuntimeError, OSError, Blocked, Transient) as exc:
         checks.append(("Thư viện/font", False, str(exc)))
+    from . import tts
+    cfg = tts.config(s)
+    if cfg["enabled"]:
+        checks.append(("Giọng đọc VieNeu", tts.installed(), cfg["voice"] if tts.installed() else "chạy pip install -r requirements-tts.txt"))
     checks.append(("Lịch", True, f"{len(s.schedule)} mốc, {len(s.slots)} slot video/ngày"))
     for name, ok, info in checks:
         print(f"[{'OK' if ok else 'LỖI'}] {name}: {info}")
@@ -52,7 +56,10 @@ def main(argv=None) -> int:
                        ("plan", "đồng bộ, chọn hàng và tạo kịch bản"), ("render", "render và kiểm tra chất lượng"),
                        ("run-daily", "chạy các bước đã tới giờ hôm nay"), ("report", "xuất báo cáo"),
                        ("live-plan", "soạn nội dung LIVE")):
-        sub.add_parser(name, help=text)
+        cmd = sub.add_parser(name, help=text)
+        if name == "demo":
+            cmd.add_argument("--voice", action="store_true", help="demo có giọng đọc AI")
+    sub.add_parser("tts-setup", help="tải mô hình giọng đọc và tạo câu nghe thử")
     sub.add_parser("hash", help="tính SHA256 để điền manifest").add_argument("file", type=Path)
     args = parser.parse_args(argv)
     try:
@@ -64,10 +71,15 @@ def main(argv=None) -> int:
             return 0 if doctor(s) else 1
         from .demo import demo_settings, run_demo
         from .pipeline import Busy, Pipeline, single_instance
+        from .tts import TTSUnavailable, setup
         try:
+            if args.command == "tts-setup":
+                print("Đang chuẩn bị mô hình giọng đọc (lần đầu cần mạng)...")
+                print(f"Đã sẵn sàng. Câu nghe thử: {setup(s)}")
+                return 0
             if args.command == "demo":
-                return 0 if run_demo(demo_settings(args.home)) else 1
-            if (s.path("inputs") / "manifest.json").exists() and s.home == demo_settings().home:
+                return 0 if run_demo(demo_settings(args.home, args.voice)) else 1
+            if s.home in (demo_settings().home, demo_settings(voice=True).home):
                 print("Không chạy lệnh thật trong thư mục demo.", file=sys.stderr)
                 return 1
             with single_instance(s.path("database").with_suffix(".lock")):
@@ -78,6 +90,9 @@ def main(argv=None) -> int:
                 finally:
                     pipe.close()
             return 0 if ok else 1
+        except TTSUnavailable as exc:
+            print(f"Lỗi: {exc}", file=sys.stderr)
+            return 1
         except Busy as exc:
             print(f"Bỏ qua: {exc}")
             return 0

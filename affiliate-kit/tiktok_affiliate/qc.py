@@ -73,7 +73,7 @@ def check(path: Path, plan: dict, meta: dict, settings, rights_check) -> dict:
     expected = sum(s["frames"] for s in plan["scenes"]) / FPS
     if not video["min_seconds"] - 0.05 <= duration <= video["max_seconds"] + 0.05 or abs(duration - expected) > 0.2:
         problems.append(f"sai thời lượng: {duration:.2f}s")
-    if info["audio"] != bool(plan.get("voice")):
+    if info["audio"] != bool(plan.get("voice") or plan.get("tts")):
         problems.append("âm thanh không khớp kế hoạch")
     elif info["audio"]:
         result["loudness_lufs"] = loudness(path)

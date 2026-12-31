@@ -273,10 +273,12 @@ def render(plan: dict, sources: list[Path], dest: Path, settings, voice: Path | 
                 args += ["-map", "0:v", "-c:v", "copy", "-an"]
             else:
                 args += ["-i", Path(voice).resolve(), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                         "-af", "apad", "-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"]
+                         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,apad" if plan.get("tts") else "apad", "-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"]
             run([*args, "-map_metadata", "-1", "-movflags", "+faststart", part.resolve()], timeout, work, stats)
         stats.update(render_seconds=round(time.monotonic() - started, 2), bytes=part.stat().st_size,
                      sha256=sha256_file(part), clip_set=plan["clip_set"], layout=layout)
+        if plan.get("tts"):
+            stats["timed_plan"] = plan
         # Ghi thông tin trước khi đổi tên để khôi phục được sau crash.
         write_json(dest.with_suffix(".json"), stats)
         os.replace(part, dest)

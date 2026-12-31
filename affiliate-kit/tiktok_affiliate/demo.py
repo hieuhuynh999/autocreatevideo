@@ -9,14 +9,16 @@ from pathlib import Path
 
 from .config import KIT_ROOT, load_settings, read_json, setup_logging, sha256_file, write_json, write_text
 from .pipeline import Pipeline, single_instance
+from . import tts
 from .render import ENCODE, check_disk, run
 
 FIXTURES = KIT_ROOT / "fixtures"
 DEMO_DAY = "2026-12-31"
 
 
-def demo_settings(home: Path | None = None):
-    s = load_settings(KIT_ROOT / "settings.toml", home or KIT_ROOT / "demo-run", demo=True)
+def demo_settings(home: Path | None = None, voice: bool = False):
+    s = load_settings(KIT_ROOT / "settings.toml", home or KIT_ROOT / ("demo-voice" if voice else "demo-run"), demo=True)
+    s["tts"]["enabled"] = voice
     s["live"]["host_available"] = True  # chỉ để minh họa kế hoạch LIVE
     return s
 
@@ -42,7 +44,7 @@ def prepare(s) -> None:
         product["updated_at"] = f"{DEMO_DAY}T00:00:00+07:00"
         for clip in product["clips"]:
             path = inputs / clip["path"]
-            make_clip(path, seed)
+            make_clip(path, seed, 12 if s["tts"]["enabled"] else 8)
             seed += 1
             if product.get("rights_approved"):
                 continue  # cố ý thiếu manifest để minh họa việc chặn cờ tự khai
@@ -62,6 +64,8 @@ def run_demo(s=None, echo=print) -> bool:
     with single_instance(s.path("database").with_suffix(".lock")):
         setup_logging(s.path("logs"))
         echo(f"DEMO offline, ngày giả lập {DEMO_DAY}, thư mục {s.home}")
+        if s["tts"]["enabled"] and not tts.installed():
+            raise tts.TTSUnavailable("chưa cài VieNeu. Chạy: pip install -r requirements-tts.txt")
         prepare(s)
         pipe = Pipeline(s, datetime.fromisoformat(f"{DEMO_DAY}T00:00:00+07:00"))
         try:
@@ -78,6 +82,9 @@ def run_demo(s=None, echo=print) -> bool:
                 if output:
                     m = output["data"]["render"]
                     info = f" | render {m['render_seconds']}s, {m['bytes'] / 2**20:.2f} MB, RAM đỉnh {m['peak_memory_mb']} MB"
+                    if "tts" in job["plan"]:
+                        t = job["plan"]["tts"]
+                        info += f" | giọng {t['voice']} {t['seconds']}s, RAM {t['peak_memory_mb']} MB"
                 where = pipe.out / f"slot-{job['slot']}" / "video.mp4"
                 echo(f"  slot-{job['slot']} {job['state']} {job['plan']['title']}{info} | {job['reason'] or where}")
             echo(f"Báo cáo: {pipe.out / 'report.html'}")

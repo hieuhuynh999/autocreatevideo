@@ -1,16 +1,19 @@
+import array
 import copy
 import json
+import math
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import wave
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from tiktok_affiliate import analytics, live_plan, qc, render, script
+from tiktok_affiliate import analytics, live_plan, qc, render, script, tts
 from tiktok_affiliate.catalog import load_catalog
 from tiktok_affiliate.config import KIT_ROOT, Blocked, Transient, load_settings, read_json, setup_logging, sha256_file, write_json
 from tiktok_affiliate.demo import FIXTURES, demo_settings, make_clip, run_demo
@@ -230,6 +233,52 @@ class AnalyticsLiveTest(Tmp):
         self.assertIn("Size M", live_plan.to_text(plan))
 
 
+def fake_worker(seconds=4.0):
+    def worker(lines, outputs, work, cfg, online=False):
+        pcm = array.array("h", (int(8000 * math.sin(i / 10)) for i in range(int(24000 * seconds)))).tobytes()
+        for out in outputs:
+            with wave.open(str(out), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(24000)
+                w.writeframes(pcm)
+        return {"takes": [1] * len(lines), "peak_memory_mb": None}
+    return worker
+
+
+class TTSTest(Tmp):
+    def test_default_off_single_voice(self):
+        self.assertEqual((tts.config(self.s)["enabled"], tts.config(self.s)["voice"]), (False, "Adam"))
+        self.assertFalse(tts.config(type("S", (), {"raw": {}})())["enabled"])
+
+    def test_spoken(self):
+        self.assertEqual(tts.spoken("Size XL, ngực 104.5, dài 70 cm."), "Size ích eo, ngực 104,5, dài 70 xăng ti mét.")
+        self.assertEqual(tts.spoken("Size 2XL [cười]"), "Size hai ích eo cười")
+        self.assertEqual(tts.spoken("Size 30"), "Size 30")
+
+    def test_speech_matches_scenes(self):
+        for i in range(3):
+            p = product(i)
+            plan = script.make_plan(p, clips_for(p), self.s, (set(), set(), set()))
+            lines = script.speech_lines(plan, p)
+            self.assertEqual(len(lines), len(plan["scenes"]))
+            self.assertIn(p["name"], lines[0])
+
+    def test_retime(self):
+        video = self.s["video"]
+        frames, speed = tts.retime([9, 2, 3], [12, 12, 12], video)
+        self.assertEqual((sum(frames), speed), (22 * 24, 1.0))
+        self.assertGreaterEqual(frames[0] / 24, 9.6)
+        frames, speed = tts.retime([8], [8], video | {"min_seconds": 5, "target_seconds": 6})
+        self.assertGreater(speed, 1.0)
+        with self.assertRaises(Blocked):
+            tts.retime([20, 3], [12, 12], video)
+
+    def test_missing_library(self):
+        with mock.patch.object(tts, "installed", return_value=False), self.assertRaises(tts.TTSUnavailable):
+            tts.setup(self.s)
+
+
 class PipelineTest(Tmp):
     @classmethod
     def setUpClass(cls):
@@ -302,6 +351,23 @@ class PipelineTest(Tmp):
             self.pipe.run_manual(("select", "script", "render", "qc"), quiet)
         self.assertEqual(len(self.pipe.store.jobs()), 1)
         self.assertTrue((self.inp / "0.mp4").exists())
+
+    def test_tts_flow(self):
+        self.s["tts"]["enabled"] = True
+        self.plan()
+        with mock.patch.object(tts, "_worker", side_effect=tts.TTSUnavailable("thiếu")):
+            self.assertEqual(self.pipe.render()[0], "ERROR")
+        self.assertEqual((self.job()["state"], self.job()["attempts"]), ("SCRIPTED", 0))
+        with mock.patch.object(tts, "_worker", side_effect=fake_worker()):
+            self.pipe.run_manual(("render", "qc"), quiet)
+        self.assertEqual(self.job()["state"], "QC_PASSED", self.job()["reason"])
+        self.pipe.now = self.pipe.at("20:00")
+        self.pipe.post({"slot": 4, "time": "20:00"})
+        folder = self.pipe.out / "slot-4"
+        self.assertTrue(render.probe(folder / "video.mp4")["audio"])
+        self.assertIn("AI", (folder / "caption.txt").read_text(encoding="utf-8"))
+        self.assertTrue((folder / "luu-y-khi-dang.txt").exists())
+        self.assertEqual(read_json(folder / "product.json")["ai_voice"]["voice"], "Adam")
 
     def test_dark_clip_fails_qc(self):
         self.p["clips"], self.assets = [], []
