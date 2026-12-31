@@ -25,6 +25,7 @@ def build(records: list, settings, now: datetime) -> dict:
         if (r.get("category") != settings["channel"]["category"] or not valid_id(r.get("sku"))
                 or not finite(r.get("stock")) or r["stock"] < settings["selection"]["min_stock"]
                 or not finite(r.get("price_vnd")) or r["price_vnd"] <= 0
+                or any(not finite(r.get(k)) or r[k] < settings["selection"]["min_" + k] for k in ("rating", "shop_rating"))
                 or freshness_problems(r, settings, now)
                 or not isinstance(facts, dict) or facts.get("verified") is not True or not clean(facts.get("source"))):
             continue
