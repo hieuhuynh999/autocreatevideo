@@ -45,7 +45,7 @@ def _center(draw: ImageDraw.ImageDraw, text: str, y: int, face, fill, width: int
 WORD_ACTION = {
     "hello": "wave",
     "bye": "goodbye",
-    "please": "hold",
+    "please": "look",
     "thankyou": "cheer",
     "apple": "eat",
     "banana": "eat",
@@ -333,7 +333,7 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
             draw.ellipse(box(16, -16, 26, -6), fill=WHITE)
         draw.ellipse(box(-10, 8, 10, 24), fill=(214, 110, 120))
         draw.arc(box(-18, 18, 18, 40), 20, 160, fill=INK, width=3)
-    elif slug in {"hello", "bye", "please", "thankyou"}:
+    elif slug == "hello":
         wave = int(math.sin(phase / 1.6) * 18)
         draw.rounded_rectangle(box(-70, -10, 78, 108), radius=36, fill=(255, 214, 170), outline=INK, width=5)
         draw.rounded_rectangle(box(-62, -108, -28, -2), radius=16, fill=(255, 214, 170), outline=INK, width=4)
@@ -341,6 +341,61 @@ def icon(draw: ImageDraw.ImageDraw, lesson: dict, cx: int, cy: int, phase: int =
         draw.rounded_rectangle(box(18, -118 + wave, 52, -2 + wave), radius=16, fill=(255, 214, 170), outline=INK, width=4)
         draw.rounded_rectangle(box(54, -78 + wave, 92, 8 + wave), radius=16, fill=(255, 214, 170), outline=INK, width=4)
         draw.ellipse(box(-78, 18, -28, 78), fill=(255, 214, 170), outline=INK, width=4)
+    elif slug == "bye":
+        # Bàn tay vẫy ngang, khác bàn tay chào thẳng của Hello.
+        wave = int(math.sin(phase / 1.4) * 22)
+        skin = (255, 214, 170)
+        draw.rounded_rectangle(box(-36, -8, 70, 108), radius=28, fill=skin, outline=INK, width=5)
+        draw.rounded_rectangle(box(-108, -28 + wave, -20, 18 + wave), radius=16, fill=skin, outline=INK, width=4)
+        draw.rounded_rectangle(box(-28, -118, 8, -4), radius=16, fill=skin, outline=INK, width=4)
+        draw.rounded_rectangle(box(12, -108, 46, -4), radius=16, fill=skin, outline=INK, width=4)
+        draw.rounded_rectangle(box(48, -78, 84, 8), radius=16, fill=skin, outline=INK, width=4)
+        draw.arc(box(-150, -70 + wave, -70, 30 + wave), 200, 340, fill=INK, width=5)
+        draw.arc(box(-168, -96 + wave, -86, 48 + wave), 200, 340, fill=INK, width=4)
+    elif slug == "please":
+        # Hai lòng bàn tay áp vào nhau, ngón tay hướng lên.
+        bob = int(math.sin(phase / 2.2) * 8)
+        skin = (255, 214, 170)
+        for side in (-1, 1):
+            ox = side * 34
+            draw.ellipse(box(ox - 40, 8 + bob, ox + 40, 112 + bob), fill=skin, outline=INK, width=4)
+            for finger, height in ((-24, 78), (-8, 102), (8, 96), (24, 72)):
+                draw.rounded_rectangle(
+                    box(ox + finger - 9, -height + bob, ox + finger + 9, 24 + bob),
+                    radius=int(9 * s),
+                    fill=skin,
+                    outline=INK,
+                    width=3,
+                )
+            thumb_x = ox - side * 46
+            draw.ellipse(box(thumb_x - 16, 28 + bob, thumb_x + 16, 68 + bob), fill=skin, outline=INK, width=3)
+    elif slug == "thankyou":
+        # Trái tim liền, không để lộ đường ngang giữa hai nửa.
+        pulse = 6 if phase % 8 < 4 else 0
+        heart = (232, 64, 96)
+        draw.polygon(
+            [
+                (cx - int((100 + pulse) * s), cy + int(4 * s)),
+                (cx, cy + int((112 + pulse) * s)),
+                (cx + int((100 + pulse) * s), cy + int(4 * s)),
+            ],
+            fill=heart,
+        )
+        draw.ellipse(box(-100 - pulse, -86 - pulse, 6, 36), fill=heart)
+        draw.ellipse(box(-6, -86 - pulse, 100 + pulse, 36), fill=heart)
+        draw.arc(box(-100 - pulse, -86 - pulse, 6, 36), 180, 20, fill=INK, width=5)
+        draw.arc(box(-6, -86 - pulse, 100 + pulse, 36), 160, 0, fill=INK, width=5)
+        draw.line(
+            (cx - int((96 + pulse) * s), cy + int(8 * s), cx, cy + int((108 + pulse) * s)),
+            fill=INK,
+            width=5,
+        )
+        draw.line(
+            (cx + int((96 + pulse) * s), cy + int(8 * s), cx, cy + int((108 + pulse) * s)),
+            fill=INK,
+            width=5,
+        )
+        draw.ellipse(box(-62, -62, -22, -22), fill=(255, 176, 190))
     elif slug in {"red", "blue", "yellow", "green"}:
         color = {"red": (220, 48, 58), "blue": (50, 110, 220), "yellow": (250, 210, 40), "green": (50, 170, 80)}[slug]
         shine = {"red": (255, 150, 150), "blue": (160, 200, 255), "yellow": (255, 244, 160), "green": (160, 230, 170)}[slug]
