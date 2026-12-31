@@ -559,14 +559,13 @@ def already_posted(folder: Path) -> set[str]:
 
 
 def ensure_pack(day: str) -> Path:
-    folder = OUT / day
-    if (folder / "short-1.mp4").exists() and (folder / "short-2.mp4").exists():
-        return folder
+    """Dựng lại gói của đúng ngày trước khi đăng. File cũ có thể còn nhịp chậm hoặc động tác cũ."""
     import subprocess
 
+    folder = OUT / day
     subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_short.py"), "--day", day], cwd=ROOT, check=True)
-    when = giao_an.today()
-    if day == when.isoformat() and when.weekday() == 6:
+    when = datetime.strptime(day, "%Y-%m-%d").date()
+    if when.weekday() == 6:
         subprocess.run([sys.executable, str(ROOT / "bevui" / "lam_dai.py"), "--day", day], cwd=ROOT, check=True)
     return folder
 
