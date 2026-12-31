@@ -27,6 +27,8 @@ FPS = 30
 VOICE = {"en": ("en-US-AriaNeural", "-6%", "+12Hz"), "vi": ("vi-VN-HoaiMyNeural", "-12%", "+0Hz")}
 FORMAT = "song-ngu"
 LONG = "video-dai"
+TARGET = 550  # giây, chừa dư trên mốc chín phút
+MAX_EXTRA = 5
 
 
 def _voice_path(text, lang):
@@ -158,14 +160,17 @@ def timeline(ep, scenes, gap=0.55, offset=0.0):
         kind = sc["kind"]
         style = ep["style"]
         reveal = REVEAL.get(style, 0.0) if kind == "item" else 0.0
-        if kind == "missing":
+        if kind == "name":
+            reveal = 2.4  # bé tự gọi tên trước khi nghe đáp án
+            sounds += [(clock + 0.3 + i * 0.7, sfx("tick")) for i in range(3)]
+        elif kind == "missing":
             reveal = 2.2  # cho bé nhìn và nhớ bốn hình
             sounds.append((clock + reveal, sfx("pop")))
         elif reveal:
             sounds.append((clock, sfx("shake")))
         t = reveal + (0.05 if kind == "hook" else 0.2)
-        if kind in ("item", "answer", "outro", "echo", "found"):
-            sounds.append((clock + reveal, sfx("chime" if kind not in ("item", "echo") or reveal else "pop")))
+        if kind in ("item", "answer", "outro", "echo", "found", "name", "verdict", "parade"):
+            sounds.append((clock + reveal, sfx("chime" if kind not in ("item", "echo", "parade") or reveal else "pop")))
         pairs = []
         for n, (en, vi) in enumerate(sc["pairs"]):
             if kind == "item" and style == "riddle" and n == 1:
@@ -182,7 +187,7 @@ def timeline(ep, scenes, gap=0.55, offset=0.0):
             pairs.append({"en": en, "vi": vi, "e0": e0, "e1": e1, "v0": v0, "v1": v1})
             t = v1 + gap
         wait = None
-        if kind in ("quiz", "missing"):
+        if kind in ("quiz", "missing", "truth"):
             step = 0.6 if kind == "quiz" else 0.8
             wait = t - gap + 0.2
             sounds += [(clock + wait + i * step, sfx("tick")) for i in range(3)]
@@ -252,6 +257,20 @@ def draw(args):
     return dest
 
 
+UPLOAD_MAX = 47_000_000  # Chrome qua CDP không nhận file trên 50 MB
+
+
+def fit_upload(dest):
+    """Hạ dần chất lượng hình tới khi file đủ nhỏ để tải lên. Tiếng giữ nguyên."""
+    for crf in (22, 25, 28, 31):
+        if dest.stat().st_size <= UPLOAD_MAX:
+            return
+        tmp = dest.with_name("nen.mp4")
+        _ff("-i", dest, "-map", "0:v", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp)
+        tmp.replace(dest)
+
+
 def _ff(*args):
     subprocess.run([dung.ffmpeg(), "-y", "-loglevel", "error", *map(str, args)], check=True)
 
@@ -273,13 +292,18 @@ def day_plan(chapter):
     if sec < 42:  # giãn nhịp nghỉ để bé kịp nhắc lại
         n = sum(len(s["pairs"]) for s in scenes)
         gap += min(0.8, (43 - sec) / n)
-    sections, sounds, clock = [], [], 0.0
-    for s in chu_de.long_script(chapter):
-        is_cut = s["ep"]["part"] == cut["part"]
-        plan, snd, end = timeline(s["ep"], s["scenes"], gap if is_cut else 0.7, clock)
-        sections.append(dict(s, plan=plan, start=clock, end=end, cut=is_cut))
-        sounds += snd
-        clock = end
+    for extra in range(MAX_EXTRA + 1):  # thêm lượt chơi tới khi đủ chín phút
+        sections, sounds, clock = [], [], 0.0
+        todo = chu_de.long_script(chapter, extra)
+        prepare([sc for s in todo for sc in s["scenes"]])
+        for s in todo:
+            is_cut = s["ep"]["part"] == cut["part"]
+            plan, snd, end = timeline(s["ep"], s["scenes"], gap if is_cut else 0.7, clock)
+            sections.append(dict(s, plan=plan, start=clock, end=end, cut=is_cut, extra=extra))
+            sounds += snd
+            clock = end
+        if clock >= TARGET:
+            break
     return sections, sounds, clock
 
 
@@ -299,7 +323,6 @@ def build_day(folder, chapter):
         d.mkdir(parents=True)
     for old in ("short-2.mp4", "short-2.json", "dai-tuan.mp4", "dai-tuan.json"):
         (folder / old).unlink(missing_ok=True)
-    prepare([sc for s in chu_de.long_script(chapter) for sc in s["scenes"]])
     sections, sounds, total = day_plan(chapter)
     cut = next(s for s in sections if s["cut"])
     ep, parts = cut["ep"], chu_de.chapter_parts(chapter)
@@ -307,8 +330,8 @@ def build_day(folder, chapter):
     # Chia nhỏ để dựng song song.
     tall = [(ep, cut["plan"][i:i + 2], short_work / f"c{i:02d}.mp4", "tall", short_work / "first.png" if i == 0 else None)
             for i in range(0, len(cut["plan"]), 2)]
-    wide = [(s["ep"], s["plan"][i:i + 3], work / f"c{n}-{i:02d}.mp4", "wide", None)
-            for n, s in enumerate(sections) for i in range(0, len(s["plan"]), 3)]
+    wide = [(s["ep"], s["plan"][i:i + 4], work / f"c{n}-{i:02d}.mp4", "wide", None)
+            for n, s in enumerate(sections) for i in range(0, len(s["plan"]), 4)]
     with Pool(4) as pool:
         clips = pool.map(draw, tall + wide, chunksize=1)
     dung.concat(clips[len(tall):], work / "hinh.mp4")
@@ -320,6 +343,7 @@ def build_day(folder, chapter):
     _ff("-i", work / "hinh.mp4", "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
         "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", SR, "-ac", 2, "-c:a", "aac", "-b:a", "160k",
         "-t", f"{total:.3f}", "-movflags", "+faststart", final)
+    fit_upload(final)
 
     # Cắt tiếng trực tiếp từ video dài; hình là cùng đoạn đó xếp lại theo khung dọc.
     length = cut["end"] - cut["start"]
@@ -334,7 +358,7 @@ def build_day(folder, chapter):
     marks = [f"{int(s['start'] // 60)}:{int(s['start'] % 60):02d} {s['name']}" for s in sections]
     long_meta = _save(folder, LONG, {
         "title": chu_de.long_title(chapter), "description": chu_de.long_description(chapter, marks),
-        "word": ep["chapter_en"], "chapter": chapter, "tags": chu_de.long_tags(chapter),
+        "word": ep["chapter_en"], "chapter": chapter, "extra": sections[0]["extra"], "tags": chu_de.long_tags(chapter),
         "playlist": chu_de.playlist_for(parts[0]), "scenes": sum(len(s["plan"]) for s in sections),
         "beats": [b for s in sections for b in beats_of(s["plan"])],
     })

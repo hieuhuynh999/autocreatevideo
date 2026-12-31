@@ -2,7 +2,7 @@
 
 Nội dung nằm trong bevui/ke_hoach.txt. Mỗi ngày là một chặng
 (# kiểu | tên Việt | tên Anh | phần cắt làm Short, mặc định 1) với một kiểu chơi riêng.
-Ba phần (@) ghép thành video dài của ngày, và Short được cắt từ một phần trong đó.
+Bốn phần (@) và truyện ngắn (* từ | câu Anh | câu Việt) ghép thành video dài của ngày, và Short được cắt từ một phần trong đó.
 Dòng > là câu mở, dòng < là câu kết dẫn sang phần hoặc ngày kế tiếp. Mỗi câu tiếng Anh luôn có câu tiếng Việt đi ngay sau.
 Hình lấy từ bộ Noto Emoji 3D (giấy phép OFL), lưu trong bevui/assets/hinh.
 
@@ -89,7 +89,7 @@ MISSING = {
 }
 MISSING_ASK = (("What is missing?", "Cái gì biến mất rồi?"), ("Which one is gone?", "Cái nào đi đâu mất rồi?"),
                ("Can you spot the missing one?", "Bé tìm ra cái bị thiếu không?"))
-PARTS = 3
+PARTS = 4
 
 
 def _load() -> tuple[dict, ...]:
@@ -99,7 +99,7 @@ def _load() -> tuple[dict, ...]:
         raw = raw.strip()
         if not raw:
             continue
-        tag = raw[0] if raw[:2] in ("# ", "@ ", "> ", "< ") else ""
+        tag = raw[0] if raw[:2] in ("# ", "@ ", "> ", "< ", "* ") else ""
         f = [x.strip() for x in (raw[2:] if tag else raw).split("|")]
         if tag == "#":
             style, chapter, chapter_en = f[:3]
@@ -111,7 +111,9 @@ def _load() -> tuple[dict, ...]:
             eps.append({"slug": slug, "word": key, "meaning": meaning, "topic": f"kieu-{style}", "scene": scene,
                         "style": style, "cover": cover, "playlist": playlist, "search": search,
                         "chapter": day, "chapter_name": chapter, "chapter_en": chapter_en, "cut": cut,
-                        "part": part, "items": [], "format": "song-ngu"})
+                        "part": part, "items": [], "story": [], "format": "song-ngu"})
+        elif tag == "*":
+            eps[-part]["story"].append(f)
         elif tag in (">", "<"):
             eps[-1]["hook" if tag == ">" else "end"] = f
         else:
@@ -170,37 +172,78 @@ def script(ep: dict) -> list[dict]:
     return scenes
 
 
-def long_script(chapter: int) -> list[dict]:
-    """Các đoạn của video dài: ba phần khám phá, vòng nhắc lại, vòng tìm hình bị thiếu và câu kết."""
+GAMES = {
+    "clue": ("Listen to the clue and find it!", "Nghe gợi ý rồi tìm nhé!"),
+    "truth": ("Is Bunny right? Say yes or no!", "Thỏ nói đúng không? Trả lời đúng hay sai nhé!"),
+    "name": ("What is this called in English?", "Cái này tiếng Anh gọi là gì?"),
+    "story": ("Now sit back for a little story.", "Giờ bé ngồi nghe một câu chuyện nhỏ nhé."),
+    "parade": ("Here comes the big word parade!", "Đoàn diễu hành các từ tới đây!"),
+}
+RIGHT = ("Yes, that's right!", "Đúng rồi, chính xác!")
+WRONG = ("Oops, no! It's {en}!", "Ôi, sai rồi! Phải là {vi}!")
+
+
+def _fmt(pair, item):
+    return tuple(s.format(**_fill(item)) for s in pair)
+
+
+def long_script(chapter: int, extra: int = 0) -> list[dict]:
+    """Các đoạn của video dài. `extra` thêm lượt chơi khi video chưa đủ chín phút."""
     parts = chapter_parts(chapter)
     style = parts[0]["style"]
-    sections = []
-    for ep in parts:
-        scenes = script(ep)
-        if ep["part"] == PARTS:
-            scenes = scenes[:-1]
-        sections.append({"ep": ep, "name": f"{ep['word']} - {ep['meaning']}", "scenes": scenes})
     items = [it for ep in parts for it in ep["items"]]
-    game = dict(parts[0], items=items, part=0)
-    # Nhắc lại hai từ mỗi phần, ưu tiên từ chưa hỏi ở câu đố.
-    echo = [{"kind": "hook", "pairs": [ECHO[style]], "intro": True}]
-    for n, sec in enumerate(sections):
-        asked = sec["scenes"][5]["item"]
-        for k in (1, 3):
-            i = n * 4 + (asked + k) % 4
-            echo.append({"kind": "echo", "item": i, "pairs": [(items[i]["en"], items[i]["vi"])]})
-    sections.append({"ep": dict(game, meaning="Bé nói theo"), "name": "Say it with me - Bé nói theo", "scenes": echo})
-    game = dict(parts[-1], items=items, part=0, meaning="Cái gì biến mất?")
-    miss = [{"kind": "hook", "pairs": [MISSING[style]], "intro": True}]
-    for r in range(3):
-        board = [(r * 4 + j * 3 + chapter) % 12 for j in range(4)]
+    index = {it["en"]: i for i, it in enumerate(items)}
+    total = len(items)
+    # Thứ tự rải đều các từ, khác nhau theo từng chặng và từng trò.
+    order = lambda k: [(chapter * 5 + k * 3 + j * 7) % total for j in range(total)]
+
+    def learn(n):
+        ep = parts[n]
+        scenes = script(ep)[:-1] if n == PARTS - 1 else script(ep)
+        return {"ep": ep, "name": f"{ep['word']} - {ep['meaning']}", "scenes": scenes}
+
+    def game(base, en, vi, intro, scenes):
+        ep = dict(parts[base], items=items, part=0, meaning=vi)
+        return {"ep": ep, "name": f"{en} - {vi}", "scenes": [{"kind": "hook", "pairs": [intro], "intro": True}] + scenes}
+
+    def word(i):
+        return (items[i]["en"], items[i]["vi"])
+
+    echo = [{"kind": "echo", "item": i, "pairs": [word(i)]} for i in (0, 2, 3, 4, 5, 7)]
+    clue = []
+    for r, i in enumerate([i for i in order(1) if i < 12][:5 + extra]):
+        choices = [(i + 5) % 12, (i + 9) % 12]
+        choices.insert((chapter + r) % 3, i)
+        clue += [{"kind": "quiz", "item": i, "choices": choices, "pairs": [(items[i]["line"], items[i]["line_vi"])]},
+                 {"kind": "answer", "item": i, "choices": choices, "pairs": [_fmt(ANSWERS[r % 3], items[i])]}]
+    miss = []
+    for r in range(4 + extra):
+        board = [(r * 5 + j * 3 + chapter) % total for j in range(4)]
         gone = board[(chapter + r * 3) % 4]
-        yes = tuple(s.format(**_fill(items[gone])) for s in ANSWERS[(chapter + r) % len(ANSWERS)])
-        miss.append({"kind": "missing", "item": gone, "choices": board, "pairs": [MISSING_ASK[r]]})
-        miss.append({"kind": "found", "item": gone, "choices": board, "pairs": [yes]})
-    miss.append({"kind": "outro", "pairs": [tuple(parts[-1]["end"])]})
-    sections.append({"ep": game, "name": "What is missing? - Cái gì biến mất?", "scenes": miss})
-    return sections
+        miss += [{"kind": "missing", "item": gone, "choices": board, "pairs": [MISSING_ASK[r % 3]]},
+                 {"kind": "found", "item": gone, "choices": board, "pairs": [_fmt(ANSWERS[(chapter + r) % 3], items[gone])]}]
+    tale = [{"kind": "tale", "item": index[w], "pairs": [(en, vi)]} for w, en, vi in parts[0]["story"]]
+    truth = []
+    for r, i in enumerate(order(2)[:6 + extra]):
+        right = (chapter + r * 2 + r // 2) % 3 == 0
+        said = i if right else (i + 6) % total
+        truth += [{"kind": "truth", "item": i, "pairs": [(f"Bunny says: {items[said]['en']}. Is that right?", f"Thỏ nói: {items[said]['vi'].lower()}. Đúng không?")]},
+                  {"kind": "verdict", "item": i, "right": right, "pairs": [RIGHT if right else _fmt(WRONG, items[i])]}]
+    name = [{"kind": "name", "item": i, "pairs": [word(i)]} for i in order(3)[:6 + extra]]
+    parade = [{"kind": "parade", "item": i, "pairs": [word(i)]} for i in range(total)]
+    parade.append({"kind": "outro", "pairs": [tuple(parts[-1]["end"])]})
+    return [
+        learn(0), learn(1),
+        game(1, "Say it with me", "Bé nói theo", ECHO[style], echo),
+        learn(2),
+        game(2, "Listen and find", "Nghe và tìm", GAMES["clue"], clue),
+        learn(3),
+        game(3, "What is missing?", "Cái gì biến mất?", MISSING[style], miss),
+        game(0, "Story time", "Giờ kể chuyện", GAMES["story"], tale),
+        game(1, "Yes or no?", "Đúng hay sai?", GAMES["truth"], truth),
+        game(2, "Name it", "Gọi tên nào", GAMES["name"], name),
+        game(3, "Word parade", "Diễu hành các từ", GAMES["parade"], parade),
+    ]
 
 
 def title_for(ep: dict) -> str:
@@ -263,7 +306,7 @@ def long_description(chapter: int, marks: list[str]) -> str:
     return (
         f"Học tiếng Anh cho bé song ngữ: {ep['chapter_name']} ({ep['chapter_en']}). {_search(ep)}.\n"
         f"Mỗi câu tiếng Anh có câu tiếng Việt ngay sau. Chặng {chapter} trong chuyến phiêu lưu cùng Thỏ thầy, "
-        f"{len(parts) * 4} từ mới và trò chơi ôn tập.\n\n"
+        f"{len(parts) * 4} từ mới, truyện ngắn và trò chơi ôn tập.\n\n"
         + "\n".join(marks) + f"\n\n{_words(parts)}\n\n{FOOT}"
         "#BeVuiEnglish #HocTiengAnhChoBe #TiengAnhSongNgu"
     )
@@ -299,6 +342,15 @@ def problems() -> list[str]:
         if ep["part"] == 1:
             once("tên", ep["chapter_en"], w)
             once("tên Việt", ep["chapter_name"], w)
+            known = {it["en"] for e in chapter_parts(ep["chapter"]) for it in e["items"]}
+            if len(ep["story"]) < 6:
+                out.append(f"Chặng {ep['chapter']}: cần truyện ngắn ít nhất sáu câu")
+            for w0, en, _vi in ep["story"]:
+                once("câu", en, w)
+                if w0 not in known:
+                    out.append(f"Chặng {ep['chapter']}: truyện dùng từ lạ '{w0}'")
+                if any(ord(ch) > 127 for ch in en):
+                    out.append(f"Chặng {ep['chapter']}: câu truyện có ký tự lạ")
             if not 1 <= ep["cut"] < PARTS:
                 out.append(f"Chặng {ep['chapter']}: Short phải cắt từ phần 1 hoặc 2")
             if i >= PARTS and EPISODES[i - PARTS]["style"] == ep["style"]:
@@ -319,7 +371,7 @@ def problems() -> list[str]:
             if any(ord(c) > 127 for c in it["en"] + it["line"] + ep["hook"][0] + ep["end"][0]):
                 out.append(f"{w}: câu tiếng Anh có ký tự lạ")
     if len(EPISODES) % PARTS:
-        out.append("Chặng cuối chưa đủ ba phần")
+        out.append("Chặng cuối chưa đủ bốn phần")
     out += [f"Thiếu hình {e}" for e in sorted(all_art()) if not art_path(e).exists()]
     return out
 

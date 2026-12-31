@@ -14,9 +14,9 @@ Giọng kênh: `bevui/voice.md`. Từ 31/12/2026 video nói song ngữ: một c�
 
 ## Dùng thế nào
 
-- `/yt-script`: mở bằng một câu gây tò mò như "What is inside the magic box?". Không intro kênh. Các video nối tiếp nhau theo kế hoạch trong `bevui/ke_hoach.txt`. Mỗi ngày một chặng với kiểu chơi khác hôm trước. Video dài gồm ba phần, mỗi phần bốn từ chưa dạy kèm câu ngắn và một câu đố, sau đó là vòng nói theo, trò tìm hình bị thiếu và câu kết dẫn sang ngày mai.
+- `/yt-script`: mở bằng một câu gây tò mò như "What is inside the magic box?". Không intro kênh. Các video nối tiếp nhau theo kế hoạch trong `bevui/ke_hoach.txt`. Mỗi ngày một chặng với kiểu chơi khác hôm trước. Video dài gồm bốn phần, mỗi phần bốn từ chưa dạy kèm câu ngắn và một câu đố, xen giữa là các trò chơi khác nhau, một truyện ngắn, màn diễu hành các từ và câu kết dẫn sang ngày mai.
 - `/yt-package`: tên chủ đề tiếng Anh đứng đầu, rồi tên tiếng Việt gợi tò mò, rồi "Tiếng Anh cho bé song ngữ".
-- `/yt-edit`: video dài khoảng 4 phút, Short khoảng 50 giây (cho phép 40–75). Đổi cảnh liên tục, có hiệu ứng và âm thanh khi hình xuất hiện. Chừa nhịp nghỉ để bé nhắc lại.
+- `/yt-edit`: video dài từ 9 phút trở lên (không ghép lặp để kéo dài), Short khoảng 50 giây (cho phép 40–75). Đổi cảnh liên tục, có hiệu ứng và âm thanh khi hình xuất hiện. Chừa nhịp nghỉ để bé nhắc lại.
 - `/yt-retention`: khi Studio có số, so tỷ lệ ở lại và lượt xem giữa các kiểu chủ đề. Không bịa số.
 - `/yt-audit`: mỗi tuần chọn một việc sửa trước và viết thêm chủ đề theo kiểu đang hiệu quả.
 - `/yt-seo`: hai dòng đầu mô tả nêu chủ đề và câu phụ huynh tìm. Không nhồi tag. Danh mục Giáo dục.
