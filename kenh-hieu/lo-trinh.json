@@ -54,15 +54,16 @@
       "chu_de": "tong-quan",
       "ten": "STM32 là gì? Cách lập trình và 4 đồ án cho người mới",
       "ngay": "2026-12-31"
-    }
-  ],
-  "sap_toi": [
+    },
     {
       "id": "pico",
       "nen_tang": "Raspberry Pi Pico",
       "chu_de": "tong-quan",
-      "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python"
-    },
+      "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python",
+      "ngay": "2027-01-01"
+    }
+  ],
+  "sap_toi": [
     {
       "id": "arduino-uno",
       "nen_tang": "Arduino Uno",
