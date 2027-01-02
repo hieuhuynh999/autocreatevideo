@@ -47,27 +47,30 @@
       "ten": "ESP32 là gì? Làm được gì, code ra sao và 4 đồ án hay",
       "ngoai_le": "Bài tổng quan đã được chủ kênh duyệt trước khi áp dụng xoay vòng",
       "ngay": "2026-12-30"
-    }
-  ],
-  "sap_toi": [
+    },
     {
       "id": "stm32",
       "nen_tang": "STM32",
       "chu_de": "tong-quan",
-      "ten": "STM32 là gì? Cách lập trình và 4 đồ án cho người mới"
+      "ten": "STM32 là gì? Cách lập trình và 4 đồ án cho người mới",
+      "ngay": "2026-12-31"
     },
     {
       "id": "pico",
       "nen_tang": "Raspberry Pi Pico",
       "chu_de": "tong-quan",
-      "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python"
+      "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python",
+      "ngay": "2027-01-01"
     },
     {
       "id": "arduino-uno",
       "nen_tang": "Arduino Uno",
       "chu_de": "tong-quan",
-      "ten": "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên"
-    },
+      "ten": "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên",
+      "ngay": "2027-01-02"
+    }
+  ],
+  "sap_toi": [
     {
       "id": "raspberry-pi",
       "nen_tang": "Raspberry Pi",

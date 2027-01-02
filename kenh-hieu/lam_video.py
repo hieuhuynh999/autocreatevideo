@@ -358,6 +358,12 @@ def render(beats, folder: Path, stem: str, spec):
     spans = join_audio(parts, audio, spec["gap"])
     chunks = caption_chunks(parts, spans, *spec["words"])
     seconds = spans[-1][1]
+    if spec is LONG:
+        import kiem_dinh
+
+        rule = kiem_dinh.RULES["dai-iot"]
+        if not rule["min"] <= seconds <= rule["max"]:
+            raise RuntimeError(f"Giọng đọc dài {seconds:.0f} giây, cần {rule['min']}–{rule['max']}. Hãy chỉnh kịch bản.")
     timed = [dict(b, start=a, dur=z - a, words=p["words"]) for b, p, (a, z) in zip(beats, parts, spans)]
     total = int(round(seconds * FPS))
     _JOB.update(spec=spec, beats=timed, spans=spans, chunks=chunks, folder=folder)
@@ -442,8 +448,13 @@ def draw_thumb(dest: Path, words: str, size: tuple[int, int], icon: str = "wifi"
 
 def _stamp(beats, lesson, hook):
     out = []
+    section, chapter = "", ""
     for index, beat in enumerate(beats):
-        row = dict(beat, source=lesson["source_label"], lesson=lesson["id"], chapter=CHAPTERS[beat["section"]])
+        # `part` mở một chương con, giữ tới hết phần đó hoặc tới `part` kế tiếp.
+        if beat["section"] != section:
+            section, chapter = beat["section"], CHAPTERS[beat["section"]]
+        chapter = beat.get("part") or chapter
+        row = dict(beat, source=lesson["source_label"], lesson=lesson["id"], chapter=chapter)
         if index == 0:
             row["spoken"] = f"{hook} {row['spoken']}".strip()
         out.append(row)

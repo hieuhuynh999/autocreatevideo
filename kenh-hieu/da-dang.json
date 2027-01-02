@@ -1,5 +1,7 @@
 {
   "titles": [
+    "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên",
+    "Arduino Uno: bo mạch dễ nhất để bắt đầu học điện tử",
     "ESP32 bật tắt LED và đọc nút nhấn",
     "ESP32 chờ WL_CONNECTED rồi in địa chỉ IP",
     "ESP32 gắn chân LED vào ledcAttach",
@@ -13,6 +15,10 @@
     "ESP32 đọc cảm biến analog bằng ADC",
     "ESP32 đọc nút nhấn bằng INPUT_PULLUP",
     "ESP32 đổi số analogRead sang millivolt",
-    "Tóm tắt nhanh: ESP32 làm được gì và code ra sao"
+    "Raspberry Pi Pico: kéo thả là lập trình được",
+    "Raspberry Pi Pico: lập trình vi điều khiển bằng Python",
+    "STM32 là gì? Cách lập trình và 4 đồ án cho người mới",
+    "Tóm tắt nhanh: ESP32 làm được gì và code ra sao",
+    "Tóm tắt nhanh: STM32 mạnh ở đâu, code thế nào"
   ]
 }
