@@ -61,15 +61,16 @@
       "chu_de": "tong-quan",
       "ten": "Raspberry Pi Pico: lập trình vi điều khiển bằng Python",
       "ngay": "2027-01-01"
-    }
-  ],
-  "sap_toi": [
+    },
     {
       "id": "arduino-uno",
       "nen_tang": "Arduino Uno",
       "chu_de": "tong-quan",
-      "ten": "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên"
-    },
+      "ten": "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên",
+      "ngay": "2027-01-02"
+    }
+  ],
+  "sap_toi": [
     {
       "id": "raspberry-pi",
       "nen_tang": "Raspberry Pi",

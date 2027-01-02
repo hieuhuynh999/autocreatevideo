@@ -1,5 +1,7 @@
 {
   "titles": [
+    "Arduino Uno cho người mới: từ con số 0 đến đồ án đầu tiên",
+    "Arduino Uno: bo mạch dễ nhất để bắt đầu học điện tử",
     "ESP32 bật tắt LED và đọc nút nhấn",
     "ESP32 chờ WL_CONNECTED rồi in địa chỉ IP",
     "ESP32 gắn chân LED vào ledcAttach",
